@@ -364,7 +364,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -1050,13 +1050,13 @@ const KEYWORDS = [
   ['refunds', 'in', ['refund', 'reversal', 'return', 'cashback', 'cash back', 'rebate', 'reimbursement', 'reimburse*']],
 ];
 const PRIORITY = ['family', 'fees', 'interest_out'];
-const TRANSFER_WORDS = ['payment thank you', 'payment received', 'thank you for your payment', 'paiement merci', 'credit card payment', 'card payment', 'payment from', 'payment to', 'transfer', 'tfr', 'xfer', 'e transfer', 'etransfer', 'internet transfer', 'online transfer', 'to savings', 'from savings', 'to chequing', 'from chequing', 'atm withdrawal', 'cash withdrawal', 'abm withdrawal', 'atm wd', 'momo transfer', 'mobile money transfer', 'wise', 'own account', 'loan payment', 'mortgage payment', 'visa payment', 'mastercard payment', 'amex payment', 'pymt', 'pmt'];
-const NOISE = new Set(['pos', 'purchase', 'debit', 'credit', 'visa', 'mastercard', 'mc', 'interac', 'retail', 'ca', 'on', 'qc', 'bc', 'ab', 'mb', 'sk', 'ns', 'nb', 'canada', 'www', 'com', 'inc', 'ltd', 'llc', 'store', 'the', 'and', 'of', 'in', 'at', 'to', 'from', 'card', 'tap', 'contactless', 'sq', 'sp', 'tst', 'pp', 'paypal', 'idp', 'opos', 'pre', 'auth', 'preauthorized', 'ach', 'ref', 'no', 'fpos', 'apos', 'mobile', 'online', 'bill', 'pmt', 'pymt']);
+const TRANSFER_WORDS = ['rogers bank', 'pc financial', 'bank maste', 'master card', 'mastercard', 'credit card', 'triangle', 'canadian tire bank', 'neo financial', 'ws investments', 'wealthsimple', 'questrade', 'moomoo', 'scotia', 'td visa', 'amex', 'american express', 'to tangerine', 'from tangerine', 'payment thank you', 'payment received', 'thank you for your payment', 'paiement merci', 'credit card payment', 'card payment', 'payment from', 'payment to', 'transfer', 'tfr', 'xfer', 'e transfer', 'etransfer', 'internet transfer', 'online transfer', 'to savings', 'from savings', 'to chequing', 'from chequing', 'atm withdrawal', 'cash withdrawal', 'abm withdrawal', 'atm wd', 'momo transfer', 'mobile money transfer', 'wise', 'own account', 'loan payment', 'mortgage payment', 'visa payment', 'mastercard payment', 'amex payment', 'pymt', 'pmt'];
+const NOISE = new Set(['pos', 'purchase', 'debit', 'credit', 'visa', 'mastercard', 'mc', 'interac', 'retail', 'ca', 'on', 'qc', 'bc', 'ab', 'mb', 'sk', 'ns', 'nb', 'canada', 'www', 'com', 'inc', 'ltd', 'llc', 'store', 'the', 'and', 'of', 'in', 'at', 'to', 'from', 'card', 'tap', 'contactless', 'sq', 'sp', 'tst', 'pp', 'paypal', 'idp', 'opos', 'pre', 'auth', 'preauthorized', 'ach', 'ref', 'no', 'fpos', 'apos', 'mobile', 'online', 'bill', 'pmt', 'pymt', 'eft', 'deposit', 'withdrawal', 'payment', 'payments', 'transfer', 'etransfer', 'wkly', 'weekly', 'bi', 'ref']);
 const normText = s => ' ' + String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
 const kwMatch = (text, kw) => kw.endsWith('*') ? text.includes(' ' + kw.slice(0, -1)) : text.includes(' ' + kw + ' ');
 const merchantTokens = desc => normText(desc).trim().split(' ').filter(w => w && !/\d/.test(w) && !NOISE.has(w) && w.length > 1);
 const merchantKey = desc => merchantTokens(desc).slice(0, 2).join(' ');
-const titleCase = s => s.replace(/\b([a-z])([a-z']*)/g, (m, a, b) => a.toUpperCase() + b);
+const titleCase = s => s.replace(/\b([a-z])([a-z']*)/g, (m, a, b) => (m.length <= 2 ? m.toUpperCase() : a.toUpperCase() + b));
 const cleanPayee = desc => { const t = merchantTokens(desc).slice(0, 4).join(' '); return t ? titleCase(t) : String(desc || '').trim().slice(0, 40) || 'Unknown'; };
 function learned() {
   if (_learned) return _learned;
@@ -1067,6 +1067,9 @@ function learned() {
     const k = mk + '|' + (t.type === 'income' ? 'in' : 'out');
     let o = m.get(k); if (!o) m.set(k, o = {});
     o[t.categoryId] = (o[t.categoryId] || 0) + 1;
+    const f = 'first:' + mk.split(' ')[0] + '|' + (t.type === 'income' ? 'in' : 'out');
+    let q = m.get(f); if (!q) m.set(f, q = {});
+    q[t.categoryId] = (q[t.categoryId] || 0) + 1;
   }
   return (_learned = m);
 }
@@ -1090,6 +1093,11 @@ function classify(desc, signed) {
     const tot = sum(Object.values(L)); const [best, n] = Object.entries(L).sort((a, b) => b[1] - a[1])[0];
     if (n / tot >= 0.8 && CAT.has(best) && !CAT.get(best).archived) return { kind: 'cat', categoryId: best, payee, conf: 0.95, why: 'Learned from how you categorized this before' };
   }
+  const F = mk && merchantTokens(desc).length === 1 && learned().get('first:' + mk + '|' + dir);  // a bare name, e.g. “e-Transfer From: Anmoul”
+  if (F) {
+    const tot = sum(Object.values(F)); const [best, n] = Object.entries(F).sort((a, b) => b[1] - a[1])[0];
+    if (tot >= 3 && n / tot >= 0.85 && CAT.has(best) && !CAT.get(best).archived) return { kind: 'cat', categoryId: best, payee, conf: 0.9, why: `Learned from ${n} earlier entries for “${mk.split(' ')[0]}”` };
+  }
   const kwHit = keys => {
     for (const [key, kd, words] of KEYWORDS) {
       if (keys ? !keys.includes(key) : PRIORITY.includes(key)) continue;
@@ -1100,6 +1108,15 @@ function classify(desc, signed) {
     return null;
   };
   const pr = kwHit(PRIORITY); if (pr) return pr;
+  {
+    const kind = dir === 'in' ? 'income' : 'expense'; let hit = null;
+    for (const c of S.categories) {
+      if (c.archived || c.kind !== kind) continue;
+      const n = normText(c.name).trim();
+      if (n.length >= 3 && text.includes(' ' + n + ' ') && (!hit || n.length > hit.n.length)) hit = { c, n };
+    }
+    if (hit) return { kind: 'cat', categoryId: hit.c.id, payee, conf: dir === 'in' ? 0.9 : 0.85, why: `Matches your category “${hit.c.name}”` };
+  }
   const tw = TRANSFER_WORDS.find(w => kwMatch(text, w));
   if (tw) return { kind: 'transfer?', payee, conf: 0.5, why: `Looks like a move between your own accounts (“${tw}”)` };
   const k = kwHit(null); if (k) return k;
@@ -1923,8 +1940,16 @@ function updateBalance(a) {
 /* ---------- Review inbox ---------- */
 function guessTransferAcc(t) {
   const A = ACC.get(t.accountId), text = normText(t.raw || t.payee), others = S.accounts.filter(a => a.id !== t.accountId && !a.archived);
-  const usage = new Map(); for (const x of S.txns) usage.set(x.accountId, (usage.get(x.accountId) || 0) + 1);
+  const usage = new Map(); for (const x of S.txns) { usage.set(x.accountId, (usage.get(x.accountId) || 0) + 1); if (x.toAccountId) usage.set(x.toAccountId, (usage.get(x.toAccountId) || 0) + 1); }
   const pick = test => others.filter(test).sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0];
+  const GENERIC = new Set(['account', 'card', 'credit', 'master', 'mastercard', 'bank', 'chequing', 'savings', 'high', 'interest', 'money', 'visa', 'investment', 'investments', 'portfolio', 'closed', 'payment', 'program']);
+  const words = new Set(text.trim().split(' '));
+  let best = null, bestHits = 0;
+  for (const a of others) {
+    const hits = normText(a.name).trim().split(' ').filter(w => w.length > 1 && !GENERIC.has(w) && (words.has(w) || (w.length >= 5 && [...words].some(x => x.length >= 4 && w.startsWith(x))))).length;
+    if (hits > bestHits || (hits === bestHits && hits > 0 && (usage.get(a.id) || 0) > (usage.get(best.id) || 0))) { best = a; bestHits = hits; }
+  }
+  if (best) return best;
   if (/ (visa|mastercard|amex|credit card|card payment) /.test(text) && A && A.type !== 'credit_card') return pick(a => a.type === 'credit_card');
   if (/ (atm|cash withdrawal|abm) /.test(text)) return pick(a => a.type === 'cash');
   if (/ saving/.test(text)) return pick(a => a.type === 'savings');
@@ -2040,6 +2065,7 @@ function impStep() {
         <div class="ratio"><span class="small muted">Already recorded, skipped</span><b>${c.match}</b></div>
         ${c.merged ? `<div class="ratio"><span class="small muted">Transfer pairs joined</span><b>${c.merged}</b></div>` : ''}
       </div>
+      <div class="hstack" style="justify-content:flex-end"><button class="btn ghost" data-act="im-back">Back</button><button class="btn" data-act="im-commit" ${n ? '' : 'disabled'}>${n ? `Import ${plural(n, 'transaction')}` : 'Nothing new to import'}</button></div>
       ${p.newAccs.length ? `<div class="notice info small">${ic('wallet', 18)}<span>New accounts will be created: ${p.newAccs.map(a => `<b>${esc(a.name)}</b> (${esc(acctMeta(a.type).short)}, ${a.currency})`).join(', ')}. Set their opening balances afterwards.</span></div>` : ''}
       ${p.newCats.length ? `<div class="notice info small">${ic('tag', 18)}<span>New categories will be created: ${p.newCats.slice(0, 20).map(x => `<b>${esc(x.name)}</b>`).join(', ')}${p.newCats.length > 20 ? ` and ${p.newCats.length - 20} more` : ''}. You can merge them into yours later.</span></div>` : ''}
       <div class="tablewrap"><table class="mini"><thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Sorted as</th><th class="r">Amount</th><th></th></tr></thead><tbody>
