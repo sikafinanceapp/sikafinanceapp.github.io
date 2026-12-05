@@ -121,6 +121,11 @@ input[type=text],input[type=email],input[type=password],input[type=number],input
 textarea{min-height:80px;resize:vertical}
 input:focus,select:focus,textarea:focus{border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink3) 50%),linear-gradient(135deg,var(--ink3) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{padding-right:48px}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:transparent;color:var(--ink3);display:grid;place-items:center;border-radius:10px;cursor:pointer}
+.pw-eye:hover{color:var(--ink);background:var(--hair2)}
+.pw-eye:focus-visible{outline:3px solid var(--focus);outline-offset:0}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
 .check input{width:18px;height:18px;margin-top:2px;accent-color:var(--brass)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -358,8 +363,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    Leave them empty and the app runs as a demo (data stays on this device).
    ===================================================================== */
 const CONFIG = {
-  SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',   // e.g. 'https://abcdefghijklmnop.supabase.co'
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -502,6 +507,7 @@ const ICONS = {
   scale: '<path d="M4 7h16M12 3v18M8 21h8"/><path d="M4 7l-2.5 6h5zM20 7l-2.5 6h5z"/>',
 };
 const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const pwInput = (id, ac, extra = '') => `<span class="pw-wrap"><input type="password" id="${id}" autocomplete="${ac}" ${extra}><button type="button" class="pw-eye" data-act="pw-toggle" aria-label="Show password" aria-pressed="false" title="Show password">${ic('eye', 19)}</button></span>`;
 const logo = (s = 30) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#D6AB52"/><path d="M7 12.5h18M16 8.5v15M11.5 23.5h9" stroke="#1C2042" stroke-width="2.4" stroke-linecap="round"/><path d="M7 12.5l-2.6 5.5h5.2zM25 12.5l-2.6 5.5h5.2z" fill="#1C2042"/></svg>`;
 
 /* ---------- Toasts, sheets, confirmations ---------- */
@@ -1606,7 +1612,7 @@ function insights(p, m, hs) {
   if (hs.enough) out.push({ icon: '🛟', color: '#0C8599', text: `Your available cash covers about ${hs.runway >= 24 ? 'two years or more' : esc(hs.runway.toFixed(1)) + ' months'} of your usual spending.` });
   if (cur.inc > 0) out.push({ icon: cur.net >= 0 ? '🌱' : '⚠️', color: cur.net >= 0 ? '#1E7D57' : '#B3364D', text: cur.net >= 0 ? `You’ve kept ${pct(cur.rate)} of this month’s income so far.` : `You’ve spent ${money(-cur.net)} more than came in this month.` });
   const cards = S.accounts.filter(a => a.type === 'credit_card' && Number(a.limit) > 0 && !a.archived);
-  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0; out.push({ icon: '💳', color: u > 0.3 ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits. ${u > 0.3 ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
+  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits. ${high ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
   const st = streak(); if (st >= 2) out.push({ icon: '🔥', color: '#E8590C', text: `You’ve logged spending ${st} days in a row. Keep the streak going.` });
   if (missingFx.size) out.push({ icon: '💱', color: '#B88A2E', text: `Add an exchange rate for ${esc([...missingFx].join(', '))} in Settings so your totals include it.` });
   return out;
@@ -2534,9 +2540,9 @@ function recoveryModal(code, onDone) {
 const recoveryFileText = code => `${CONFIG.APP_NAME} recovery key\r\nAccount: ${S.user ? S.user.email : ''}\r\nCreated: ${new Date().toLocaleString()}\r\n\r\n${code}\r\n\r\nUse this key to reset your password without losing your records.\r\nKeep it private: together with access to your email, it can open your vault.\r\n`;
 function passwordModal() {
   openModal(`${sheetHead('Change password')}<form class="sheet-b" id="pw-f">
-    <label class="field"><span>Current password</span><input type="password" id="pw-cur" autocomplete="current-password"></label>
-    <label class="field"><span>New password</span><input type="password" id="pw-new" autocomplete="new-password"><div class="meter"><i id="pw-meter"></i></div><small id="pw-hint">At least 10 characters. A short sentence works well.</small></label>
-    <label class="field"><span>New password again</span><input type="password" id="pw-new2" autocomplete="new-password"></label>
+    <label class="field"><span>Current password</span>${pwInput('pw-cur', 'current-password')}</label>
+    <label class="field"><span>New password</span>${pwInput('pw-new', 'new-password')}<div class="meter"><i id="pw-meter"></i></div><small id="pw-hint">At least 10 characters. A short sentence works well.</small></label>
+    <label class="field"><span>New password again</span>${pwInput('pw-new2', 'new-password')}</label>
     <p class="err" id="pw-err"></p></form><div class="sheet-f"><button class="btn" data-save>Change password</button></div>`, {
     onMount: (s, close) => {
       bindMeter(s.querySelector('#pw-new'), s.querySelector('#pw-meter'), s.querySelector('#pw-hint'));
@@ -2779,7 +2785,7 @@ function authCard() {
   const v = AUTH.view, m = AUTH.msg ? `<div class="notice info small">${ic('flag', 18)}<span>${esc(AUTH.msg)}</span></div>` : '';
   const sw = on => `<div class="auth-switch" role="tablist"><button type="button" role="tab" data-auth="signin" class="${on === 'signin' ? 'on' : ''}">Sign in</button><button type="button" role="tab" data-auth="signup" class="${on === 'signup' ? 'on' : ''}">Create account</button></div>`;
   const demoBtn = `<div class="divider">or</div><button type="button" class="btn ghost block" id="a-demo">${ic('bolt', 18)}Explore with sample data</button>`;
-  const pwField = (label, id = 'a-pw', ac = 'current-password', meter = false) => `<label class="field"><span>${label}</span><input type="password" id="${id}" autocomplete="${ac}" required>${meter ? `<div class="meter"><i id="a-meter"></i></div><small id="a-hint">At least 10 characters. A short sentence works well.</small>` : ''}</label>`;
+  const pwField = (label, id = 'a-pw', ac = 'current-password', meter = false) => `<label class="field"><span>${label}</span>${pwInput(id, ac, 'required')}${meter ? `<div class="meter"><i id="a-meter"></i></div><small id="a-hint">At least 10 characters. A short sentence works well.</small>` : ''}</label>`;
   switch (v) {
     case 'loading': return `<div class="center-screen" style="min-height:40vh"><div class="spinner"></div></div>`;
     case 'demo-only': return `<h2>Explore ${esc(CONFIG.APP_NAME)}</h2>${m}<p class="muted">This copy isn’t connected to a database yet, so it runs as a demo. Sample data is created and stays only on this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Setting it up for real? Follow the README to connect a free Supabase project. Then people can create private, encrypted accounts.</p>`;
@@ -3109,6 +3115,7 @@ const ACT = {
   'run-rules': async () => { const n = await reclassifyReview(); toast(n ? `${plural(n, 'transaction')} sorted by your rules` : 'Nothing waiting matched your rules'); renderView(); },
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
   'ob-add': el => accountForm(null, { type: el.dataset.type }),
+  'pw-toggle': el => { const inp = el.parentElement.querySelector('input'); if (!inp) return; const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.innerHTML = ic(show ? 'eyeoff' : 'eye', 19); el.setAttribute('aria-pressed', String(show)); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); el.title = show ? 'Hide password' : 'Show password'; inp.focus({ preventScroll: true }); try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch { /* not supported */ } },
   'ob-done': async () => { await save('settings', { ...S.settings, onboarded: true }); go('home'); toast('Your dashboard is ready'); },
   ...IMPORT_ACTS, ...SETTINGS_ACTS, ...ADMIN_ACTS,
 };
