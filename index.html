@@ -364,7 +364,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -694,7 +694,7 @@ let ACC = new Map(), CAT = new Map(), CATKEY = new Map(), _learned = null;
 function reindex() {
   ACC = new Map(S.accounts.map(a => [a.id, a]));
   CAT = new Map(S.categories.map(c => [c.id, c]));
-  CATKEY = new Map(S.categories.filter(c => c.key).map(c => [c.key, c]));
+  CATKEY = new Map(S.categories.filter(c => c.key).sort((a, b) => (b.archived ? 1 : 0) - (a.archived ? 1 : 0)).map(c => [c.key, c]));
   _learned = null;
 }
 function clearState() {
@@ -1506,7 +1506,9 @@ function txRow(t, { showAcc = true, running = null, forAcc = null } = {}) {
     const c = catOf(t.categoryId || (t.type === 'income' ? '_uin' : '_uex'));
     icon = c.icon; color = c.color; title = t.payee || c.name;
     sub = `${esc(c.name)}${showAcc && A ? ', ' + esc(A.name) : ''}`;
-    amt = t.type === 'income' ? money(t.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-t.amount, A && A.currency);
+    amt = t.type === 'income' ? (t.amount >= 0 ? money(t.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(t.amount, A && A.currency))
+      : (t.amount >= 0 ? money(-t.amount, A && A.currency) : money(-t.amount, A && A.currency, { sign: true, cls: 'pos' }));
+    if (t.amount < 0) sub += t.type === 'income' ? ', reversal' : ', refund';
   }
   const flag = t.status === 'review' ? '<span class="tag warn">Review</span>' : t.cleared ? '<span class="tag pos" title="Matched with a statement">Matched</span>' : '';
   return `<button class="row" data-act="edit-txn" data-id="${t.id}"><span class="bub" style="--c:${color}">${icon}</span><span class="row-m"><span class="row-t">${esc(title)}</span><span class="row-s">${flag}<span>${sub}</span></span></span><span class="row-a">${amt}${running != null ? `<small>${money(running, A && A.currency)}</small>` : ''}</span></button>`;
@@ -1746,7 +1748,8 @@ function txnForm(existing, preset = {}) {
       const doSave = async again => {
         const err = q('tf-err'); err.textContent = '';
         const amt = parseAmount(q('tf-amt').value);
-        if (!(amt > 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
+        const allowNeg = !isNew && Number(t.amount) < 0 && type !== 'transfer';
+        if (!(amt > 0) && !(allowNeg && amt < 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
         const accountId = q('tf-acc').value, date = q('tf-date').value;
         if (!date) { err.textContent = 'Choose a date.'; return; }
         const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null };
@@ -2137,7 +2140,7 @@ const IMPORT_ACTS = {
 
 /* ---------- Reports ---------- */
 const RP = { asAt: null, cmp: null, period: 'this', from: '', to: '', nwMonths: 12 };
-const PERIODS = [['this', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months'], ['custom', 'Custom dates']];
+const PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months'], ['custom', 'Custom dates']];
 function periodRange() {
   const t = today();
   switch (RP.period) {
@@ -2145,6 +2148,7 @@ function periodRange() {
     case '3m': return [monthStart(addMonths(t, -2)), t];
     case 'ytd': return [t.slice(0, 4) + '-01-01', t];
     case '12m': return [monthStart(addMonths(t, -11)), t];
+    case 'all': { const first = S.txns.reduce((m, x) => (x.date < m ? x.date : m), t); return [first, t]; }
     case 'custom': return [RP.from || monthStart(t), RP.to || t];
     default: return [monthStart(t), t];
   }
@@ -2169,6 +2173,7 @@ function repPosition() {
   const sub = label => { csv.push([label]); return `<tr class="sub"><td colspan="4">${esc(label)}</td></tr>`; };
   const group = (test, liab) => { let h = ''; for (const a of accs.values()) if (test(a)) { const x = v(A, a.id), y = v(B, a.id); if (Math.abs(x) < 0.005 && Math.abs(y) < 0.005) continue; h += line(a.name, liab ? -x : x, liab ? -y : y, 'acc', !liab); } return h; };
   const cur = a => acctMeta(a.type).cls === 'current';
+  const reA = flows('1900-01-01', RP.asAt).net, reB = flows('1900-01-01', RP.cmp).net;
   const body = [
     head('Assets'), sub('Current assets'), group(a => !isLiab(a) && cur(a)), line('Total current assets', A.ca, B.ca, 'tot'),
     sub('Non-current assets'), group(a => !isLiab(a) && !cur(a)), line('Total non-current assets', A.nca, B.nca, 'tot'),
@@ -2176,6 +2181,7 @@ function repPosition() {
     head('Liabilities'), sub('Current liabilities'), group(a => isLiab(a) && cur(a), true), line('Total current liabilities', A.cl, B.cl, 'tot', false),
     sub('Non-current liabilities'), group(a => isLiab(a) && !cur(a), true), line('Total non-current liabilities', A.ncl, B.ncl, 'tot', false),
     line('Total liabilities', A.liab, B.liab, 'tot', false),
+    head('Equity'), line('Capital and opening balances', A.net - reA, B.net - reB, 'acc'), line('Retained earnings (income minus spending to date)', reA, reB, 'acc'),
     line('Net worth (equity)', A.net, B.net, 'grand'),
   ].join('');
   window._repCSV = { name: `financial-position-${RP.asAt}.csv`, rows: csv };
@@ -2242,18 +2248,19 @@ function repIncExp() {
   const [from, to] = periodRange(); const len = daysBetween(from, to) + 1;
   const pTo = addDays(from, -1), pFrom = addDays(pTo, -(len - 1));
   const A = flows(from, to), B = flows(pFrom, pTo);
-  const csv = [['Category', 'Type', `${from} to ${to}`, `${pFrom} to ${pTo}`]];
+  const csv = [RP.period !== 'all' ? ['Category', 'Type', `${from} to ${to}`, `${pFrom} to ${pTo}`] : ['Category', 'Type', `${from} to ${to}`]];
+  const cmp = RP.period !== 'all';
   const table = kind => {
     const rows = [...A.byCat.entries()].filter(([k]) => catOf(k).kind === kind).sort((a, b) => b[1] - a[1]);
-    for (const [k] of B.byCat) if (catOf(k).kind === kind && !A.byCat.has(k)) rows.push([k, 0]);
-    const tot = kind === 'income' ? A.inc : A.exp;
+    if (cmp) for (const [k] of B.byCat) if (catOf(k).kind === kind && !A.byCat.has(k)) rows.push([k, 0]);
+    const tot = kind === 'income' ? A.inc : A.exp, ptot = kind === 'income' ? B.inc : B.exp;
     if (!rows.length) return emptyBox(kind === 'income' ? 'No money in for this period' : 'No spending for this period', '');
-    return `<div class="tablewrap"><table class="ledger"><thead><tr><th>Category</th><th>Amount</th><th>Share</th><th>Previous period</th><th>Change</th></tr></thead><tbody>${rows.map(([k, v]) => { const c = catOf(k), pv = B.byCat.get(k) || 0; csv.push([c.name, kind, round2(v), round2(pv)]); return `<tr><td>${c.icon} ${esc(c.name)}<div class="bar brass" style="margin-top:6px;height:5px"><i style="--w:${tot > 0 ? (v / tot * 100).toFixed(1) : 0}%"></i></div></td><td>${money(v)}</td><td>${tot > 0 ? pct(v / tot) : '–'}</td><td>${money(pv)}</td>${chgCell(v - pv, kind === 'income')}</tr>`; }).join('')}<tr class="tot"><td>Total</td><td>${money(tot)}</td><td></td><td>${money(kind === 'income' ? B.inc : B.exp)}</td>${chgCell(tot - (kind === 'income' ? B.inc : B.exp), kind === 'income')}</tr></tbody></table></div>`;
+    return `<div class="tablewrap"><table class="ledger"><thead><tr><th>Category</th><th>Amount</th><th>Share</th>${cmp ? '<th>Previous period</th><th>Change</th>' : ''}</tr></thead><tbody>${rows.map(([k, v]) => { const c = catOf(k), pv = B.byCat.get(k) || 0; csv.push(cmp ? [c.name, kind, round2(v), round2(pv)] : [c.name, kind, round2(v)]); return `<tr><td>${c.icon} ${esc(c.name)}<div class="bar brass" style="margin-top:6px;height:5px"><i style="--w:${tot > 0 ? Math.max(0, v / tot * 100).toFixed(1) : 0}%"></i></div></td><td>${money(v)}</td><td>${tot > 0 ? pct(v / tot) : '–'}</td>${cmp ? `<td>${money(pv)}</td>${chgCell(v - pv, kind === 'income')}` : ''}</tr>`; }).join('')}<tr class="tot"><td>Total</td><td>${money(tot)}</td><td></td>${cmp ? `<td>${money(ptot)}</td>${chgCell(tot - ptot, kind === 'income')}` : ''}</tr></tbody></table></div>`;
   };
   const html = `<div class="panel"><div class="ctl-row">${periodCtl()}<span style="flex:1"></span><button class="btn ghost sm" data-act="rep-csv">${ic('download', 16)}Export CSV</button></div>
   <div class="ratio-strip" style="margin:0 0 18px"><div class="ratio"><span class="small muted">Money in</span><b class="pos">${money(A.inc)}</b></div><div class="ratio"><span class="small muted">Spent</span><b>${money(A.exp)}</b></div><div class="ratio"><span class="small muted">Kept</span><b class="${A.net >= 0 ? 'pos' : 'neg'}">${money(A.net)}</b></div><div class="ratio"><span class="small muted">Saving rate</span><b>${pct(A.rate)}</b></div></div>
   <h3 style="margin-bottom:8px">Spending</h3>${table('expense')}<h3 style="margin:22px 0 8px">Money in</h3>${table('income')}
-  <p class="small faint" style="margin-top:12px">Previous period: ${fmtDate(pFrom)} to ${fmtDate(pTo)}.</p></div>`;
+  ${cmp ? `<p class="small faint" style="margin-top:12px">Previous period: ${fmtDate(pFrom)} to ${fmtDate(pTo)}.</p>` : `<p class="small faint" style="margin-top:12px">All time: ${fmtDate(from)} to ${fmtDate(to)}.</p>`}</div>`;
   window._repCSV = { name: `income-and-spending-${from}-to-${to}.csv`, rows: csv };
   return html;
 }
@@ -2501,16 +2508,31 @@ function exportTxnsCSV(list) {
 async function restoreBackup(file) {
   let d; try { d = JSON.parse(await file.text()); } catch { toast('That file isn’t a Sika backup.', 'err'); return; }
   if (!d || d.app !== 'sika' || !Array.isArray(d.txns)) { toast('That file isn’t a Sika backup.', 'err'); return; }
-  if (!(await ask('Restore this backup?', `It has ${plural(d.txns.length, 'transaction')} and ${plural((d.accounts || []).length, 'account')}. Records with the same ID are replaced; everything else you have stays.`, { ok: 'Restore' }))) return;
+  const tidy = !!(d.options && d.options.archiveOtherCategories);
+  const replace = !!(d.options && d.options.replaceImport) && Array.isArray(d.imports) && d.imports.length > 0;
+  if (!(await ask('Restore this backup?', `It has ${plural(d.txns.length, 'transaction')}, ${plural((d.accounts || []).length, 'account')} and ${plural((d.categories || []).length, 'category', 'categories')}. Records with the same ID are replaced; everything else you have stays.${replace ? ' It replaces any earlier copy of this import, so nothing is duplicated.' : ''}${tidy ? ' Starter categories you haven’t used will be hidden, so only these categories show.' : ''}`, { ok: 'Restore' }))) return;
   const done = busy('Restoring and encrypting…');
   try {
+    if (replace) {
+      const impIds = new Set(d.imports.map(i => i.id)), keep = new Set(d.txns.map(t => t.id));
+      const stale = S.txns.filter(t => t.importId && impIds.has(t.importId) && !keep.has(t.id)).map(t => t.id);
+      if (stale.length) await drop('txn', stale);
+    }
     for (const k of ['account', 'category', 'txn', 'rule', 'budget', 'recurring', 'import']) { const arr = d[COLL[k]]; if (Array.isArray(arr) && arr.length) await save(k, arr.filter(x => x && x.id)); }
     if (d.settings) await save('settings', { ...d.settings, id: S.settings.id, rates: S.settings.rates, ratesAt: S.settings.ratesAt, onboarded: true });
+    else if (!S.settings.onboarded && S.accounts.length) await save('settings', { ...S.settings, onboarded: true });
+    if (tidy) {
+      const keep = new Set((d.categories || []).map(c => c.id)), used = new Set();
+      S.txns.forEach(t => { if (t.categoryId) used.add(t.categoryId); if (t.suggestion) used.add(t.suggestion); });
+      [...S.budgets, ...S.rules, ...S.recurring].forEach(x => { if (x.categoryId) used.add(x.categoryId); });
+      const hide = S.categories.filter(c => !keep.has(c.id) && !used.has(c.id) && !c.archived).map(c => ({ ...c, archived: true }));
+      if (hide.length) await save('category', hide);
+    }
     toast('Backup restored'); renderShell(); renderView();
   } finally { done(); }
 }
 async function seedDefaults(init = {}) {
-  S.settings = { id: uuid(), name: init.name || '', base: init.base || guessCurrency(), dateOrder: guessOrder(), theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: false, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
+  S.settings = { id: uuid(), name: init.name || '', base: init.base || guessCurrency(), dateOrder: guessOrder(), theme: init.theme || 'auto', autoLock: init.autoLock || 15, privacyDefault: false, onboarded: false, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
   await save('settings', S.settings);
   if (!S.categories.length) await save('category', makeDefaultCategories());
 }
@@ -2607,7 +2629,8 @@ const SETTINGS_ACTS = {
     const done = busy('Deleting…');
     try {
       const { error } = await sb.from('records').delete().eq('user_id', S.user.id); if (error) throw error;
-      clearState(); await seedDefaults(); toast('All records deleted');
+      const keep = { name: S.settings.name, base: S.settings.base, theme: S.settings.theme, autoLock: S.settings.autoLock };
+      clearState(); await seedDefaults(keep); toast('All records deleted');
       renderShell(); history.replaceState(null, '', '#welcome'); renderView();
     } catch (e) { toast(e.message, 'err'); } finally { done(); }
   },
