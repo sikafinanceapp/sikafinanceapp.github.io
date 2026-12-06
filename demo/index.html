@@ -202,6 +202,25 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
 .brass{color:var(--brass)}
+.ledger.biz-t{min-width:0}
+.geo{display:flex;flex-direction:column;gap:12px}
+.geo-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr 44px;align-items:center;gap:10px}
+.geo-l{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.geo-b{height:10px;border-radius:6px;background:var(--hair2);overflow:hidden}.geo-b i{display:block;height:100%;width:var(--w);background:var(--brass);border-radius:6px}
+.geo-n{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.geo-s{grid-column:1 / -1;margin-top:-8px}
+.biz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.biz-mini{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--hair);border-radius:16px;background:var(--paper);color:inherit;text-decoration:none}
+.biz-mini:hover{border-color:var(--brass)}
+.biz-mini .r{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.biz-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:6px}
+.biz-pick{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;font-size:14px;cursor:pointer}
+.biz-pick.on{border-color:var(--brass);background:var(--brass-soft,rgba(214,171,82,.12))}
+.biz-pick>input{width:auto;min-height:0;accent-color:var(--brass)}
+.biz-share{margin-left:auto;display:flex;align-items:center;gap:3px;color:var(--ink3);font-size:13px}
+.biz-share input{width:52px;min-height:30px;padding:4px 6px;text-align:right}
+.bar.target i{background:var(--pos)}.bar.target.warn i{background:var(--warn,#D9A441)}
+table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-space:nowrap}
 .rdate{flex:none;font-weight:600;color:var(--ink2)}
 .row-a{font-weight:650;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row-a small{display:block;font-size:12px;color:var(--ink3);font-weight:500}
@@ -525,6 +544,8 @@ const ICONS = {
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 20h16"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18M10.5 12.5v1.5h3v-1.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
   scale: '<path d="M4 7h16M12 3v18M8 21h8"/><path d="M4 7l-2.5 6h5zM20 7l-2.5 6h5z"/>',
 };
@@ -1022,7 +1043,7 @@ function health() {
   const runway = avgExp > 0 ? p.liquid / avgExp : (p.liquid > 0 ? 12 : 0);
   const dta = p.assets > 0 ? p.liab / p.assets : (p.liab > 0 ? 1 : 0);
   const f = flows(monthStart(today()), today());
-  const bud = S.budgets.filter(b => CAT.has(b.categoryId));
+  const bud = S.budgets.filter(b => CAT.has(b.categoryId) && CAT.get(b.categoryId).kind === 'expense');
   const onTrack = bud.filter(b => (f.byCat.get(b.categoryId) || 0) <= Number(b.amount)).length;
   const pending = pendingCount();
   const recent = S.txns.some(t => t.date >= addDays(today(), -7));
@@ -1437,12 +1458,62 @@ async function undoImport(imp) {
   await drop('import', imp.id);
   return ids.length;
 }
+
+
+/* ---------- Businesses: profit or loss of a side gig, rideshare driving or self-employment ---------- */
+const businesses = () => (S.settings.businesses || []);
+function businessResult(b, from, to) {
+  const f = flows(from, to);
+  const inc = (b.incomeCats || []).filter(id => CAT.has(id)).map(id => ({ id, name: CAT.get(id).name, icon: CAT.get(id).icon, amt: f.byCat.get(id) || 0 }));
+  const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const share = c.share ?? 100, full = f.byCat.get(c.id) || 0; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share, full, amt: full * share / 100 }; });
+  const pays = (b.costAccounts || []).map(c => {
+    const A = ACC.get(c.id), share = c.share ?? 100; let full = 0;
+    if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(t.toAmount ?? t.amount, A.currency);
+    return { id: c.id, name: A ? `Payments to ${A.name}` : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
+  });
+  const all = [...costs, ...pays], tInc = sum(inc.map(x => x.amt)), tCost = sum(all.map(x => x.amt));
+  return { inc, costs: all, tInc, tCost, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
+}
+
+/* ---------- Budgets for a period (pro-rated by days, so "this month so far" compares fairly) ---------- */
+function budgetForPeriod(b, from, to) {
+  let total = 0;
+  for (let k = monthKey(from); k <= monthKey(to); k = monthKey(addMonths(k + '-01', 1))) {
+    const ms = k + '-01', me = monthEnd(ms), a = from > ms ? from : ms, z = to < me ? to : me;
+    if (a > z) continue;
+    total += Number(b.amount) * (daysBetween(a, z) + 1) / Number(me.slice(8));
+  }
+  return total;
+}
+
+/* ---------- Usage statistics: approximate region from the device's time zone (no IP, no location) ---------- */
+const TZ_COUNTRY = (() => {
+  const m = {}, add = (cc, list) => list.split(' ').forEach(z => { m[z] = cc; });
+  add('CA', 'America/Toronto America/Vancouver America/Edmonton America/Winnipeg America/Halifax America/St_Johns America/Regina America/Moncton America/Montreal America/Whitehorse America/Yellowknife America/Iqaluit America/Thunder_Bay America/Nipigon America/Glace_Bay America/Goose_Bay America/Swift_Current');
+  add('US', 'America/New_York America/Chicago America/Denver America/Los_Angeles America/Phoenix America/Anchorage Pacific/Honolulu America/Detroit America/Indiana/Indianapolis America/Kentucky/Louisville America/Boise America/Juneau');
+  add('GH', 'Africa/Accra'); add('NG', 'Africa/Lagos'); add('CI', 'Africa/Abidjan'); add('SN', 'Africa/Dakar'); add('TG', 'Africa/Lome'); add('BJ', 'Africa/Porto-Novo'); add('BF', 'Africa/Ouagadougou'); add('ML', 'Africa/Bamako'); add('SL', 'Africa/Freetown'); add('LR', 'Africa/Monrovia'); add('GM', 'Africa/Banjul'); add('GN', 'Africa/Conakry'); add('CM', 'Africa/Douala'); add('CD', 'Africa/Kinshasa Africa/Lubumbashi'); add('KE', 'Africa/Nairobi'); add('UG', 'Africa/Kampala'); add('TZ', 'Africa/Dar_es_Salaam'); add('RW', 'Africa/Kigali'); add('ET', 'Africa/Addis_Ababa'); add('ZA', 'Africa/Johannesburg'); add('ZW', 'Africa/Harare'); add('ZM', 'Africa/Lusaka'); add('MZ', 'Africa/Maputo'); add('EG', 'Africa/Cairo'); add('MA', 'Africa/Casablanca'); add('DZ', 'Africa/Algiers'); add('TN', 'Africa/Tunis'); add('SD', 'Africa/Khartoum'); add('NA', 'Africa/Windhoek'); add('BW', 'Africa/Gaborone'); add('MW', 'Africa/Blantyre'); add('AO', 'Africa/Luanda'); add('GA', 'Africa/Libreville'); add('NE', 'Africa/Niamey'); add('SO', 'Africa/Mogadishu');
+  add('GB', 'Europe/London'); add('IE', 'Europe/Dublin'); add('FR', 'Europe/Paris'); add('DE', 'Europe/Berlin'); add('ES', 'Europe/Madrid Atlantic/Canary'); add('IT', 'Europe/Rome'); add('NL', 'Europe/Amsterdam'); add('BE', 'Europe/Brussels'); add('PT', 'Europe/Lisbon'); add('CH', 'Europe/Zurich'); add('AT', 'Europe/Vienna'); add('SE', 'Europe/Stockholm'); add('NO', 'Europe/Oslo'); add('DK', 'Europe/Copenhagen'); add('FI', 'Europe/Helsinki'); add('PL', 'Europe/Warsaw'); add('CZ', 'Europe/Prague'); add('HU', 'Europe/Budapest'); add('GR', 'Europe/Athens'); add('TR', 'Europe/Istanbul'); add('UA', 'Europe/Kiev Europe/Kyiv'); add('RU', 'Europe/Moscow'); add('RO', 'Europe/Bucharest'); add('IS', 'Atlantic/Reykjavik');
+  add('AE', 'Asia/Dubai'); add('SA', 'Asia/Riyadh'); add('QA', 'Asia/Qatar'); add('IN', 'Asia/Kolkata Asia/Calcutta'); add('PK', 'Asia/Karachi'); add('BD', 'Asia/Dhaka'); add('PH', 'Asia/Manila'); add('SG', 'Asia/Singapore'); add('HK', 'Asia/Hong_Kong'); add('CN', 'Asia/Shanghai'); add('JP', 'Asia/Tokyo'); add('KR', 'Asia/Seoul'); add('ID', 'Asia/Jakarta'); add('TH', 'Asia/Bangkok'); add('MY', 'Asia/Kuala_Lumpur'); add('VN', 'Asia/Ho_Chi_Minh Asia/Saigon'); add('IL', 'Asia/Jerusalem'); add('LB', 'Asia/Beirut'); add('JO', 'Asia/Amman');
+  add('MX', 'America/Mexico_City America/Cancun America/Tijuana'); add('BR', 'America/Sao_Paulo'); add('AR', 'America/Argentina/Buenos_Aires America/Buenos_Aires'); add('CO', 'America/Bogota'); add('PE', 'America/Lima'); add('CL', 'America/Santiago'); add('VE', 'America/Caracas'); add('JM', 'America/Jamaica'); add('TT', 'America/Port_of_Spain'); add('BB', 'America/Barbados'); add('HT', 'America/Port-au-Prince'); add('DO', 'America/Santo_Domingo');
+  add('AU', 'Australia/Sydney Australia/Melbourne Australia/Brisbane Australia/Perth Australia/Adelaide Australia/Hobart Australia/Darwin'); add('NZ', 'Pacific/Auckland');
+  return m;
+})();
+function usageContext() {
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* old browser */ }
+  const lang = (navigator.language || '').slice(0, 16), ua = navigator.userAgent || '';
+  const region = TZ_COUNTRY[tz] || ((lang.split('-')[1] || '').length === 2 ? lang.split('-')[1].toUpperCase() : '');
+  const device = /iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'phone' : 'computer';
+  return { p_tz: tz.slice(0, 64), p_region: region, p_device: device, p_lang: lang };
+}
+const flagOf = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(ch => 127397 + ch.charCodeAt(0))) : '🌐';
+const regionName = cc => { if (!cc || cc === '??') return 'Unknown'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc; } catch { return cc; } };
+const cityOfTz = tz => (tz || '').split('/').pop().replace(/_/g, ' ') || 'Unknown';
 /* =====================================================================
    SCREENS (part 1) · shell, home, transactions, accounts, review
    ===================================================================== */
 const NAV = [
   ['home', 'Home', 'home'], ['activity', 'Transactions', 'list'], ['accounts', 'Accounts', 'wallet'], ['review', 'Review', 'inbox'],
-  ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['budgets', 'Budgets', 'target'], ['recurring', 'Recurring', 'repeat'],
+  ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['budgets', 'Budgets', 'target'], ['recurring', 'Recurring', 'repeat'],
   ['categories', 'Categories and rules', 'tag'], ['prefs', 'Settings', 'gear'], ['security', 'Security', 'shield'],
 ];
 const navItems = () => S.isAdmin ? [...NAV, ['admin', 'Admin', 'users']] : NAV;
@@ -1593,6 +1664,14 @@ function startPanel() {
     <div class="hstack" style="margin-top:16px"><button class="btn" data-act="add-account">${ic('plus', 18)}Add an account</button><a class="btn ghost" href="#import">${ic('upload', 18)}Import from another app</a></div>
   </div></div>`;
 }
+function bizCard() {
+  const list = businesses(); if (!list.length) return '';
+  const ms = monthStart(today()), t = today();
+  return `<section class="panel s12"><div class="panel-h"><h3>Your businesses this month</h3><a class="link small" href="#businesses">See details</a></div><div class="biz-grid">${list.map(b => {
+    const r = businessResult(b, ms, t);
+    return `<a class="biz-mini" href="#businesses"><span class="bub" style="--c:#B88A2E">${b.icon || '💼'}</span><span class="row-m"><span class="row-t">${esc(b.name)}</span><span class="row-s">Income ${money(r.tInc)}, costs ${money(r.tCost)}</span></span><span class="r"><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b><span class="tiny faint">${r.profit >= 0 ? 'Profit' : 'Loss'}${r.margin != null ? `, ${Math.round(r.margin * 100)}% margin` : ''}</span></span></a>`;
+  }).join('')}</div></section>`;
+}
 VIEWS.home = () => {
   const first = (S.settings.name || '').trim().split(/\s+/)[0];
   const hr = new Date().getHours();
@@ -1615,7 +1694,7 @@ VIEWS.home = () => {
   const catData = top.map(([k, v]) => ({ c: catOf(k), v })); if (other > 0) catData.push({ c: { name: 'Everything else', icon: '…', color: '#CED4DA' }, v: other });
 
   const fBud = flows(monthStart(t), monthEnd(t));
-  const buds = S.budgets.filter(b => CAT.has(b.categoryId)).map(b => ({ b, spent: fBud.byCat.get(b.categoryId) || 0 })).sort((x, y) => y.spent / y.b.amount - x.spent / x.b.amount).slice(0, 4);
+  const buds = S.budgets.filter(b => CAT.has(b.categoryId) && CAT.get(b.categoryId).kind === 'expense').map(b => ({ b, spent: fBud.byCat.get(b.categoryId) || 0 })).sort((x, y) => y.spent / y.b.amount - x.spent / x.b.amount).slice(0, 4);
   const up = upcoming(14).slice(0, 5);
   const accRows = p.rows.filter(r => !r.a.archived).sort((a, b) => Math.abs(b.base) - Math.abs(a.base)).slice(0, 6);
   const recent = S.txns.filter(x => x.date <= t).sort(byRecent).slice(0, 6);
@@ -1655,7 +1734,7 @@ VIEWS.home = () => {
     <div class="kpi"><p class="kpi-l">Spent, ${esc(monthName)}</p><p class="fig kpi-v">${money(cur.exp)}</p><p class="kpi-s">${paceTxt}</p></div>
   </section>
   ${pend ? `<a class="notice s12" href="#review">${ic('inbox', 20)}<span><b>${plural(pend, 'transaction needs', 'transactions need')} your review.</b> One tap each and your books are up to date.</span></a>` : ''}
-  <section class="panel s8"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" aria-label="Money in and out by month"></canvas></div></section>
+  ${bizCard()}<section class="panel s8"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" aria-label="Money in and out by month"></canvas></div></section>
   <section class="panel s4"><div class="panel-h"><h3>Where it went this month</h3><a href="#report-incexp">Details</a></div>
     ${catData.length ? `<div class="chartbox round"><canvas id="c-cat" aria-label="Spending by category"></canvas></div><div class="legend">${catData.map(x => `<div><i class="dot" style="background:${x.c.color}"></i><span>${esc(x.c.name)}</span><b>${money(x.v)}</b></div>`).join('')}</div>` : emptyBox('No spending yet this month', 'Add what you spend and it shows up here.')}
   </section>
@@ -2274,9 +2353,9 @@ const IMPORT_ACTS = {
 /* ---------- Reports ---------- */
 const RP = { asAt: null, cmp: null, period: 'this', from: '', to: '', nwMonths: 12 };
 const PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months'], ['custom', 'Custom dates']];
-function periodRange() {
+function periodRange(p = RP.period) {
   const t = today();
-  switch (RP.period) {
+  const r = (() => { switch (p) {
     case 'last': { const e = addDays(monthStart(t), -1); return [monthStart(e), e]; }
     case '3m': return [monthStart(addMonths(t, -2)), t];
     case 'ytd': return [t.slice(0, 4) + '-01-01', t];
@@ -2284,16 +2363,18 @@ function periodRange() {
     case 'all': { const first = S.txns.reduce((m, x) => (x.date < m ? x.date : m), t); return [first, t]; }
     case 'custom': return [RP.from || monthStart(t), RP.to || t];
     default: return [monthStart(t), t];
-  }
+  } })();
+  const name = (PERIODS.find(x => x[0] === p) || PERIODS[1])[1];
+  return [r[0], r[1], `${name}, ${fmtDate(r[0])} to ${fmtDate(r[1])}`];
 }
 const periodCtl = () => `<label class="field"><span>Period</span><select data-rp="period">${PERIODS.map(([v, l]) => `<option value="${v}" ${RP.period === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${RP.period === 'custom' ? `<label class="field"><span>From</span><input type="date" data-rp="from" value="${RP.from || monthStart(today())}"></label><label class="field"><span>To</span><input type="date" data-rp="to" value="${RP.to || today()}"></label>` : ''}`;
 VIEWS.reports = arg => {
-  const tab = ['position', 'cashflow', 'networth', 'incexp'].includes(arg) ? arg : 'position';
+  const tab = ['position', 'cashflow', 'networth', 'incexp', 'variance'].includes(arg) ? arg : 'position';
   if (!RP.asAt) { RP.asAt = today(); RP.cmp = addDays(monthStart(today()), -1); }
-  const tabs = [['position', 'Financial position'], ['cashflow', 'Cash flow'], ['networth', 'Net worth'], ['incexp', 'Income and spending']];
+  const tabs = [['position', 'Financial position'], ['cashflow', 'Cash flow'], ['networth', 'Net worth'], ['incexp', 'Income and spending'], ['variance', 'Budget vs actual']];
   return `<div class="page-h"><div><h1>Reports</h1><p class="muted">All figures in ${base()}. Other currencies are converted at today’s rates.</p></div></div>
   <nav class="tabs" aria-label="Reports">${tabs.map(([k, l]) => `<a href="#report-${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>
-  ${({ position: repPosition, cashflow: repCashflow, networth: repNetworth, incexp: repIncExp })[tab]()}`;
+  ${({ position: repPosition, cashflow: repCashflow, networth: repNetworth, incexp: repIncExp, variance: repVariance })[tab]()}`;
 };
 const chgCell = (d, goodUp = true) => `<td class="${Math.abs(d) < 0.005 ? '' : (d > 0) === goodUp ? 'chg-up' : 'chg-down'}">${money(d, base(), { sign: true })}</td>`;
 function repPosition() {
@@ -2409,40 +2490,120 @@ VIEWS.budgets = () => {
   const start = BM + '-01', end = monthEnd(start), f = flows(start, end);
   const isCur = BM === monthKey(today());
   const elapsed = isCur ? Number(today().slice(8)) / Number(end.slice(8)) : 1;
-  const list = S.budgets.filter(b => CAT.has(b.categoryId)).map(b => ({ b, spent: f.byCat.get(b.categoryId) || 0 })).sort((a, b) => b.spent / b.b.amount - a.spent / a.b.amount);
+  const all = S.budgets.filter(b => CAT.has(b.categoryId)).map(b => ({ b, c: CAT.get(b.categoryId), spent: f.byCat.get(b.categoryId) || 0 }));
+  const list = all.filter(x => x.c.kind === 'expense').sort((a, b) => b.spent / b.b.amount - a.spent / a.b.amount);
+  const targets = all.filter(x => x.c.kind === 'income').sort((a, b) => a.spent / a.b.amount - b.spent / b.b.amount);
   const totB = sum(list.map(x => x.b.amount)), totS = sum(list.map(x => x.spent));
   const unb = f.exp - totS;
   after(() => { const s = $('#bm'); if (s) s.addEventListener('change', () => { BM = s.value; renderView(); }); });
-  const rows = list.map(({ b, spent }) => {
-    const c = CAT.get(b.categoryId), r = b.amount > 0 ? spent / b.amount : 0, left = b.amount - spent;
+  const rows = list.map(({ b, c, spent }) => {
+    const r = b.amount > 0 ? spent / b.amount : 0, left = b.amount - spent;
     const cls = r > 1 ? 'over' : r > elapsed + 0.1 ? 'warn' : '';
     const note = r > 1 ? `<span class="neg">${money(-left)} over</span>` : `${money(left)} left${isCur && r > elapsed + 0.1 ? ', ahead of pace' : ''}`;
     return `<button class="budget row" style="display:block;border-bottom:1px solid var(--hair2)" data-act="edit-budget" data-id="${b.id}"><div class="budget-t"><span>${c.icon} <b>${esc(c.name)}</b></span><span>${money(spent)} <span class="faint">of ${money(b.amount)}</span></span></div><div class="bar ${cls}"><i style="--w:${Math.min(100, r * 100).toFixed(1)}%"></i></div><p class="small muted" style="margin-top:6px">${note}</p></button>`;
   }).join('');
-  return `<div class="page-h"><div><h1>Budgets</h1><p class="muted">Monthly limits in ${base()}. Bars turn amber when you’re ahead of the month’s pace.</p></div><div class="hstack"><select id="bm" aria-label="Month">${lastMonths(12).reverse().map(k => `<option value="${k}" ${k === BM ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select><button class="btn" data-act="add-budget">${ic('plus', 18)}Add budget</button></div></div>
-  ${list.length ? `<div class="ratio-strip" style="margin:0 0 16px"><div class="ratio"><span class="small muted">Budgeted</span><b>${money(totB)}</b></div><div class="ratio"><span class="small muted">Spent in budgets</span><b>${money(totS)}</b></div><div class="ratio"><span class="small muted">Left</span><b class="${totB - totS >= 0 ? 'pos' : 'neg'}">${money(totB - totS)}</b></div><div class="ratio"><span class="small muted">Spending without a budget</span><b>${money(unb)}</b></div></div><div class="panel"><div class="rows">${rows}</div></div>` : `<div class="panel">${emptyBox('No budgets yet', 'Start with the two or three categories where your money goes fastest. Sika suggests an amount from your recent spending.', `<button class="btn" data-act="add-budget">${ic('plus', 18)}Add your first budget</button>`)}</div>`}`;
+  const trows = targets.map(({ b, c, spent }) => {
+    const r = b.amount > 0 ? spent / b.amount : 0, gap = b.amount - spent;
+    const cls = r >= 1 ? '' : r < elapsed - 0.1 ? 'warn' : '';
+    const note = r >= 1 ? `<span class="pos">${money(-gap)} above target</span>` : `${money(gap)} to go${isCur && r < elapsed - 0.1 ? ', behind pace' : ''}`;
+    return `<button class="budget row" style="display:block;border-bottom:1px solid var(--hair2)" data-act="edit-budget" data-id="${b.id}"><div class="budget-t"><span>${c.icon} <b>${esc(c.name)}</b></span><span>${money(spent)} <span class="faint">of ${money(b.amount)} target</span></span></div><div class="bar target ${cls}"><i style="--w:${Math.min(100, r * 100).toFixed(1)}%"></i></div><p class="small muted" style="margin-top:6px">${note}</p></button>`;
+  }).join('');
+  return `<div class="page-h"><div><h1>Budgets</h1><p class="muted">Monthly targets for money in and limits for spending, in ${base()}. Compare them with what happened in <a class="link" href="#report-variance">Budget vs actual</a>.</p></div><div class="hstack"><select id="bm" aria-label="Month">${lastMonths(12).reverse().map(k => `<option value="${k}" ${k === BM ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select><button class="btn" data-act="add-budget">${ic('plus', 18)}Add budget</button></div></div>
+  ${all.length ? `${targets.length ? `<div class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Money in targets</h3><span class="small faint">${money(sum(targets.map(x => x.spent)))} of ${money(sum(targets.map(x => x.b.amount)))}</span></div><div class="rows">${trows}</div></div>` : ''}
+    ${list.length ? `<div class="ratio-strip" style="margin:0 0 16px"><div class="ratio"><span class="small muted">Budgeted spending</span><b>${money(totB)}</b></div><div class="ratio"><span class="small muted">Spent in budgets</span><b>${money(totS)}</b></div><div class="ratio"><span class="small muted">Left</span><b class="${totB - totS >= 0 ? 'pos' : 'neg'}">${money(totB - totS)}</b></div><div class="ratio"><span class="small muted">Spending without a budget</span><b>${money(unb)}</b></div></div><div class="panel"><div class="panel-h"><h3>Spending limits</h3></div><div class="rows">${rows}</div></div>` : ''}`
+  : `<div class="panel">${emptyBox('No budgets yet', 'Set a monthly target for money coming in, such as Uber earnings, and limits for the categories where your money goes fastest. Sika suggests an amount from your recent months.', `<button class="btn" data-act="add-budget">${ic('plus', 18)}Add your first budget</button>`)}</div>`}`;
 };
 function budgetForm(b) {
   const isNew = !b;
   b = b ? { ...b } : { id: uuid(), categoryId: '', amount: '' };
   const taken = new Set(S.budgets.map(x => x.categoryId)); taken.delete(b.categoryId);
-  const cats = S.categories.filter(c => c.kind === 'expense' && !c.archived && !taken.has(c.id));
+  const pick = k => S.categories.filter(c => c.kind === k && !c.archived && !taken.has(c.id));
   const avg = id => { let s = 0; for (let i = 1; i <= 3; i++) { const ms = monthStart(addMonths(today(), -i)); s += flows(ms, monthEnd(ms)).byCat.get(id) || 0; } return s / 3; };
+  const opt = c => `<option value="${c.id}" ${c.id === b.categoryId ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`;
   openModal(`${sheetHead(isNew ? 'Add budget' : 'Edit budget')}<div class="sheet-b">
-    <label class="field"><span>Category</span><select id="bf-cat"><option value="">Choose a category</option>${cats.map(c => `<option value="${c.id}" ${c.id === b.categoryId ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</select></label>
-    <label class="amount-in"><b>${base()}</b><input id="bf-amt" inputmode="decimal" placeholder="Monthly limit" value="${esc(b.amount)}"></label>
+    <label class="field"><span>Category</span><select id="bf-cat"><option value="">Choose a category</option><optgroup label="Spending limit">${pick('expense').map(opt).join('')}</optgroup><optgroup label="Money in target">${pick('income').map(opt).join('')}</optgroup></select></label>
+    <label class="amount-in"><b>${base()}</b><input id="bf-amt" inputmode="decimal" placeholder="Monthly amount" value="${esc(b.amount)}"></label>
     <p class="small muted" id="bf-hint"></p><p class="err" id="bf-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add budget' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
-      const hint = () => { const id = s.querySelector('#bf-cat').value; s.querySelector('#bf-hint').innerHTML = id ? `You spent an average of ${money(avg(id))} a month on this over the last three months.` : ''; };
+      const hint = () => { const id = s.querySelector('#bf-cat').value, c = CAT.get(id); s.querySelector('#bf-hint').innerHTML = c ? (c.kind === 'income' ? `A monthly target for money coming in. You received an average of ${money(avg(id))} a month over the last three months.` : `A monthly spending limit. You spent an average of ${money(avg(id))} a month on this over the last three months.`) : ''; };
       s.querySelector('#bf-cat').addEventListener('change', hint); hint();
       s.querySelector('[data-save]').onclick = async () => {
         const id = s.querySelector('#bf-cat').value, v = parseAmount(s.querySelector('#bf-amt').value);
         if (!id) { s.querySelector('#bf-err').textContent = 'Choose a category.'; return; }
-        if (!(v > 0)) { s.querySelector('#bf-err').textContent = 'Enter a monthly limit above zero.'; return; }
+        if (!(v > 0)) { s.querySelector('#bf-err').textContent = 'Enter a monthly amount above zero.'; return; }
         close(); await save('budget', { ...b, categoryId: id, amount: round2(v) }); toast(isNew ? 'Budget added' : 'Changes saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { close(); await drop('budget', b.id); toast('Budget deleted'); renderView(); };
+    },
+  });
+}
+
+/* ---------- Businesses ---------- */
+let BIZ_PERIOD = 'this';
+VIEWS.businesses = () => {
+  const list = businesses();
+  const [from, to, label] = periodRange(BIZ_PERIOD);
+  after(() => {
+    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; renderView(); });
+    for (const b of list) {
+      const months = lastMonths(6), rs = months.map(k => businessResult(b, k + '-01', monthEnd(k + '-01')));
+      mkChart('c-biz-' + b.id, () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [
+        { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: 3, order: 0 },
+        { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: cssv('--pos'), borderRadius: 5, maxBarThickness: 22, order: 1 },
+        { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: cssv('--neg'), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => moneyShort(v) } } } } }));
+    }
+  });
+  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `<select id="biz-p" aria-label="Period" style="width:auto;min-width:180px">${PERIODS.filter(([v]) => v !== 'custom').map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
+  if (!list.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
+  return head + list.map(b => {
+    const r = businessResult(b, from, to);
+    const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.share != null && x.share !== 100 ? ` <span class="tiny faint">(${x.share}% of ${money(x.full)})</span>` : ''}</td><td>${money(x.amt)}</td></tr>`;
+    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${esc(label)}</p></div><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></div>
+      <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div><div class="ratio"><span class="small muted">Costs</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)} cents of every dollar earned` : 'Costs are higher than income'}</span></div></div>
+      <div class="dash"><div class="s6"><div class="tablewrap"><table class="ledger biz-t"><tbody>
+        <tr class="sec"><td colspan="2">Income</td></tr>${r.inc.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No income lines chosen</td></tr>'}<tr class="tot"><td>Total income</td><td>${money(r.tInc)}</td></tr>
+        <tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
+        <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div></div>
+        <div class="s6"><p class="small muted" style="margin-bottom:6px">Last 6 months</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div></section>`;
+  }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Car loan payments, if you include them, show the cash you pay; accountants usually count only the interest part as a cost.</p>`;
+};
+const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
+function bizForm(b) {
+  const isNew = !b;
+  b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '🚗', incomeCats: [], costCats: [], costAccounts: [] };
+  const incs = S.categories.filter(c => c.kind === 'income' && (!c.archived || b.incomeCats.includes(c.id)));
+  const exps = S.categories.filter(c => c.kind === 'expense' && (!c.archived || b.costCats.some(x => x.id === c.id)));
+  const accs = S.accounts.filter(a => !a.archived && (isLiab(a) || a.type === 'payable'));
+  const shareOf = (arr, id) => (arr.find(x => x.id === id) || {}).share ?? 100;
+  const pick = (name, id, on, label, share) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span>${share != null ? `<span class="biz-share" ${on ? '' : 'hidden'}><input inputmode="numeric" data-share-${name}="${id}" value="${share}" aria-label="Business share percent">%</span>` : ''}</label>`;
+  openModal(`${sheetHead(isNew ? 'Add a business' : 'Edit business')}<div class="sheet-b">
+    <label class="field"><span>Name</span><input id="bz-name" placeholder="For example: Rideshare" value="${esc(b.name)}"></label>
+    <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
+    <div class="field"><span>Income from this business</span><div class="biz-picks">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
+    <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share.</small><div class="biz-picks">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
+    ${accs.length ? `<div class="field"><span>Payments to count as costs (optional)</span><small>For example, your car loan’s regular payments. This shows the full cash cost; accountants count only the interest.</small><div class="biz-picks">${accs.map(a => pick('acc', a.id, b.costAccounts.some(x => x.id === a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`, shareOf(b.costAccounts, a.id))).join('')}</div></div>` : ''}
+    <p class="err" id="bz-err"></p></div>
+    <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add business' : 'Save changes'}</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('#bz-icon').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; b.icon = c.dataset.i; s.querySelectorAll('#bz-icon .chip').forEach(x => x.classList.toggle('on', x === c)); });
+      s.addEventListener('change', e => { const lab = e.target.closest('.biz-pick'); if (lab && e.target.type === 'checkbox') { lab.classList.toggle('on', e.target.checked); const sh = lab.querySelector('.biz-share'); if (sh) sh.hidden = !e.target.checked; } });
+      const read = (name) => [...s.querySelectorAll(`[data-${name}]:checked`)].map(x => x.dataset[name]);
+      const share = (name, id) => { const v = Number((s.querySelector(`[data-share-${name}="${id}"]`) || {}).value); return v > 0 && v <= 100 ? Math.round(v) : 100; };
+      s.querySelector('[data-save]').onclick = async () => {
+        const name = s.querySelector('#bz-name').value.trim(), err = s.querySelector('#bz-err');
+        b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id) }));
+        if (!name) { err.textContent = 'Give the business a name.'; return; }
+        if (!b.incomeCats.length) { err.textContent = 'Choose at least one income line.'; return; }
+        b.name = name;
+        const list = businesses().filter(x => x.id !== b.id); list.push(b);
+        close(); await save('settings', { ...S.settings, businesses: list }); toast(isNew ? 'Business added' : 'Changes saved'); renderView();
+      };
+      const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => {
+        if (!(await ask('Delete this business?', 'Only the business view is removed. Your transactions and categories stay exactly as they are.', { ok: 'Delete', danger: true }))) return;
+        close(); await save('settings', { ...S.settings, businesses: businesses().filter(x => x.id !== b.id) }); toast('Business deleted'); renderView();
+      };
     },
   });
 }
@@ -2580,6 +2741,40 @@ function ruleForm(r) {
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { close(); await drop('rule', r.id); toast('Rule deleted'); renderView(); };
     },
   });
+}
+
+/* ---------- Budget vs actual (variance analysis) ---------- */
+function repVariance() {
+  const [from, to, label] = periodRange(RP.period);
+  const f = flows(from, to);
+  const buds = S.budgets.filter(b => CAT.has(b.categoryId));
+  if (!buds.length) return `<div class="panel">${emptyBox('No budgets to compare yet', 'Add monthly targets for money in and limits for spending on the Budgets page. This report then shows how each line did against its budget.', '<a class="btn" href="#budgets">Go to Budgets</a>')}</div>`;
+  const rowsFor = kind => buds.filter(b => CAT.get(b.categoryId).kind === kind).map(b => {
+    const c = CAT.get(b.categoryId), bud = budgetForPeriod(b, from, to), act = f.byCat.get(b.categoryId) || 0, v = act - bud;
+    return { c, bud, act, v, pct: bud > 0.005 ? v / bud : null, fav: kind === 'income' ? v >= -0.005 : v <= 0.005 };
+  }).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const inc = rowsFor('income'), exp = rowsFor('expense');
+  const budIds = new Set(buds.map(b => b.categoryId));
+  let unInc = 0, unExp = 0; for (const [id, a] of f.byCat) { if (budIds.has(id)) continue; const c = CAT.get(id); if (c && c.kind === 'income') unInc += a; else if (c && c.kind === 'expense') unExp += a; }
+  if (f.byCat.get('_uin')) unInc += f.byCat.get('_uin'); if (f.byCat.get('_uexp')) unExp += f.byCat.get('_uexp');
+  const tag = r => `<span class="tag ${r.fav ? 'pos' : 'neg'}">${r.fav ? 'Favourable' : 'Unfavourable'}</span>`;
+  const pct = p => p == null ? '' : (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%';
+  const row = r => `<tr><td>${r.c.icon} ${esc(r.c.name)}</td><td>${money(r.bud)}</td><td>${money(r.act)}</td><td class="${r.fav ? 'pos' : 'neg'}">${money(r.v, base(), { sign: true })}</td><td class="${r.fav ? 'pos' : 'neg'}">${pct(r.pct)}</td><td>${tag(r)}</td></tr>`;
+  const sumR = (rs, extra, kind) => { const b = sum(rs.map(r => r.bud)), a = sum(rs.map(r => r.act)) + extra, v = a - b; return { b, a, v, fav: kind === 'income' ? v >= -0.005 : v <= 0.005 }; };
+  const ti = sumR(inc, unInc, 'income'), te = sumR(exp, unExp, 'expense');
+  const nb = ti.b - te.b, na = ti.a - te.a, nv = na - nb;
+  const totRow = (l, t, kind) => `<tr class="tot"><td>${l}</td><td>${money(t.b)}</td><td>${money(t.a)}</td><td class="${t.fav ? 'pos' : 'neg'}">${money(t.v, base(), { sign: true })}</td><td class="${t.fav ? 'pos' : 'neg'}">${t.b > 0.005 ? pct(t.v / t.b) : ''}</td><td></td></tr>`;
+  const head = `<thead><tr><th></th><th>Budget</th><th>Actual</th><th>Variance</th><th>%</th><th></th></tr></thead>`;
+  const best = [...inc, ...exp].filter(r => r.fav).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0], worst = [...inc, ...exp].filter(r => !r.fav).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0];
+  return `<div class="panel"><div class="panel-h" style="flex-wrap:wrap"><div><h3>Budget vs actual</h3><p class="small faint">${esc(label)}. Budgets are monthly and pro-rated to the days in the period.</p></div><div class="hstack" style="align-items:flex-end">${periodCtl()}</div></div>
+    <div class="ratio-strip" style="margin:4px 0 14px"><div class="ratio"><span class="small muted">Net, budget</span><b>${money(nb, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Net, actual</span><b class="${na >= 0 ? 'pos' : 'neg'}">${money(na, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Net variance</span><b class="${nv >= 0 ? 'pos' : 'neg'}">${money(nv, base(), { sign: true })}</b><span class="tiny faint">${nv >= 0 ? 'Better than planned' : 'Worse than planned'}</span></div></div>
+    ${best || worst ? `<div class="notice small" style="margin-bottom:12px">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span>${best ? `Biggest favourable variance: <b>${esc(best.c.name)}</b> (${money(best.v, base(), { sign: true })}). ` : ''}${worst ? `Biggest unfavourable variance: <b>${esc(worst.c.name)}</b> (${money(worst.v, base(), { sign: true })}).` : ''}</span></div>` : ''}
+    <div class="tablewrap"><table class="ledger var">${head}<tbody>
+      <tr class="sec"><td colspan="6">Money in</td></tr>${inc.map(row).join('') || '<tr><td colspan="6" class="faint">No money in targets set</td></tr>'}${unInc ? `<tr><td class="muted">Money in without a target</td><td>${money(0)}</td><td>${money(unInc)}</td><td></td><td></td><td></td></tr>` : ''}${totRow('Total money in', ti, 'income')}
+      <tr class="sec"><td colspan="6">Spending</td></tr>${exp.map(row).join('') || '<tr><td colspan="6" class="faint">No spending limits set</td></tr>'}${unExp ? `<tr><td class="muted">Spending without a budget</td><td>${money(0)}</td><td>${money(unExp)}</td><td></td><td></td><td></td></tr>` : ''}${totRow('Total spending', te, 'expense')}
+      <tr class="grand"><td>Net (money in minus spending)</td><td>${money(nb, base(), { sign: true })}</td><td>${money(na, base(), { sign: true })}</td><td class="${nv >= 0 ? 'pos' : 'neg'}">${money(nv, base(), { sign: true })}</td><td></td><td></td></tr>
+    </tbody></table></div>
+    <p class="small faint" style="margin-top:10px">Favourable means money in came in above target or spending stayed under its limit.</p></div>`;
 }
 /* =====================================================================
    SCREENS (part 3) · settings, security, admin
@@ -2792,6 +2987,7 @@ VIEWS.security = () => {
     ${card('wallet', 'No bank logins, ever', 'Sika never asks for bank usernames, passwords or card numbers. You decide what goes in, by typing it or from a file you download yourself.')}
     ${card('file', 'Statements are read on your device', 'Files you import are opened in your browser. Only the resulting transactions are saved, encrypted. The file itself never leaves your device.')}
     ${card('download', 'You can leave any time', 'Download everything as a backup or a spreadsheet, or delete your account and every record with it, from Settings.')}
+    ${card('globe', 'Usage statistics, without tracking', 'To see how Sika is growing, it notes when you open it, whether you use a phone, tablet or computer, and your rough region worked out from your device’s time zone (for example Toronto or Accra). It never uses your location or IP address, and administrators only see these as totals.')}
     ${card('eyeoff', 'Private in public', `Tap the eye icon to blur every amount on screen.${S.mode === 'cloud' ? ` Sika also locks itself after ${mins} minutes without activity.` : ''}`)}
   </div>
   <section class="panel" style="margin-top:18px"><h3>The one thing to keep safe: your recovery key</h3>
@@ -2811,19 +3007,27 @@ function demoAdminData() {
   return {
     ov: { users_total: 14, users_new_30d: 5, active_7d: 9, active_30d: 12, vaults: 13, records_total: 6231, records_30d: 1210, records_by_kind: { txn: 5480, account: 61, category: 470, budget: 52, rule: 98, recurring: 44, settings: 13, import: 13 }, storage_bytes: 2950000, imports_total: 37, imported_rows: 2210, sessions_30d: 214, invites_open: 3,
       signups_by_month: months.map((m, i) => ({ m, n: [0, 0, 0, 0, 1, 1, 0, 2, 1, 2, 3, 4][i] })),
-      activity_by_day: Array.from({ length: 30 }, (_, i) => ({ d: addDays(t, i - 29), users: 3 + ((i * 7) % 6), sessions: 5 + ((i * 11) % 9) })) },
+      activity_by_day: Array.from({ length: 30 }, (_, i) => ({ d: addDays(t, i - 29), users: 3 + ((i * 7) % 6), sessions: 5 + ((i * 11) % 9) })),
+      period_days: ADM_DAYS, visits_period: 214, visitors_period: 12, dau: 4, wau: 9, mau: 12, retention_30: 78.6, records_period: 1210,
+      visits_by_day: Array.from({ length: Math.min(ADM_DAYS, 90) }, (_, i) => ({ d: addDays(t, i - Math.min(ADM_DAYS, 90) + 1), visits: 5 + ((i * 11) % 9), people: 3 + ((i * 7) % 6) })),
+      users_by_month: months.map((m, i) => ({ m, n: [0, 0, 0, 0, 1, 1, 0, 2, 1, 2, 3, 4][i] })),
+      people_by_region: [{ k: 'CA', n: 7 }, { k: 'GH', n: 4 }, { k: 'US', n: 1 }, { k: 'GB', n: 1 }, { k: 'NG', n: 1 }],
+      visits_by_region: [{ k: 'CA', n: 121 }, { k: 'GH', n: 63 }, { k: 'US', n: 12 }, { k: 'GB', n: 10 }, { k: 'NG', n: 8 }],
+      people_by_tz: [{ k: 'America/Toronto', n: 6 }, { k: 'Africa/Accra', n: 4 }, { k: 'America/Vancouver', n: 1 }, { k: 'Europe/London', n: 1 }, { k: 'Africa/Lagos', n: 1 }, { k: 'America/New_York', n: 1 }],
+      visits_by_device: { phone: 131, computer: 74, tablet: 9 } },
     users: [['you@example.com', -150, 0, 920, true, true], ['ama.owusu@example.com', -120, -1, 1410, true, false], ['kwesi.b@example.com', -64, -3, 540, true, false], ['efua.m@example.com', -21, -9, 88, true, false], ['new.member@example.com', -2, null, 0, false, false]]
       .map(([e, j, l, r, v, a]) => ({ u_email: e, u_joined: dOf(addDays(t, j)).toISOString(), u_last_seen: l == null ? null : dOf(addDays(t, l)).toISOString(), u_records: r, u_has_vault: v, u_is_admin: a })),
     invites: [{ code: 'SIKA-7HQ2KX', email: 'kofi@example.com', note: 'Kofi', max_uses: 1, uses: 0, expires_at: dOf(addDays(t, 10)).toISOString(), revoked: false, created_at: dOf(addDays(t, -4)).toISOString() }, { code: 'SIKA-FRIENDS', email: null, note: 'Friends group', max_uses: 10, uses: 4, expires_at: null, revoked: false, created_at: dOf(addDays(t, -30)).toISOString() }],
   };
 }
+let ADM_DAYS = 30;
 async function loadAdmin() {
   const box = $('#adm'); if (!box) return;
   let ov, users, invites;
   try {
     if (S.mode === 'demo') ({ ov, users, invites } = demoAdminData());
     else {
-      const [a, b, c] = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_users'), sb.from('invites').select('*').order('created_at', { ascending: false })]);
+      const [a, b, c] = await Promise.all([Promise.resolve(sb.rpc('admin_overview', { p_days: ADM_DAYS })).then(r => (r && r.error ? sb.rpc('admin_overview') : r)), sb.rpc('admin_users'), sb.from('invites').select('*').order('created_at', { ascending: false })]);
       for (const r of [a, b, c]) if (r.error) throw r.error;
       ov = a.data; users = b.data || []; invites = c.data || [];
     }
@@ -2846,6 +3050,7 @@ async function loadAdmin() {
     ${tile('Statement imports', ov.imports_total, `${(ov.imported_rows || 0).toLocaleString()} rows brought in`)}
     ${tile('Storage used', fmtBytes(ov.storage_bytes || 0), 'Free plan allows 500 MB')}
   </div>
+  ${adminAnalytics(ov)}
   <div class="dash" style="margin-top:18px">
     <section class="panel s6"><h3>New people by month</h3><div class="chartbox"><canvas id="c-adm-su"></canvas></div></section>
     <section class="panel s6"><h3>Daily active people, last 30 days</h3><div class="chartbox"><canvas id="c-adm-act"></canvas></div></section>
@@ -2861,10 +3066,50 @@ async function loadAdmin() {
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
   </div>`;
+  drawAdminAnalytics(ov);
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
   mkChart('c-adm-act', () => ({ type: 'line', data: { labels: act.map(x => fmtDate(x.d, { day: 'numeric', month: 'short' })), datasets: [{ label: 'People', data: act.map(x => x.users), borderColor: cssv('--pos'), backgroundColor: cssv('--pos-soft'), fill: true, tension: 0.3, pointRadius: 0 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 6 } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
+}
+function adminAnalytics(ov) {
+  if (ov.visits_period == null) return `<div class="notice info small" style="margin:14px 0 0">${ic('globe', 18)}<span>Run the updated <b>schema.sql</b> in Supabase to see where people use Sika, visits, devices and retention.</span></div>`;
+  const pctOf = (n, t) => t ? Math.round(100 * n / t) : 0;
+  const ppl = ov.people_by_region || [], vis = ov.visits_by_region || [], tz = ov.people_by_tz || [];
+  const totP = sum(ppl.map(x => x.n)), totV = sum(vis.map(x => x.n)), vMap = new Map(vis.map(x => [x.k, x.n]));
+  const dev = ov.visits_by_device || {}, totD = sum(Object.values(dev));
+  const stick = ov.mau ? Math.round(100 * ov.dau / ov.mau) : 0;
+  const bar = (label, n, t, sub = '') => `<div class="geo-row"><span class="geo-l">${label}</span><span class="geo-b"><i style="--w:${pctOf(n, t)}%"></i></span><span class="geo-n">${pctOf(n, t)}%</span>${sub ? `<span class="tiny faint geo-s">${sub}</span>` : ''}</div>`;
+  const tile = (label, value, sub = '') => `<div class="ratio"><span class="small muted">${label}</span><b>${value}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
+  return `<div class="panel-h" style="margin:22px 0 6px"><h3 style="font-size:20px;white-space:nowrap">Growth and reach</h3><div class="seg" role="group" aria-label="Period" style="max-width:440px;flex:1">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '12 months']].map(([d, l]) => `<button type="button" data-act="adm-days" data-v="${d}" class="${ADM_DAYS === d ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  <div class="ratio-strip" style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    ${tile('Visits', (ov.visits_period || 0).toLocaleString(), `in the last ${ov.period_days} days`)}
+    ${tile('Visitors', ov.visitors_period || 0, `${ov.visitors_period ? ((ov.visits_period || 0) / ov.visitors_period).toFixed(1) : 0} visits each`)}
+    ${tile('Active this month', ov.mau, `${ov.dau} today, ${ov.wau} this week. ${stick}% come back daily`)}
+    ${tile('Still using after 30 days', ov.retention_30 == null ? 'Too early' : ov.retention_30 + '%', 'of people who joined over a month ago')}
+    ${tile('Records added', (ov.records_period || 0).toLocaleString(), ov.visitors_period ? `${Math.round((ov.records_period || 0) / ov.visitors_period)} per visitor` : '')}
+  </div>
+  <div class="dash" style="margin-top:18px">
+    <section class="panel s7"><div class="panel-h"><h3>Where people use Sika</h3><span class="small faint">By country, from each device’s time zone</span></div>
+      ${ppl.length ? `<div class="geo">${ppl.slice(0, 10).map(x => bar(`${flagOf(x.k)} ${esc(regionName(x.k))}`, x.n, totP, `${x.n} ${x.n === 1 ? 'person' : 'people'}, ${pctOf(vMap.get(x.k) || 0, totV)}% of visits`)).join('')}</div>` : emptyBox('No locations yet', 'Countries appear as people open Sika with the updated version.')}</section>
+    <section class="panel s5"><div class="panel-h"><h3>Top cities and time zones</h3></div>
+      ${tz.length ? `<div class="geo">${tz.slice(0, 8).map(x => bar(`${flagOf(TZ_COUNTRY[x.k])} ${esc(cityOfTz(x.k))}`, x.n, totP, `${x.n} ${x.n === 1 ? 'person' : 'people'}`)).join('')}</div>` : emptyBox('No cities yet', '')}</section>
+    <section class="panel s8"><h3>Visits and visitors, last ${ov.period_days} days</h3><div class="chartbox"><canvas id="c-adm-visits"></canvas></div></section>
+    <section class="panel s4"><h3>Devices</h3><p class="small muted" style="margin:4px 0 10px">Share of visits</p>
+      ${totD ? `<div class="geo">${[['phone', '📱 Phone'], ['computer', '💻 Computer'], ['tablet', '📲 Tablet'], ['unknown', '❔ Unknown']].filter(([k]) => dev[k]).map(([k, l]) => bar(l, dev[k], totD, `${dev[k].toLocaleString()} visits`)).join('')}</div>` : emptyBox('No visits yet', '')}</section>
+    <section class="panel s12"><h3>Total people over time</h3><div class="chartbox"><canvas id="c-adm-growth"></canvas></div></section>
+  </div>`;
+}
+function drawAdminAnalytics(ov) {
+  if (ov.visits_period == null) return;
+  const vd = ov.visits_by_day || [];
+  mkChart('c-adm-visits', () => ({ type: 'line', data: { labels: vd.map(x => fmtDate(x.d, { day: 'numeric', month: 'short' })), datasets: [
+    { label: 'Visits', data: vd.map(x => x.visits), borderColor: cssv('--brass'), backgroundColor: 'transparent', tension: 0.3, pointRadius: 0 },
+    { label: 'Visitors', data: vd.map(x => x.people), borderColor: cssv('--pos'), backgroundColor: cssv('--pos-soft'), fill: true, tension: 0.3, pointRadius: 0 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 7 } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
+  const um = ov.users_by_month || []; let run = 0; const cum = um.map(x => (run += x.n));
+  mkChart('c-adm-growth', () => ({ type: 'line', data: { labels: um.map(x => fmtMonth(x.m)), datasets: [{ label: 'People', data: cum, borderColor: cssv('--ink'), backgroundColor: cssv('--brass-soft') || 'rgba(214,171,82,.15)', fill: true, tension: 0.3, pointRadius: 3 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
 }
 const inviteLink = code => `${location.origin}${location.pathname}?invite=${encodeURIComponent(code)}`;
 const inviteText = code => `I’m inviting you to ${CONFIG.APP_NAME}, a private place to track your money, cash flow and net worth. Your records are encrypted on your own device, so nobody else can read them, not even me. Join here: ${inviteLink(code)} (invite code ${code})`;
@@ -2874,6 +3119,7 @@ function inviteShareHtml(code, email) {
   <div class="hstack"><button class="btn sm" data-act="adm-copy" data-text="${esc(link)}">${ic('copy', 16)}Copy link</button>${navigator.share ? `<button class="btn sm ghost" data-act="adm-native" data-code="${esc(code)}">${ic('share', 16)}Share</button>` : ''}<a class="btn sm ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteText(code))}">WhatsApp</a><a class="btn sm ghost" href="mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent('Your invite to ' + CONFIG.APP_NAME)}&body=${encodeURIComponent(inviteText(code))}">Email</a></div></div>`;
 }
 const ADMIN_ACTS = {
+  'adm-days': el => { ADM_DAYS = Number(el.dataset.v); loadAdmin(); },
   'adm-invite': async () => {
     const email = $('#iv-email').value.trim(), note = $('#iv-note').value.trim(), uses = Number($('#iv-uses').value), days = Number($('#iv-days').value);
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('That email doesn’t look right.', 'warn'); return; }
@@ -3116,7 +3362,7 @@ async function enterCloud(init) {
   if (!S.settings) await seedDefaults(init);
   else if (!S.categories.length) await save('category', makeDefaultCategories());
   try { const { data } = await sb.rpc('is_admin'); S.isAdmin = !!data; } catch { S.isAdmin = false; }
-  sb.rpc('touch_session').then(() => {}, () => {});
+  Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
 }
 async function enterDemo() {
@@ -3277,6 +3523,8 @@ const ACT = {
   'run-rules': async () => { const n = await reclassifyReview(); toast(n ? `${plural(n, 'transaction')} sorted by your rules` : 'Nothing waiting matched your rules'); renderView(); },
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
   'ob-add': el => accountForm(null, { type: el.dataset.type }),
+  'add-biz': () => bizForm(),
+  'edit-biz': el => bizForm(businesses().find(b => b.id === el.dataset.id)),
   'acct-more': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit += 200; renderView(); window.scrollTo(0, y); },
   'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
   'pw-toggle': el => { const inp = el.parentElement.querySelector('input'); if (!inp) return; const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.innerHTML = ic(show ? 'eyeoff' : 'eye', 19); el.setAttribute('aria-pressed', String(show)); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); el.title = show ? 'Hide password' : 'Show password'; inp.focus({ preventScroll: true }); try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch { /* not supported */ } },
