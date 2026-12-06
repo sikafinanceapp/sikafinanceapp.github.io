@@ -196,6 +196,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-m{flex:1;min-width:0;display:flex;flex-direction:column}
 .row-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
+.brass{color:var(--brass)}
 .rdate{flex:none;font-weight:600;color:var(--ink2)}
 .row-a{font-weight:650;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row-a small{display:block;font-size:12px;color:var(--ink3);font-weight:500}
@@ -365,7 +366,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -769,6 +770,7 @@ const ACCT = {
   credit_card: { label: 'Credit card', short: 'Credit card', group: 'liability', cls: 'current', liquid: false, icon: '💳', color: '#C2255C' },
   payable:     { label: 'Money I owe (short term)', short: 'I owe', group: 'liability', cls: 'current', liquid: false, icon: '🧾', color: '#E8590C' },
   loan:        { label: 'Loan (car, student, personal)', short: 'Loan', group: 'liability', cls: 'noncurrent', liquid: false, icon: '🏛️', color: '#862E9C' },
+  trust:       { label: 'Funds held in trust (money that belongs to others)', short: 'Held in trust', group: 'liability', cls: 'current', liquid: false, icon: '🔐', color: '#0B7285' },
   mortgage:    { label: 'Mortgage', short: 'Mortgage', group: 'liability', cls: 'noncurrent', liquid: false, icon: '🏡', color: '#5F3DC4' },
 };
 const acctMeta = t => ACCT[t] || ACCT.other_asset;
@@ -878,11 +880,11 @@ const balanceOf = (a, date = today()) => valuesAt(date).get(a.id) || 0;
 function position(date = today()) {
   const v = valuesAt(date); const rows = [];
   for (const a of S.accounts) { const val = round2(v.get(a.id) || 0); if (a.archived && Math.abs(val) < 0.005) continue; rows.push({ a, val, base: toBase(val, a.currency) }); }
-  const g = { ca: 0, nca: 0, cl: 0, ncl: 0, liquid: 0, cards: 0 };
+  const g = { ca: 0, nca: 0, cl: 0, ncl: 0, liquid: 0, cards: 0, trust: 0 };
   for (const r of rows) {
     const m = acctMeta(r.a.type);
     if (m.group === 'asset') { if (m.cls === 'current') g.ca += r.base; else g.nca += r.base; if (isLiquid(r.a)) g.liquid += r.base; }
-    else { const owed = -r.base; if (m.cls === 'current') g.cl += owed; else g.ncl += owed; if (r.a.type === 'credit_card') g.cards += owed; }
+    else { const owed = -r.base; if (m.cls === 'current') g.cl += owed; else g.ncl += owed; if (r.a.type === 'credit_card') g.cards += owed; if (r.a.type === 'trust') g.trust += owed; }
   }
   const assets = g.ca + g.nca, liab = g.cl + g.ncl;
   return { rows, ...g, assets, liab, net: assets - liab, date };
@@ -913,7 +915,7 @@ function cashflow(from, to) {
   const sumLiq = d => { const v = valuesAt(d); let s = 0; for (const id of liq) s += toBase(v.get(id) || 0, ACC.get(id).currency); return s; };
   const opening = sumLiq(addDays(from, -1)), closing = sumLiq(to);
   const inc = new Map(), exp = new Map();
-  let cards = 0, invOut = 0, invIn = 0, borrow = 0, repay = 0, adj = 0;
+  let cards = 0, invOut = 0, invIn = 0, borrow = 0, repay = 0, adj = 0, trustIn = 0, trustOut = 0;
   for (const t of S.txns) {
     if (t.date < from || t.date > to) continue;
     const A = ACC.get(t.accountId); if (!A) continue;
@@ -924,14 +926,14 @@ function cashflow(from, to) {
       const B = ACC.get(t.toAccountId); if (!B) continue;
       const fl = liq.has(A.id), tl = liq.has(B.id);
       if (fl && tl) continue;
-      if (fl) { const b = toBase(t.amount, A.currency); if (B.type === 'credit_card' || B.type === 'payable') cards += b; else if (isLiab(B)) repay += b; else invOut += b; }
-      else if (tl) { const b = toBase(t.toAmount ?? t.amount, B.currency); if (isLiab(A)) borrow += b; else invIn += b; }
+      if (fl) { const b = toBase(t.amount, A.currency); if (B.type === 'trust') trustOut += b; else if (B.type === 'credit_card' || B.type === 'payable') cards += b; else if (isLiab(B)) repay += b; else invOut += b; }
+      else if (tl) { const b = toBase(t.toAmount ?? t.amount, B.currency); if (A.type === 'trust') trustIn += b; else if (isLiab(A)) borrow += b; else invIn += b; }
     }
   }
   const tInc = sumMap(inc), tExp = sumMap(exp);
-  const operating = tInc - tExp - cards, investing = invIn - invOut, financing = borrow - repay;
+  const operating = tInc - tExp - cards, investing = invIn - invOut, financing = borrow - repay + trustIn - trustOut;
   const net = operating + investing + financing + adj;
-  return { from, to, opening, closing, inc, exp, tInc, tExp, cards, invIn, invOut, borrow, repay, adj, operating, investing, financing, fxOther: closing - opening - net, change: closing - opening };
+  return { from, to, opening, closing, inc, exp, tInc, tExp, cards, invIn, invOut, borrow, repay, trustIn, trustOut, adj, operating, investing, financing, fxOther: closing - opening - net, change: closing - opening };
 }
 
 /* ---------- Recurring ---------- */
@@ -980,7 +982,7 @@ function safeToSpend(p) {
     else if (r.type === 'income' && isLiquid(A)) inn += b;
     else if (r.type === 'transfer') { const B = ACC.get(r.toAccountId); if (isLiquid(A) && B && !isLiquid(B) && B.type !== 'credit_card') out += b; }
   }
-  return { value: p.liquid - p.cards - out, out, inn };
+  return { value: p.liquid - p.cards - (p.trust || 0) - out, out, inn };
 }
 
 /* ---------- Insights ---------- */
@@ -1065,10 +1067,10 @@ function learned() {
   for (const t of S.txns) {
     if (t.status !== 'posted' || !t.categoryId || (t.type !== 'income' && t.type !== 'expense')) continue;
     const mk = merchantKey(t.raw || t.payee); if (!mk) continue;
-    const k = mk + '|' + (t.type === 'income' ? 'in' : 'out');
+    const dirOf = signedOf(t) >= 0 ? 'in' : 'out', k = mk + '|' + dirOf;
     let o = m.get(k); if (!o) m.set(k, o = {});
     o[t.categoryId] = (o[t.categoryId] || 0) + 1;
-    const f = 'first:' + mk.split(' ')[0] + '|' + (t.type === 'income' ? 'in' : 'out');
+    const f = 'first:' + mk.split(' ')[0] + '|' + dirOf;
     let q = m.get(f); if (!q) m.set(f, q = {});
     q[t.categoryId] = (q[t.categoryId] || 0) + 1;
   }
@@ -1135,11 +1137,18 @@ function txnFromMovement(it, accountId, source) {
     t.type = 'transfer'; t.status = 'posted';
     if (dir === 'out') { t.toAccountId = c.toAccountId; } else { t.toAccountId = accountId; t.accountId = c.toAccountId; }
   } else if (c.kind === 'transfer?') { t.flag = 'transfer'; }
-  else if (c.kind === 'cat' && c.categoryId && c.conf >= 0.8) { t.categoryId = c.categoryId; t.status = 'posted'; }
+  else if (c.kind === 'cat' && c.categoryId && c.conf >= 0.8) { Object.assign(t, withCategory(t, c.categoryId)); t.status = 'posted'; }
   else { t.flag = 'uncategorized'; t.suggestion = c.categoryId || null; }
   return t;
 }
 const signedOf = t => t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0;
+/* Give a money-in or money-out entry a category. If the category is of the other kind, the entry nets against it:
+   money in filed under a spending category reduces that spending; money out filed under an income category reduces that income. */
+function withCategory(t, catId) {
+  const c = CAT.get(catId), s = signedOf(t);
+  if (!c) return { ...t, categoryId: catId };
+  return c.kind === 'income' ? { ...t, type: 'income', amount: round2(s), categoryId: catId } : { ...t, type: 'expense', amount: round2(-s), categoryId: catId };
+}
 function mergeAsTransfer(a, b) { // a and b are opposite movements on two accounts
   const out = signedOf(a) < 0 ? a : b, inn = out === a ? b : a;
   return { ...out, type: 'transfer', accountId: out.accountId, toAccountId: inn.accountId, amount: out.amount, toAmount: inn.amount, categoryId: null, payee: 'Transfer', status: 'posted', flag: null, suggestion: null, why: 'Matched both sides of a transfer', note: [out.note, inn.note].filter(Boolean).join(' ') };
@@ -1155,7 +1164,7 @@ async function reclassifyReview() {
   for (const t of S.txns) {
     if (t.status !== 'review' || (t.type !== 'income' && t.type !== 'expense')) continue;
     const c = classify(t.raw || t.payee, signedOf(t));
-    if (c.kind === 'cat' && c.categoryId && c.conf >= 0.8) upd.push({ ...t, categoryId: c.categoryId, status: 'posted', flag: null, suggestion: null, why: c.why });
+    if (c.kind === 'cat' && c.categoryId && c.conf >= 0.8) upd.push({ ...withCategory(t, c.categoryId), status: 'posted', flag: null, suggestion: null, why: c.why });
     else if (c.kind === 'transfer' && c.toAccountId !== t.accountId) {
       const out = signedOf(t) < 0;
       upd.push({ ...t, type: 'transfer', accountId: out ? t.accountId : c.toAccountId, toAccountId: out ? c.toAccountId : t.accountId, categoryId: null, status: 'posted', flag: null, suggestion: null, why: c.why });
@@ -1311,6 +1320,7 @@ function guessAcctType(name) {
   if (/ (saving|savings|hisa|tfsa savings) /.test(n)) return 'savings';
   if (/ (cash|wallet) /.test(n)) return 'cash';
   if (/ (momo|mobile money|mpesa|m pesa) /.test(n)) return 'mobile';
+  if (/ trust /.test(n)) return 'trust';
   if (/ mortgage /.test(n)) return 'mortgage';
   if (/ (loan|line of credit|loc) /.test(n)) return 'loan';
   if (/ (tfsa|rrsp|resp|fhsa|invest|brokerage|stocks|wealthsimple|questrade) /.test(n)) return 'investment';
@@ -1347,7 +1357,8 @@ function planImport(items, ctx) {
     let txn;
     if (ctx.source === 'app' && it.category && !TRANSFER_CAT.test(it.category.trim())) {
       const dir = it.amount >= 0 ? 'in' : 'out';
-      txn = { id: uuid(), date: it.date, type: dir === 'in' ? 'income' : 'expense', accountId: acc, toAccountId: null, amount: round2(Math.abs(it.amount)), toAmount: null, categoryId: resolveCat(it.category, dir), payee: cleanPayee(it.desc), raw: it.desc, note: it.notes || '', status: 'posted', flag: null, suggestion: null, why: 'Category from your previous app', source: 'import', ref: it.ref || null, createdAt: Date.now() };
+      txn = { id: uuid(), date: it.date, type: dir === 'in' ? 'income' : 'expense', accountId: acc, toAccountId: null, amount: round2(Math.abs(it.amount)), toAmount: null, categoryId: null, payee: cleanPayee(it.desc), raw: it.desc, note: it.notes || '', status: 'posted', flag: null, suggestion: null, why: 'Category from your previous app', source: 'import', ref: it.ref || null, createdAt: Date.now() };
+      txn = withCategory(txn, resolveCat(it.category, dir));
     } else {
       txn = txnFromMovement(it, acc, 'import');
       if (ctx.source === 'app' && it.category && TRANSFER_CAT.test(it.category.trim())) { txn.status = 'review'; txn.flag = 'transfer'; txn.categoryId = null; txn.why = 'Marked as a transfer in your previous app'; }
@@ -1508,6 +1519,12 @@ function defaultAccount() {
   const act = S.accounts.filter(a => !a.archived);
   return (act.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0] || act[0] || {}).id;
 }
+const catOptionsFor = (sel, dir) => {
+  const main = dir === 'in' ? 'income' : 'expense', other = main === 'income' ? 'expense' : 'income';
+  const opt = c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`;
+  const list = k => S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel));
+  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup>`;
+};
 const catOptions = (sel, kind) => ['expense', 'income'].filter(k => !kind || k === kind).map(k => `<optgroup label="${k === 'income' ? 'Money in' : 'Spending'}">${S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel)).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
 function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = true } = {}) {
   const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
@@ -1527,7 +1544,7 @@ function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = tr
     sub = `${esc(c.name)}${showAcc && A ? ', ' + esc(A.name) : ''}`;
     amt = t.type === 'income' ? (t.amount >= 0 ? money(t.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(t.amount, A && A.currency))
       : (t.amount >= 0 ? money(-t.amount, A && A.currency) : money(-t.amount, A && A.currency, { sign: true, cls: 'pos' }));
-    if (t.amount < 0) sub += t.type === 'income' ? ', reversal' : ', refund';
+    if (t.amount < 0) sub += t.type === 'income' ? ', reduces money in' : ', reduces spending';
   }
   const flag = t.status === 'review' ? '<span class="tag warn">Review</span>' : t.cleared ? '<span class="tag pos" title="Matched with a statement">Matched</span>' : '';
   const when = showDate ? `<span class="rdate">${fmtDate(t.date)}</span>` : '';
@@ -1600,7 +1617,7 @@ VIEWS.home = () => {
     <div class="hero-chart"><canvas id="c-nw" aria-label="Net worth over the last 12 months"></canvas></div>
   </section>
   <section class="kpis s12" aria-label="This month at a glance">
-    <div class="kpi"><p class="kpi-l">Available cash</p><p class="fig kpi-v">${money(p.liquid)}</p><p class="kpi-s">${p.cards > 0.005 ? `${money(p.liquid - p.cards)} after card balances` : 'Cash, bank and mobile money'}</p></div>
+    <div class="kpi"><p class="kpi-l">Available cash</p><p class="fig kpi-v">${money(p.liquid)}</p><p class="kpi-s">${p.cards + p.trust > 0.005 ? `${money(p.liquid - p.cards - p.trust)} after ${p.cards > 0.005 && p.trust > 0.005 ? 'cards and money held in trust' : p.trust > 0.005 ? 'money held in trust' : 'card balances'}` : 'Cash, bank and mobile money'}</p></div>
     <div class="kpi"><p class="kpi-l">Safe to spend, next 30 days</p><p class="fig kpi-v ${sts.value < 0 ? 'neg' : ''}">${money(sts.value)}</p><p class="kpi-s">${sts.out > 0 ? `After card balances and ${money(sts.out)} of bills due` : 'Add recurring bills to sharpen this'}</p></div>
     <div class="kpi"><p class="kpi-l">Money in, ${esc(monthName)}</p><p class="fig kpi-v pos">${money(cur.inc)}</p><p class="kpi-s">${money(prev.inc)} last month</p></div>
     <div class="kpi"><p class="kpi-l">Spent, ${esc(monthName)}</p><p class="fig kpi-v">${money(cur.exp)}</p><p class="kpi-s">${paceTxt}</p></div>
@@ -1705,6 +1722,8 @@ function txnForm(existing, preset = {}) {
   const t = existing ? { ...existing } : { id: uuid(), date: preset.date || today(), type: preset.type || 'expense', accountId: preset.accountId || S.ui.lastAcc || defaultAccount(), toAccountId: null, amount: '', toAmount: null, categoryId: null, payee: '', note: '', status: 'posted', source: 'manual', createdAt: Date.now() };
   if (!ACC.has(t.accountId)) t.accountId = defaultAccount();
   if (t.type === 'adjust') return adjustForm(t);
+  // A netting entry (stored with a negative amount) is shown the way it happened: money in against spending, or money out against income
+  if ((t.type === 'expense' || t.type === 'income') && Number(t.amount) < 0) { t.type = t.type === 'expense' ? 'income' : 'expense'; t.amount = round2(-t.amount); }
   const accs = S.accounts.filter(a => !a.archived || a.id === t.accountId || a.id === t.toAccountId);
   const accOpts = sel => accs.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('');
   const payees = [...new Set(S.txns.filter(x => x.payee && x.type !== 'transfer').sort(byRecent).map(x => x.payee))].slice(0, 300);
@@ -1720,7 +1739,7 @@ function txnForm(existing, preset = {}) {
       <label class="field"><span>Date</span><input type="date" id="tf-date" value="${t.date}"></label>
     </div>
     <label class="field" id="tf-toamt-w" hidden><span id="tf-toamt-l">Amount received</span><input id="tf-toamt" inputmode="decimal" value="${t.toAmount ?? ''}"><small>These accounts use different currencies. Enter what arrived.</small></label>
-    <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select></div>
+    <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small></div>
     <label class="field"><span id="tf-payee-l">Paid to</span><input id="tf-payee" list="tf-payees" autocomplete="off" value="${esc(t.payee || '')}" placeholder="Shop, person or source"><datalist id="tf-payees">${payees.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="field"><span>Note (optional)</span><input id="tf-note" value="${esc(t.note || '')}"></label>
     <p class="err" id="tf-err"></p>
@@ -1734,13 +1753,15 @@ function txnForm(existing, preset = {}) {
       const drawChips = () => {
         if (type === 'transfer') return;
         const kind = type === 'income' ? 'income' : 'expense';
-        if (cat && (!CAT.has(cat) || CAT.get(cat).kind !== kind)) cat = null;
-        if (suggested && (!CAT.has(suggested) || CAT.get(suggested).kind !== kind)) suggested = null;
+        if (cat && !CAT.has(cat)) cat = null;
+        if (suggested && !CAT.has(suggested)) suggested = null;
         const list = S.categories.filter(c => c.kind === kind && !c.archived);
         let top = list.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0)).slice(0, 8);
         for (const id of [suggested, cat]) if (id && !top.some(c => c.id === id)) top = [CAT.get(id), ...top].slice(0, 9);
-        chips.innerHTML = top.map(c => `<button type="button" class="chip ${c.id === cat ? 'on' : ''} ${c.id === suggested && c.id !== cat ? 'sugg' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('');
-        sel.innerHTML = `<option value="">More categories</option>` + list.map(c => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('');
+        chips.innerHTML = top.map(c => `<button type="button" class="chip ${c.id === cat ? 'on' : ''} ${c.id === suggested && c.id !== cat ? 'sugg' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}${c.kind !== kind ? ` <span class="tiny">(${kind === 'income' ? 'reduces spending' : 'reduces money in'})</span>` : ''}</button>`).join('');
+        sel.innerHTML = `<option value="">More categories</option>` + catOptionsFor(cat, kind === 'income' ? 'in' : 'out');
+        const note = s.querySelector('#tf-net');
+        if (note) note.textContent = cat && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
       };
       const refresh = () => {
         q('tf-type').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === type));
@@ -1755,7 +1776,7 @@ function txnForm(existing, preset = {}) {
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
         drawChips();
       };
-      q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; refresh(); });
+      q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense'; if (cat && CAT.get(cat) && CAT.get(cat).kind !== k) cat = null; suggested = null; refresh(); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; drawChips(); });
       sel.addEventListener('change', () => { cat = sel.value || null; drawChips(); });
       q('tf-acc').addEventListener('change', refresh); q('tf-to').addEventListener('change', refresh);
@@ -1768,8 +1789,7 @@ function txnForm(existing, preset = {}) {
       const doSave = async again => {
         const err = q('tf-err'); err.textContent = '';
         const amt = parseAmount(q('tf-amt').value);
-        const allowNeg = !isNew && Number(t.amount) < 0 && type !== 'transfer';
-        if (!(amt > 0) && !(allowNeg && amt < 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
+        if (!(amt > 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
         const accountId = q('tf-acc').value, date = q('tf-date').value;
         if (!date) { err.textContent = 'Choose a date.'; return; }
         const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null };
@@ -1781,8 +1801,11 @@ function txnForm(existing, preset = {}) {
           if (A.currency !== B.currency) { const ta = parseAmount(q('tf-toamt').value); if (!(ta > 0)) { err.textContent = `Enter the amount received in ${B.currency}.`; return; } out.toAmount = round2(ta); }
         } else {
           if (!cat) { err.textContent = 'Pick a category.'; return; }
-          out.categoryId = cat; out.toAccountId = null; out.toAmount = null;
-          if (!out.payee) out.payee = CAT.get(cat).name;
+          out.toAccountId = null; out.toAmount = null;
+          const c = CAT.get(cat), v = type === 'income' ? out.amount : -out.amount;  // change in the account's value
+          if (c.kind === 'income') { out.type = 'income'; out.amount = round2(v); } else { out.type = 'expense'; out.amount = round2(-v); }
+          out.categoryId = cat;
+          if (!out.payee) out.payee = c.name;
         }
         S.ui.lastAcc = accountId;
         close();
@@ -1829,7 +1852,8 @@ const ACC_GROUPS = [
   ['Cash and bank', a => !isLiab(a) && acctMeta(a.type).cls === 'current' && a.type !== 'receivable'],
   ['Owed to me', a => a.type === 'receivable'],
   ['Investments and property', a => !isLiab(a) && acctMeta(a.type).cls === 'noncurrent'],
-  ['Credit cards and short-term debts', a => isLiab(a) && acctMeta(a.type).cls === 'current'],
+  ['Funds held in trust', a => a.type === 'trust'],
+  ['Credit cards and short-term debts', a => isLiab(a) && acctMeta(a.type).cls === 'current' && a.type !== 'trust'],
   ['Loans and mortgages', a => isLiab(a) && acctMeta(a.type).cls === 'noncurrent'],
 ];
 VIEWS.accounts = () => {
@@ -1963,6 +1987,7 @@ function guessTransferAcc(t) {
   }
   if (best) return best;
   if (/ (visa|mastercard|amex|credit card|card payment) /.test(text) && A && A.type !== 'credit_card') return pick(a => a.type === 'credit_card');
+  if (/ trust /.test(text)) { const tr = pick(a => a.type === 'trust'); if (tr) return tr; }
   if (/ (atm|cash withdrawal|abm) /.test(text)) return pick(a => a.type === 'cash');
   if (/ saving/.test(text)) return pick(a => a.type === 'savings');
   if (/ (loan|mortgage) /.test(text)) return pick(a => a.type === 'loan' || a.type === 'mortgage');
@@ -1976,7 +2001,7 @@ function rvCard(t) {
   return `<div class="rv" data-id="${t.id}">
     <div class="rv-top"><div style="min-width:0"><p class="row-t">${esc(t.payee)}</p>${t.raw && t.raw !== t.payee ? `<p class="rv-raw">${esc(t.raw)}</p>` : ''}<p class="small faint">${fmtDate(t.date)}, ${esc(A ? A.name : '')}</p></div><p class="fig rv-amt ${s > 0 ? 'pos' : ''}">${money(s, A && A.currency, { sign: true })}</p></div>
     <p class="hstack" style="gap:8px"><span class="tag ${t.flag === 'transfer' ? 'brass' : 'warn'}">${t.flag === 'transfer' ? 'Possible transfer' : 'Needs a category'}</span><span class="small muted">${esc(t.why || '')}</span></p>
-    <div class="grid2"><select data-rv-cat aria-label="Category"><option value="">Choose a category</option>${catOptions(t.flag === 'transfer' ? null : t.suggestion, kind)}</select>
+    <div class="grid2"><select data-rv-cat aria-label="Category"><option value="">Choose a category</option>${catOptionsFor(t.flag === 'transfer' ? null : t.suggestion, s >= 0 ? 'in' : 'out')}</select>
     <select data-rv-acc aria-label="Transfer account"><option value="">Or a transfer ${s < 0 ? 'to' : 'from'}…</option>${S.accounts.filter(a => a.id !== t.accountId && !a.archived).map(a => `<option value="${a.id}" ${guess && guess.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
     ${key ? `<label class="check small"><input type="checkbox" data-rv-rule checked> Remember this for “${esc(key)}”</label>` : ''}
     <div class="rv-actions"><button class="btn sm" data-act="rv-post" data-id="${t.id}">${ic('check', 16)}Post</button><button class="btn sm ghost" data-act="edit-txn" data-id="${t.id}">Edit details</button><button class="btn sm quiet" data-act="rv-del" data-id="${t.id}">Delete</button></div>
@@ -2005,7 +2030,7 @@ async function reviewPost(el) {
     await save('txn', nt);
     if (remember && key && !S.rules.some(r => normText(r.text).trim() === key && r.transferTo === accId)) await save('rule', { id: uuid(), text: key, match: 'contains', dir: out ? 'out' : 'in', transferTo: accId, categoryId: null, createdAt: Date.now() });
   } else {
-    await save('txn', { ...t, categoryId: catId, status: 'posted', flag: null, suggestion: null });
+    await save('txn', { ...withCategory(t, catId), status: 'posted', flag: null, suggestion: null });
     if (remember && key && !S.rules.some(r => normText(r.text).trim() === key && r.categoryId === catId)) await save('rule', { id: uuid(), text: key, match: 'contains', dir: out ? 'out' : 'in', categoryId: catId, transferTo: null, createdAt: Date.now() });
   }
   const n = remember ? await reclassifyReview() : 0;
@@ -2244,7 +2269,7 @@ function repCashflow() {
     line('Net cash from operating activities', c.operating, 'tot'),
     head('Investing activities'), c.invOut ? line('Moved into savings, investments and assets', -c.invOut, 'acc') : '', c.invIn ? line('Taken out of investments and assets', c.invIn, 'acc') : '',
     line('Net cash from investing activities', c.investing, 'tot'),
-    head('Financing activities'), c.borrow ? line('Money borrowed', c.borrow, 'acc') : '', c.repay ? line('Loan and mortgage repayments', -c.repay, 'acc') : '',
+    head('Financing activities'), c.borrow ? line('Money borrowed', c.borrow, 'acc') : '', c.repay ? line('Loan and mortgage repayments', -c.repay, 'acc') : '', c.trustIn ? line('Money received to hold in trust', c.trustIn, 'acc') : '', c.trustOut ? line('Paid out of funds held in trust', -c.trustOut, 'acc') : '',
     line('Net cash from financing activities', c.financing, 'tot'),
     Math.abs(c.adj) >= 0.005 ? line('Balance updates', c.adj, 'acc') : '',
     Math.abs(c.fxOther) >= 0.01 ? line('Currency and other differences', c.fxOther, 'acc') : '',
@@ -3164,7 +3189,7 @@ const ACT = {
   'import-into': el => { resetImport(); IMP.source = 'statement'; IMP.accountId = el.dataset.id; go('import'); },
   'rv-post': el => reviewPost(el),
   'rv-del': async el => { if (!(await ask('Delete this transaction?', 'Use this for duplicates or entries that aren’t yours.', { ok: 'Delete', danger: true }))) return; await drop('txn', el.dataset.id); toast('Transaction deleted'); renderView(); },
-  'rv-accept': async () => { const list = S.txns.filter(t => t.status === 'review' && t.flag !== 'transfer' && t.suggestion && CAT.has(t.suggestion)).map(t => ({ ...t, categoryId: t.suggestion, status: 'posted', flag: null, suggestion: null })); await save('txn', list); toast(`${plural(list.length, 'transaction')} posted`); renderView(); },
+  'rv-accept': async () => { const list = S.txns.filter(t => t.status === 'review' && t.flag !== 'transfer' && t.suggestion && CAT.has(t.suggestion)).map(t => ({ ...withCategory(t, t.suggestion), status: 'posted', flag: null, suggestion: null })); await save('txn', list); toast(`${plural(list.length, 'transaction')} posted`); renderView(); },
   'add-rec': () => recForm(),
   'edit-rec': el => { const r = S.recurring.find(x => x.id === el.dataset.id); if (r) recForm(r); },
   'rec-now': async el => { const r = S.recurring.find(x => x.id === el.dataset.id); if (!r) return; await save('txn', recToTxn(r, r.next)); await save('recurring', { ...r, next: (FREQ[r.freq] || FREQ.monthly).step(r.next, r) }); toast('Recorded. Tap it in Transactions if the amount was different.'); renderView(); },
