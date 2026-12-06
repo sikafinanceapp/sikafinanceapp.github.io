@@ -366,7 +366,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -915,13 +915,13 @@ function cashflow(from, to) {
   const sumLiq = d => { const v = valuesAt(d); let s = 0; for (const id of liq) s += toBase(v.get(id) || 0, ACC.get(id).currency); return s; };
   const opening = sumLiq(addDays(from, -1)), closing = sumLiq(to);
   const inc = new Map(), exp = new Map();
-  let cards = 0, invOut = 0, invIn = 0, borrow = 0, repay = 0, adj = 0, trustIn = 0, trustOut = 0;
+  let cards = 0, invOut = 0, invIn = 0, borrow = 0, repay = 0, adj = 0, trustIn = 0, trustOut = 0, capIn = 0, drawOut = 0;
   for (const t of S.txns) {
     if (t.date < from || t.date > to) continue;
     const A = ACC.get(t.accountId); if (!A) continue;
     if (t.type === 'income' && liq.has(A.id)) { const k = t.categoryId || '_uin'; inc.set(k, (inc.get(k) || 0) + toBase(t.amount, A.currency)); }
     else if (t.type === 'expense' && liq.has(A.id)) { const k = t.categoryId || '_uex'; exp.set(k, (exp.get(k) || 0) + toBase(t.amount, A.currency)); }
-    else if (t.type === 'adjust' && liq.has(A.id)) adj += toBase(t.amount, A.currency);
+    else if (t.type === 'adjust' && liq.has(A.id)) { const b = toBase(t.amount, A.currency); if (t.equity === 'capital') capIn += b; else if (t.equity === 'drawings') drawOut -= b; else adj += b; }
     else if (t.type === 'transfer') {
       const B = ACC.get(t.toAccountId); if (!B) continue;
       const fl = liq.has(A.id), tl = liq.has(B.id);
@@ -931,9 +931,9 @@ function cashflow(from, to) {
     }
   }
   const tInc = sumMap(inc), tExp = sumMap(exp);
-  const operating = tInc - tExp - cards, investing = invIn - invOut, financing = borrow - repay + trustIn - trustOut;
+  const operating = tInc - tExp - cards, investing = invIn - invOut, financing = borrow - repay + trustIn - trustOut + capIn - drawOut;
   const net = operating + investing + financing + adj;
-  return { from, to, opening, closing, inc, exp, tInc, tExp, cards, invIn, invOut, borrow, repay, trustIn, trustOut, adj, operating, investing, financing, fxOther: closing - opening - net, change: closing - opening };
+  return { from, to, opening, closing, inc, exp, tInc, tExp, cards, invIn, invOut, borrow, repay, trustIn, trustOut, capIn, drawOut, adj, operating, investing, financing, fxOther: closing - opening - net, change: closing - opening };
 }
 
 /* ---------- Recurring ---------- */
@@ -1087,6 +1087,7 @@ function classify(desc, signed) {
   const text = normText(desc), payee = cleanPayee(desc), mtext = ' ' + merchantTokens(desc).join(' ') + ' ';
   for (const r of S.rules) {
     if (!r.text || (r.dir && r.dir !== 'any' && r.dir !== dir) || !ruleHit(r, text, mtext)) continue;
+    if (r.equity) return { kind: 'equity', equity: r.equity, payee: r.rename || payee, conf: 1, why: `Your rule for “${r.text}”` };
     if (r.transferTo && ACC.has(r.transferTo)) return { kind: 'transfer', toAccountId: r.transferTo, payee: r.rename || payee, conf: 1, why: `Your rule for “${r.text}”` };
     if (r.categoryId && CAT.has(r.categoryId)) return { kind: 'cat', categoryId: r.categoryId, payee: r.rename || payee, conf: 1, why: `Your rule for “${r.text}”` };
   }
@@ -1136,7 +1137,8 @@ function txnFromMovement(it, accountId, source) {
   if (c.kind === 'transfer' && c.toAccountId !== accountId) {
     t.type = 'transfer'; t.status = 'posted';
     if (dir === 'out') { t.toAccountId = c.toAccountId; } else { t.toAccountId = accountId; t.accountId = c.toAccountId; }
-  } else if (c.kind === 'transfer?') { t.flag = 'transfer'; }
+  } else if (c.kind === 'equity') { Object.assign(t, { type: 'adjust', amount: round2(it.amount), equity: c.equity, categoryId: null, status: 'posted' }); }
+  else if (c.kind === 'transfer?') { t.flag = 'transfer'; }
   else if (c.kind === 'cat' && c.categoryId && c.conf >= 0.8) { Object.assign(t, withCategory(t, c.categoryId)); t.status = 'posted'; }
   else { t.flag = 'uncategorized'; t.suggestion = c.categoryId || null; }
   return t;
@@ -1144,6 +1146,14 @@ function txnFromMovement(it, accountId, source) {
 const signedOf = t => t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0;
 /* Give a money-in or money-out entry a category. If the category is of the other kind, the entry nets against it:
    money in filed under a spending category reduces that spending; money out filed under an income category reduces that income. */
+/* Owner movements: money in from family that isn't income (capital introduced), money out that isn't spending (drawings). They change capital, never retained earnings. */
+const EQUITY = { capital: { label: 'Capital introduced', choice: 'Capital introduced (not income)' }, drawings: { label: 'Drawings', choice: 'Drawings (not spending)' } };
+const asEquity = (t, kind) => ({ ...t, type: 'adjust', amount: round2(signedOf(t) || t.amount), equity: kind, categoryId: null, status: 'posted', flag: null, suggestion: null });
+function equityTotals(date) {
+  const r = { capital: 0, drawings: 0 };
+  for (const t of S.txns) { if (t.type !== 'adjust' || !t.equity || t.date > date) continue; const A = ACC.get(t.accountId); if (A && r[t.equity] != null) r[t.equity] += toBase(t.amount, A.currency); }
+  return r;
+}
 function withCategory(t, catId) {
   const c = CAT.get(catId), s = signedOf(t);
   if (!c) return { ...t, categoryId: catId };
@@ -1165,6 +1175,7 @@ async function reclassifyReview() {
     if (t.status !== 'review' || (t.type !== 'income' && t.type !== 'expense')) continue;
     const c = classify(t.raw || t.payee, signedOf(t));
     if (c.kind === 'cat' && c.categoryId && c.conf >= 0.8) upd.push({ ...withCategory(t, c.categoryId), status: 'posted', flag: null, suggestion: null, why: c.why });
+    else if (c.kind === 'equity') upd.push({ ...asEquity(t, c.equity), why: c.why });
     else if (c.kind === 'transfer' && c.toAccountId !== t.accountId) {
       const out = signedOf(t) < 0;
       upd.push({ ...t, type: 'transfer', accountId: out ? t.accountId : c.toAccountId, toAccountId: out ? c.toAccountId : t.accountId, categoryId: null, status: 'posted', flag: null, suggestion: null, why: c.why });
@@ -1523,7 +1534,8 @@ const catOptionsFor = (sel, dir) => {
   const main = dir === 'in' ? 'income' : 'expense', other = main === 'income' ? 'expense' : 'income';
   const opt = c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`;
   const list = k => S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel));
-  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup>`;
+  const eq = main === 'income' ? 'capital' : 'drawings';
+  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup><optgroup label="Equity (${main === 'income' ? 'not income' : 'not spending'})"><option value="eq:${eq}" ${sel === 'eq:' + eq ? 'selected' : ''}>⚖️ ${EQUITY[eq].choice}</option></optgroup>`;
 };
 const catOptions = (sel, kind) => ['expense', 'income'].filter(k => !kind || k === kind).map(k => `<optgroup label="${k === 'income' ? 'Money in' : 'Spending'}">${S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel)).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
 function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = true } = {}) {
@@ -1536,7 +1548,7 @@ function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = tr
     else if (forAcc) amt = money(-t.amount, A && A.currency);
     else amt = money(t.amount, A && A.currency);
   } else if (t.type === 'adjust') {
-    icon = '⚖️'; color = '#B88A2E'; title = t.payee || 'Balance update'; sub = esc(A ? A.name : '');
+    icon = '⚖️'; color = '#B88A2E'; title = t.payee || (t.equity ? EQUITY[t.equity].label : 'Balance update'); sub = (t.equity && EQUITY[t.equity] ? EQUITY[t.equity].label + (showAcc && A ? ', ' : '') : '') + (showAcc || !t.equity ? esc(A ? A.name : '') : '');
     amt = money(t.amount, A && A.currency, { sign: true, cls: t.amount >= 0 ? 'pos' : '' });
   } else {
     const c = catOf(t.categoryId || (t.type === 'income' ? '_uin' : '_uex'));
@@ -1711,7 +1723,7 @@ VIEWS.activity = () => {
     <label class="field"><span>Month</span><select id="f-month"><option value="">All months</option>${months.map(k => `<option value="${k}">${fmtMonthLong(k)}</option>`).join('')}</select></label>
     <label class="field"><span>Account</span><select id="f-acc"><option value="">All accounts</option>${S.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Category</span><select id="f-cat"><option value="">All categories</option>${catOptions()}</select></label>
-    <label class="field"><span>Show</span><select id="f-type"><option value="">Everything</option><option value="expense">Spending</option><option value="income">Money in</option><option value="transfer">Transfers</option><option value="adjust">Balance updates</option><option value="review">Needs review</option></select></label>
+    <label class="field"><span>Show</span><select id="f-type"><option value="">Everything</option><option value="expense">Spending</option><option value="income">Money in</option><option value="transfer">Transfers</option><option value="adjust">Balance updates, capital and drawings</option><option value="review">Needs review</option></select></label>
   </div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
 };
 
@@ -1721,7 +1733,8 @@ function txnForm(existing, preset = {}) {
   const isNew = !existing;
   const t = existing ? { ...existing } : { id: uuid(), date: preset.date || today(), type: preset.type || 'expense', accountId: preset.accountId || S.ui.lastAcc || defaultAccount(), toAccountId: null, amount: '', toAmount: null, categoryId: null, payee: '', note: '', status: 'posted', source: 'manual', createdAt: Date.now() };
   if (!ACC.has(t.accountId)) t.accountId = defaultAccount();
-  if (t.type === 'adjust') return adjustForm(t);
+  if (t.type === 'adjust' && !t.equity) return adjustForm(t);
+  if (t.type === 'adjust' && t.equity) { const v = Number(t.amount); t.type = v >= 0 ? 'income' : 'expense'; t.amount = round2(Math.abs(v)); t.categoryId = 'eq:' + t.equity; }
   // A netting entry (stored with a negative amount) is shown the way it happened: money in against spending, or money out against income
   if ((t.type === 'expense' || t.type === 'income') && Number(t.amount) < 0) { t.type = t.type === 'expense' ? 'income' : 'expense'; t.amount = round2(-t.amount); }
   const accs = S.accounts.filter(a => !a.archived || a.id === t.accountId || a.id === t.toAccountId);
@@ -1753,15 +1766,16 @@ function txnForm(existing, preset = {}) {
       const drawChips = () => {
         if (type === 'transfer') return;
         const kind = type === 'income' ? 'income' : 'expense';
-        if (cat && !CAT.has(cat)) cat = null;
+        if (cat && !CAT.has(cat) && !String(cat).startsWith('eq:')) cat = null;
         if (suggested && !CAT.has(suggested)) suggested = null;
         const list = S.categories.filter(c => c.kind === kind && !c.archived);
         let top = list.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0)).slice(0, 8);
-        for (const id of [suggested, cat]) if (id && !top.some(c => c.id === id)) top = [CAT.get(id), ...top].slice(0, 9);
+        for (const id of [suggested, cat]) if (id && CAT.has(id) && !top.some(c => c.id === id)) top = [CAT.get(id), ...top].slice(0, 9);
         chips.innerHTML = top.map(c => `<button type="button" class="chip ${c.id === cat ? 'on' : ''} ${c.id === suggested && c.id !== cat ? 'sugg' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}${c.kind !== kind ? ` <span class="tiny">(${kind === 'income' ? 'reduces spending' : 'reduces money in'})</span>` : ''}</button>`).join('');
         sel.innerHTML = `<option value="">More categories</option>` + catOptionsFor(cat, kind === 'income' ? 'in' : 'out');
         const note = s.querySelector('#tf-net');
-        if (note) note.textContent = cat && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
+        if (note && cat && String(cat).startsWith('eq:')) note.textContent = cat === 'eq:capital' ? 'Recorded as capital introduced: it raises your capital in equity and is not counted as income.' : 'Recorded as drawings: it reduces your capital in equity and is not counted as spending.';
+        else if (note) note.textContent = cat && CAT.has(cat) && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
       };
       const refresh = () => {
         q('tf-type').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === type));
@@ -1776,7 +1790,7 @@ function txnForm(existing, preset = {}) {
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
         drawChips();
       };
-      q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense'; if (cat && CAT.get(cat) && CAT.get(cat).kind !== k) cat = null; suggested = null; refresh(); });
+      q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense'; if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; refresh(); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; drawChips(); });
       sel.addEventListener('change', () => { cat = sel.value || null; drawChips(); });
       q('tf-acc').addEventListener('change', refresh); q('tf-to').addEventListener('change', refresh);
@@ -1801,11 +1815,17 @@ function txnForm(existing, preset = {}) {
           if (A.currency !== B.currency) { const ta = parseAmount(q('tf-toamt').value); if (!(ta > 0)) { err.textContent = `Enter the amount received in ${B.currency}.`; return; } out.toAmount = round2(ta); }
         } else {
           if (!cat) { err.textContent = 'Pick a category.'; return; }
-          out.toAccountId = null; out.toAmount = null;
+          out.toAccountId = null; out.toAmount = null; out.equity = null;
+          if (String(cat).startsWith('eq:')) {
+            const kind = cat.slice(3);
+            Object.assign(out, { type: 'adjust', amount: round2(type === 'income' ? out.amount : -out.amount), equity: kind, categoryId: null });
+            if (!out.payee) out.payee = EQUITY[kind].label;
+          } else {
           const c = CAT.get(cat), v = type === 'income' ? out.amount : -out.amount;  // change in the account's value
           if (c.kind === 'income') { out.type = 'income'; out.amount = round2(v); } else { out.type = 'expense'; out.amount = round2(-v); }
           out.categoryId = cat;
           if (!out.payee) out.payee = c.name;
+          }
         }
         S.ui.lastAcc = accountId;
         close();
@@ -2022,7 +2042,12 @@ async function reviewPost(el) {
   const key = merchantKey(t.raw || t.payee), out = signedOf(t) < 0;
   let msg = 'Posted';
   card.style.opacity = '.45';
-  if (accId) {
+  if (catId && catId.startsWith('eq:')) {
+    const kind = catId.slice(3);
+    await save('txn', asEquity(t, kind));
+    if (remember && key && !S.rules.some(r => normText(r.text).trim() === key && r.equity === kind)) await save('rule', { id: uuid(), text: key, match: 'contains', dir: out ? 'out' : 'in', equity: kind, categoryId: null, transferTo: null, createdAt: Date.now() });
+    msg = `Posted as ${EQUITY[kind].label.toLowerCase()}`;
+  } else if (accId) {
     const cp = findCounterpart(t, S.txns.filter(o => o.status === 'review' && o.accountId === accId));
     let nt;
     if (cp) { nt = mergeAsTransfer(t, cp); await drop('txn', cp.id); msg = 'Posted, and matched the other side'; }
@@ -2237,7 +2262,7 @@ function repPosition() {
   const sub = label => { csv.push([label]); return `<tr class="sub"><td colspan="4">${esc(label)}</td></tr>`; };
   const group = (test, liab) => { let h = ''; for (const a of accs.values()) if (test(a)) { const x = v(A, a.id), y = v(B, a.id); if (Math.abs(x) < 0.005 && Math.abs(y) < 0.005) continue; h += line(a.name, liab ? -x : x, liab ? -y : y, 'acc', !liab); } return h; };
   const cur = a => acctMeta(a.type).cls === 'current';
-  const reA = flows('1900-01-01', RP.asAt).net, reB = flows('1900-01-01', RP.cmp).net;
+  const reA = flows('1900-01-01', RP.asAt).net, reB = flows('1900-01-01', RP.cmp).net, eqA = equityTotals(RP.asAt), eqB = equityTotals(RP.cmp);
   const body = [
     head('Assets'), sub('Current assets'), group(a => !isLiab(a) && cur(a)), line('Total current assets', A.ca, B.ca, 'tot'),
     sub('Non-current assets'), group(a => !isLiab(a) && !cur(a)), line('Total non-current assets', A.nca, B.nca, 'tot'),
@@ -2245,7 +2270,10 @@ function repPosition() {
     head('Liabilities'), sub('Current liabilities'), group(a => isLiab(a) && cur(a), true), line('Total current liabilities', A.cl, B.cl, 'tot', false),
     sub('Non-current liabilities'), group(a => isLiab(a) && !cur(a), true), line('Total non-current liabilities', A.ncl, B.ncl, 'tot', false),
     line('Total liabilities', A.liab, B.liab, 'tot', false),
-    head('Equity'), line('Capital and opening balances', A.net - reA, B.net - reB, 'acc'), line('Retained earnings (income minus spending to date)', reA, reB, 'acc'),
+    head('Equity'), line('Opening capital and balance updates', A.net - reA - eqA.capital - eqA.drawings, B.net - reB - eqB.capital - eqB.drawings, 'acc'),
+    (Math.abs(eqA.capital) + Math.abs(eqB.capital) >= 0.005 ? line('Capital introduced', eqA.capital, eqB.capital, 'acc') : ''),
+    (Math.abs(eqA.drawings) + Math.abs(eqB.drawings) >= 0.005 ? line('Drawings', eqA.drawings, eqB.drawings, 'acc') : ''),
+    line('Retained earnings (income minus spending to date)', reA, reB, 'acc'),
     line('Net worth (equity)', A.net, B.net, 'grand'),
   ].join('');
   window._repCSV = { name: `financial-position-${RP.asAt}.csv`, rows: csv };
@@ -2269,7 +2297,7 @@ function repCashflow() {
     line('Net cash from operating activities', c.operating, 'tot'),
     head('Investing activities'), c.invOut ? line('Moved into savings, investments and assets', -c.invOut, 'acc') : '', c.invIn ? line('Taken out of investments and assets', c.invIn, 'acc') : '',
     line('Net cash from investing activities', c.investing, 'tot'),
-    head('Financing activities'), c.borrow ? line('Money borrowed', c.borrow, 'acc') : '', c.repay ? line('Loan and mortgage repayments', -c.repay, 'acc') : '', c.trustIn ? line('Money received to hold in trust', c.trustIn, 'acc') : '', c.trustOut ? line('Paid out of funds held in trust', -c.trustOut, 'acc') : '',
+    head('Financing activities'), c.borrow ? line('Money borrowed', c.borrow, 'acc') : '', c.repay ? line('Loan and mortgage repayments', -c.repay, 'acc') : '', c.trustIn ? line('Money received to hold in trust', c.trustIn, 'acc') : '', c.trustOut ? line('Paid out of funds held in trust', -c.trustOut, 'acc') : '', c.capIn ? line('Capital introduced', c.capIn, 'acc') : '', c.drawOut ? line('Drawings', -c.drawOut, 'acc') : '',
     line('Net cash from financing activities', c.financing, 'tot'),
     Math.abs(c.adj) >= 0.005 ? line('Balance updates', c.adj, 'acc') : '',
     Math.abs(c.fxOther) >= 0.01 ? line('Currency and other differences', c.fxOther, 'acc') : '',
@@ -2289,8 +2317,8 @@ function repNetworth() {
   const lastEnd = addDays(monthStart(t), -1);
   const startNet = position(lastEnd).net, nowNet = s[s.length - 1].net;
   const f = flows(monthStart(t), t);
-  let adj = 0; for (const x of S.txns) if (x.type === 'adjust' && x.date >= monthStart(t) && x.date <= t) { const A = ACC.get(x.accountId); if (A) adj += toBase(x.amount, A.currency); }
-  const other = nowNet - startNet - f.net - adj;
+  let adj = 0, eqm = 0; for (const x of S.txns) if (x.type === 'adjust' && x.date >= monthStart(t) && x.date <= t) { const A = ACC.get(x.accountId); if (A) { if (x.equity) eqm += toBase(x.amount, A.currency); else adj += toBase(x.amount, A.currency); } }
+  const other = nowNet - startNet - f.net - adj - eqm;
   const csv = [['Month', 'Assets', 'Liabilities', 'Net worth']]; s.forEach(x => csv.push([x.k, round2(x.assets), round2(x.liab), round2(x.net)]));
   window._repCSV = { name: `net-worth-${t}.csv`, rows: csv };
   after(() => mkChart('c-nwr', () => ({ type: 'line', data: { labels: s.map(x => fmtMonth(x.k)), datasets: [
@@ -2304,6 +2332,7 @@ function repNetworth() {
     <tr><td>Net worth at the start</td><td>${money(startNet)}</td></tr>
     <tr class="acc"><td>Kept from income</td><td>${money(f.net, base(), { sign: true })}</td></tr>
     <tr class="acc"><td>Revaluations and balance updates</td><td>${money(adj, base(), { sign: true })}</td></tr>
+    ${Math.abs(eqm) >= 0.005 ? `<tr class="acc"><td>Capital introduced less drawings</td><td>${money(eqm, base(), { sign: true })}</td></tr>` : ''}
     ${Math.abs(other) >= 0.01 ? `<tr class="acc"><td>Currency and other changes</td><td>${money(other, base(), { sign: true })}</td></tr>` : ''}
     <tr class="grand"><td>Net worth now</td><td>${money(nowNet)}</td></tr></tbody></table></section>
   <section class="panel s12"><div class="tablewrap"><table class="ledger"><thead><tr><th>Month end</th><th>You own</th><th>You owe</th><th>Net worth</th><th>Change</th></tr></thead><tbody>${s.slice().reverse().map((x, i, arr) => `<tr><td>${fmtMonthLong(x.k)}</td><td>${money(x.assets)}</td><td>${money(x.liab)}</td><td><b>${money(x.net)}</b></td>${arr[i + 1] ? chgCell(x.net - arr[i + 1].net) : '<td></td>'}</tr>`).join('')}</tbody></table></div></section></div>`;
@@ -2440,7 +2469,7 @@ const EMOJIS = ['🏠', '💡', '🛒', '🍽️', '⛽', '🚌', '📶', '🛡�
 VIEWS.categories = () => {
   const usage = new Map(); for (const t of S.txns) if (t.categoryId) usage.set(t.categoryId, (usage.get(t.categoryId) || 0) + 1);
   const list = S.categories.filter(c => c.kind === CT).sort((a, b) => (a.archived - b.archived) || a.name.localeCompare(b.name));
-  const ruleTxt = r => { const tgt = r.transferTo ? `transfer ${r.dir === 'in' ? 'from' : 'to'} ${esc((ACC.get(r.transferTo) || {}).name || 'a deleted account')}` : esc((CAT.get(r.categoryId) || {}).name || 'a deleted category'); return `When the description ${r.match === 'starts' ? 'starts with' : r.match === 'equals' ? 'is' : 'contains'} “${esc(r.text)}”${r.dir === 'in' ? ' (money in)' : r.dir === 'out' ? ' (money out)' : ''}, file it as ${tgt}`; };
+  const ruleTxt = r => { const tgt = r.equity ? (EQUITY[r.equity] || {}).label : r.transferTo ? `transfer ${r.dir === 'in' ? 'from' : 'to'} ${esc((ACC.get(r.transferTo) || {}).name || 'a deleted account')}` : esc((CAT.get(r.categoryId) || {}).name || 'a deleted category'); return `When the description ${r.match === 'starts' ? 'starts with' : r.match === 'equals' ? 'is' : 'contains'} “${esc(r.text)}”${r.dir === 'in' ? ' (money in)' : r.dir === 'out' ? ' (money out)' : ''}, file it as ${tgt}`; };
   after(() => $('#ct-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { CT = b.dataset.v; renderView(); } }));
   return `<div class="page-h"><div><h1>Categories and rules</h1><p class="muted">Categories organize your reports. Rules tell Sika how to sort imported transactions.</p></div></div>
   <div class="dash"><section class="panel s6"><div class="panel-h"><h3>Categories</h3><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></div>
@@ -2492,7 +2521,7 @@ function ruleForm(r) {
   openModal(`${sheetHead(isNew ? 'Add rule' : 'Edit rule')}<div class="sheet-b">
     <div class="grid2"><label class="field"><span>When the description</span><select id="rl-match"><option value="contains" ${r.match === 'contains' ? 'selected' : ''}>contains</option><option value="starts" ${r.match === 'starts' ? 'selected' : ''}>starts with</option><option value="equals" ${r.match === 'equals' ? 'selected' : ''}>is exactly</option></select></label><label class="field"><span>This text</span><input id="rl-text" value="${esc(r.text)}" placeholder="for example: tim hortons"></label></div>
     <label class="field"><span>For</span><select id="rl-dir"><option value="any" ${r.dir === 'any' ? 'selected' : ''}>Money in or out</option><option value="out" ${r.dir === 'out' ? 'selected' : ''}>Money out only</option><option value="in" ${r.dir === 'in' ? 'selected' : ''}>Money in only</option></select></label>
-    <label class="field"><span>File it as</span><select id="rl-cat"><option value="">Choose a category</option>${catOptions(r.categoryId)}<optgroup label="A transfer with">${S.accounts.filter(a => !a.archived).map(a => `<option value="acc:${a.id}" ${r.transferTo === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup></select></label>
+    <label class="field"><span>File it as</span><select id="rl-cat"><option value="">Choose a category</option>${catOptions(r.categoryId)}<optgroup label="Equity"><option value="eq:capital" ${r.equity === 'capital' ? 'selected' : ''}>⚖️ Capital introduced (money in, not income)</option><option value="eq:drawings" ${r.equity === 'drawings' ? 'selected' : ''}>⚖️ Drawings (money out, not spending)</option></optgroup><optgroup label="A transfer with">${S.accounts.filter(a => !a.archived).map(a => `<option value="acc:${a.id}" ${r.transferTo === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup></select></label>
     <label class="field"><span>Show the payee as (optional)</span><input id="rl-rename" value="${esc(r.rename || '')}" placeholder="Leave empty to keep the cleaned-up name"></label>
     <p class="err" id="rl-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add rule' : 'Save changes'}</button></div>`, {
@@ -2501,7 +2530,7 @@ function ruleForm(r) {
         const text = s.querySelector('#rl-text').value.trim(), v = s.querySelector('#rl-cat').value;
         if (!text) { s.querySelector('#rl-err').textContent = 'Enter the text to look for.'; return; }
         if (!v) { s.querySelector('#rl-err').textContent = 'Choose a category or an account.'; return; }
-        const out = { ...r, text, match: s.querySelector('#rl-match').value, dir: s.querySelector('#rl-dir').value, rename: s.querySelector('#rl-rename').value.trim(), categoryId: v.startsWith('acc:') ? null : v, transferTo: v.startsWith('acc:') ? v.slice(4) : null };
+        const out = { ...r, text, match: s.querySelector('#rl-match').value, dir: s.querySelector('#rl-dir').value, rename: s.querySelector('#rl-rename').value.trim(), categoryId: v.startsWith('acc:') || v.startsWith('eq:') ? null : v, transferTo: v.startsWith('acc:') ? v.slice(4) : null, equity: v.startsWith('eq:') ? v.slice(3) : null };
         close(); await save('rule', out); const n = await reclassifyReview(); toast(n ? `Rule saved. ${plural(n, 'waiting transaction was', 'waiting transactions were')} sorted.` : 'Rule saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { close(); await drop('rule', r.id); toast('Rule deleted'); renderView(); };
@@ -2564,7 +2593,7 @@ function exportTxnsCSV(list) {
   for (const t of list.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
     const signed = t.type === 'expense' ? -t.amount : t.amount;
-    rows.push([t.date, t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
+    rows.push([t.date, t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
   }
   downloadFile(`sika-transactions-${today()}.csv`, '\uFEFF' + toCSV(rows));
   Backend.log('export', list.length);
