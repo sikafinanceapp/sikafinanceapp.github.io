@@ -366,7 +366,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -1808,6 +1808,12 @@ function txnForm(existing, preset = {}) {
         const amt = parseAmount(q('tf-amt').value);
         if (!(amt > 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
         const accountId = q('tf-acc').value, date = q('tf-date').value;
+        // An imported line's direction is fixed by the bank: it can be re-filed, but not turned from money out into money in (or the reverse)
+        if (existing && existing.source === 'import' && existing.type !== 'transfer' && type !== 'transfer' && accountId === homeAcc) {
+          const was = existing.type === 'adjust' ? Math.sign(Number(existing.amount)) : Math.sign(signedOf(existing));
+          const now = type === 'income' ? 1 : -1;
+          if (was && now !== was) { err.textContent = was < 0 ? `Your bank shows this money going out of ${ACC.get(homeAcc).name}, so keep it as Spent. To reduce an income line, choose it under “Reduces money in from”.` : `Your bank shows this money coming into ${ACC.get(homeAcc).name}, so keep it as Money in. To reduce a spending line, choose it under “Reduces spending in”.`; return; }
+        }
         if (!date) { err.textContent = 'Choose a date.'; return; }
         const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null };
         if (type === 'transfer') {
