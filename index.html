@@ -366,7 +366,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -1741,6 +1741,8 @@ function txnForm(existing, preset = {}) {
   const accOpts = sel => accs.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('');
   const payees = [...new Set(S.txns.filter(x => x.payee && x.type !== 'transfer').sort(byRecent).map(x => x.payee))].slice(0, 300);
   const review = t.status === 'review';
+  const cameIn = !!existing && existing.type !== 'transfer' && signedOf(existing) > 0 && existing.type !== 'adjust';  // money that arrived in this account
+  const homeAcc = t.accountId;
   openModal(`${sheetHead(isNew ? 'Add transaction' : review ? 'Review transaction' : 'Edit transaction')}
   <form class="sheet-b" id="txf" novalidate>
     ${review && t.raw ? `<div class="notice info small">${ic('file', 18)}<span>From your statement: <b>${esc(t.raw)}</b></span></div>` : ''}
@@ -1782,7 +1784,7 @@ function txnForm(existing, preset = {}) {
         q('tf-type').className = 'seg ' + (type === 'expense' ? 'exp' : type === 'income' ? 'inc' : '');
         const A = ACC.get(q('tf-acc').value), B = ACC.get(q('tf-to').value);
         q('tf-cur').textContent = A ? A.currency : '';
-        q('tf-acc-l').textContent = type === 'income' ? 'Received into' : type === 'transfer' ? 'From account' : 'Paid from';
+        q('tf-acc-l').textContent = type === 'income' ? 'Received into' : type === 'transfer' ? (cameIn ? 'From account (where the money came from)' : 'From account') : 'Paid from';
         q('tf-to-w').hidden = type !== 'transfer';
         q('tf-cat-w').hidden = type === 'transfer';
         q('tf-payee-l').textContent = type === 'income' ? 'Received from' : type === 'transfer' ? 'Description' : 'Paid to';
@@ -1790,7 +1792,8 @@ function txnForm(existing, preset = {}) {
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
         drawChips();
       };
-      q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense'; if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; refresh(); });
+      q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense';
+        if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; refresh(); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; drawChips(); });
       sel.addEventListener('change', () => { cat = sel.value || null; drawChips(); });
       q('tf-acc').addEventListener('change', refresh); q('tf-to').addEventListener('change', refresh);
@@ -1810,6 +1813,8 @@ function txnForm(existing, preset = {}) {
         if (type === 'transfer') {
           const to = q('tf-to').value;
           if (!to || to === accountId) { err.textContent = 'Choose a different account to move the money to.'; return; }
+          if (cameIn && accountId === homeAcc) { err.textContent = `This money came into ${ACC.get(homeAcc).name}, so set it as the To account and choose where the money came from.`; return; }
+          if (existing && existing.type !== 'transfer' && signedOf(existing) < 0 && to === homeAcc) { err.textContent = `This money left ${ACC.get(homeAcc).name}, so set it as the From account.`; return; }
           const A = ACC.get(accountId), B = ACC.get(to);
           out.toAccountId = to; out.categoryId = null; out.toAmount = null;
           if (A.currency !== B.currency) { const ta = parseAmount(q('tf-toamt').value); if (!(ta > 0)) { err.textContent = `Enter the amount received in ${B.currency}.`; return; } out.toAmount = round2(ta); }
@@ -1900,6 +1905,17 @@ function accountRunning(a) {
   return { list, run };
 }
 const ACCT_VIEW = {}; // per account: { limit, month }
+function directionIssues(a) {
+  const IN = /(e-?transfer from|deposit from|eft deposit|interest paid|refund|reversal)/i, OUT = /(e-?transfer to|withdrawal|purchase|bill payment|pre-?authorized debit)/i;
+  const out = [];
+  for (const t of S.txns) {
+    if (t.source !== 'import' || !t.raw || (t.accountId !== a.id && t.toAccountId !== a.id)) continue;
+    let eff = 0; for (const [id, d] of effects(t)) if (id === a.id) eff += d;
+    const wantIn = IN.test(t.raw) && !OUT.test(t.raw), wantOut = OUT.test(t.raw) && !IN.test(t.raw);
+    if ((wantIn && eff < 0) || (wantOut && eff > 0)) out.push(t);
+  }
+  return out.sort(byRecent);
+}
 VIEWS.account = id => {
   const a = ACC.get(id);
   if (!a) return emptyBox('Account not found', 'It may have been deleted.', `<a class="btn ghost" href="#accounts">Back to accounts</a>`);
@@ -1913,7 +1929,9 @@ VIEWS.account = id => {
   const left = pool.length - shown.length;
   after(() => mkChart('c-acc', () => ({ type: 'line', data: { labels: months.map(fmtMonth), datasets: [{ data: series, borderColor: m.color, backgroundColor: m.color + '22', fill: true, tension: 0.3, pointRadius: 3 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => privacyOn() ? '•••' : moneyTxt(c.raw, a.currency) } } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: { ...axisMoney(), ticks: { callback: v => privacyOn() ? '•••' : moneyTxt(v, a.currency, { compact: true }) } } } } })));
   const isVal = ['investment', 'property', 'vehicle', 'other_asset'].includes(a.type);
+  const issues = directionIssues(a);
   return `<p style="margin:4px 0 10px"><a class="link" href="#accounts">Accounts</a></p>
+  ${issues.length ? `<div class="notice bad" style="margin-bottom:14px;flex-direction:column;align-items:stretch"><span>${ic('flag', 18)} <b>${plural(issues.length, 'imported entry looks', 'imported entries look')} the wrong way round.</b> The bank’s wording says money came in but Sika records it going out, or the reverse. Each one throws the balance off by twice its amount. Tap one to fix the From and To accounts.</span><div class="rows" style="background:var(--paper);border-radius:12px;padding:0 10px">${issues.slice(0, 10).map(t => txRow(t, { showAcc: false, forAcc: a.id })).join('')}</div></div>` : ''}
   <div class="page-h"><div style="display:flex;gap:14px;align-items:center"><span class="bub" style="--c:${m.color};width:52px;height:52px;font-size:24px">${m.icon}</span><div><h1>${esc(a.name)}</h1><p class="muted">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}${a.archived ? ', archived' : ''}</p></div></div>
   <div class="hstack"><button class="btn ghost sm" data-act="edit-account" data-id="${a.id}">${ic('edit', 16)}Edit</button><button class="btn ghost sm" data-act="update-balance" data-id="${a.id}">${ic('scale', 16)}${isVal ? 'Update value' : 'Update balance'}</button>${!isVal ? `<button class="btn ghost sm" data-act="import-into" data-id="${a.id}">${ic('upload', 16)}Import statement</button>` : ''}<button class="btn sm" data-act="add-in" data-id="${a.id}">${ic('plus', 16)}Add</button></div></div>
   <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${a.type === 'credit_card' && Number(a.limit) > 0 ? `<p class="small muted" style="margin-top:8px">${pct(-val / a.limit)} of your ${money(a.limit, a.currency)} limit</p><div class="bar ${-val / a.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(-val / a.limit * 100, 0, 100)}%"></i></div>` : ''}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
