@@ -196,6 +196,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-m{flex:1;min-width:0;display:flex;flex-direction:column}
 .row-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
+.rdate{flex:none;font-weight:600;color:var(--ink2)}
 .row-a{font-weight:650;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row-a small{display:block;font-size:12px;color:var(--ink3);font-weight:500}
 .day{display:flex;justify-content:space-between;font-size:13px;font-weight:650;color:var(--ink3);padding:16px 2px 4px;border-bottom:1px solid var(--hair2)}
@@ -364,7 +365,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -1508,7 +1509,7 @@ function defaultAccount() {
   return (act.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0] || act[0] || {}).id;
 }
 const catOptions = (sel, kind) => ['expense', 'income'].filter(k => !kind || k === kind).map(k => `<optgroup label="${k === 'income' ? 'Money in' : 'Spending'}">${S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel)).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
-function txRow(t, { showAcc = true, running = null, forAcc = null } = {}) {
+function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = true } = {}) {
   const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
   let icon, color, title, sub, amt;
   if (t.type === 'transfer') {
@@ -1529,7 +1530,8 @@ function txRow(t, { showAcc = true, running = null, forAcc = null } = {}) {
     if (t.amount < 0) sub += t.type === 'income' ? ', reversal' : ', refund';
   }
   const flag = t.status === 'review' ? '<span class="tag warn">Review</span>' : t.cleared ? '<span class="tag pos" title="Matched with a statement">Matched</span>' : '';
-  return `<button class="row" data-act="edit-txn" data-id="${t.id}"><span class="bub" style="--c:${color}">${icon}</span><span class="row-m"><span class="row-t">${esc(title)}</span><span class="row-s">${flag}<span>${sub}</span></span></span><span class="row-a">${amt}${running != null ? `<small>${money(running, A && A.currency)}</small>` : ''}</span></button>`;
+  const when = showDate ? `<span class="rdate">${fmtDate(t.date)}</span>` : '';
+  return `<button class="row" data-act="edit-txn" data-id="${t.id}"><span class="bub" style="--c:${color}">${icon}</span><span class="row-m"><span class="row-t">${esc(title)}</span><span class="row-s">${when}${flag}<span>${sub}</span></span></span><span class="row-a">${amt}${running != null ? `<small>${money(running, A && A.currency)}</small>` : ''}</span></button>`;
 }
 const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
 const emptyBox = (title, text, btn = '') => `<div class="empty"><h3>${title}</h3><p>${text}</p>${btn}</div>`;
@@ -1674,7 +1676,7 @@ function drawTxList() {
   $('#tx-sum').innerHTML = list.length ? `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.` : '';
   if (!list.length) { box.innerHTML = emptyBox(S.txns.length ? 'Nothing matches' : 'No transactions yet', S.txns.length ? 'Try a different search or clear the filters.' : 'Add one with the plus button or import a statement.'); return; }
   let html = '', day = '';
-  for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += txRow(t); }
+  for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += txRow(t, { showDate: false }); }
   if (list.length > F.limit) html += `<div style="padding:14px 0;text-align:center"><button class="btn ghost" data-act="tx-more">Show more (${list.length - F.limit} left)</button></div>`;
   box.innerHTML = html;
 }
@@ -1853,12 +1855,18 @@ function accountRunning(a) {
   }
   return { list, run };
 }
+const ACCT_VIEW = {}; // per account: { limit, month }
 VIEWS.account = id => {
   const a = ACC.get(id);
   if (!a) return emptyBox('Account not found', 'It may have been deleted.', `<a class="btn ghost" href="#accounts">Back to accounts</a>`);
   const m = acctMeta(a.type), val = balanceOf(a), { list, run } = accountRunning(a);
   const months = lastMonths(6); const series = months.map(k => { const d = k === monthKey(today()) ? today() : monthEnd(k + '-01'); return round2(owedOrHave(a, valuesAt(d).get(a.id) || 0)); });
-  const shown = list.slice().reverse().filter(t => t.date <= addDays(today(), 3650)).slice(0, 250);
+  const st = ACCT_VIEW[id] || (ACCT_VIEW[id] = { limit: 200, month: '' });
+  const newest = list.slice().reverse();
+  const monthList = [...new Set(newest.map(t => monthKey(t.date)))];
+  const pool = st.month ? newest.filter(t => monthKey(t.date) === st.month) : newest;
+  const shown = st.month ? pool : pool.slice(0, st.limit);
+  const left = pool.length - shown.length;
   after(() => mkChart('c-acc', () => ({ type: 'line', data: { labels: months.map(fmtMonth), datasets: [{ data: series, borderColor: m.color, backgroundColor: m.color + '22', fill: true, tension: 0.3, pointRadius: 3 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => privacyOn() ? '•••' : moneyTxt(c.raw, a.currency) } } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: { ...axisMoney(), ticks: { callback: v => privacyOn() ? '•••' : moneyTxt(v, a.currency, { compact: true }) } } } } })));
   const isVal = ['investment', 'property', 'vehicle', 'other_asset'].includes(a.type);
   return `<p style="margin:4px 0 10px"><a class="link" href="#accounts">Accounts</a></p>
@@ -1866,7 +1874,11 @@ VIEWS.account = id => {
   <div class="hstack"><button class="btn ghost sm" data-act="edit-account" data-id="${a.id}">${ic('edit', 16)}Edit</button><button class="btn ghost sm" data-act="update-balance" data-id="${a.id}">${ic('scale', 16)}${isVal ? 'Update value' : 'Update balance'}</button>${!isVal ? `<button class="btn ghost sm" data-act="import-into" data-id="${a.id}">${ic('upload', 16)}Import statement</button>` : ''}<button class="btn sm" data-act="add-in" data-id="${a.id}">${ic('plus', 16)}Add</button></div></div>
   <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${a.type === 'credit_card' && Number(a.limit) > 0 ? `<p class="small muted" style="margin-top:8px">${pct(-val / a.limit)} of your ${money(a.limit, a.currency)} limit</p><div class="bar ${-val / a.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(-val / a.limit * 100, 0, 100)}%"></i></div>` : ''}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
   <section class="panel s7"><div class="chartbox" style="height:180px"><canvas id="c-acc" aria-label="Balance over six months"></canvas></div></section>
-  <section class="panel s12"><div class="panel-h"><h3>Transactions</h3><span class="small faint">Right column shows the running balance</span></div>${shown.length ? `<div class="rows">${shown.map(t => txRow(t, { showAcc: false, running: run.get(t.id), forAcc: a.id })).join('')}</div>` : emptyBox('No transactions yet', 'Add one or import a statement for this account.')}</section></div>`;
+  <section class="panel s12"><div class="panel-h" style="flex-wrap:wrap"><div><h3>Transactions</h3><p class="small faint">${plural(list.length, 'transaction')} in total. The right column shows the running balance.</p></div>
+    <label class="field" style="min-width:210px"><span class="sr">Show</span><select data-acct-month="${a.id}"><option value="">Newest first</option>${monthList.map(k => `<option value="${k}" ${k === st.month ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select></label></div>
+    ${shown.length ? `<div class="rows">${shown.map(t => txRow(t, { showAcc: false, running: run.get(t.id), forAcc: a.id })).join('')}</div>` : emptyBox('No transactions yet', 'Add one or import a statement for this account.')}
+    ${left > 0 ? `<div class="hstack" style="justify-content:center;padding:16px 0 4px"><button class="btn ghost" data-act="acct-more" data-id="${a.id}">Show 200 more (${left} older)</button><button class="btn quiet" data-act="acct-all" data-id="${a.id}">Show all</button></div>` : (list.length > 200 && !st.month ? '<p class="small faint" style="text-align:center;padding:12px 0 0">That’s everything, back to the first transaction.</p>' : '')}
+  </section></div>`;
 };
 function accountForm(a, preset = {}) {
   const isNew = !a;
@@ -3165,6 +3177,8 @@ const ACT = {
   'run-rules': async () => { const n = await reclassifyReview(); toast(n ? `${plural(n, 'transaction')} sorted by your rules` : 'Nothing waiting matched your rules'); renderView(); },
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
   'ob-add': el => accountForm(null, { type: el.dataset.type }),
+  'acct-more': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit += 200; renderView(); window.scrollTo(0, y); },
+  'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
   'pw-toggle': el => { const inp = el.parentElement.querySelector('input'); if (!inp) return; const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.innerHTML = ic(show ? 'eyeoff' : 'eye', 19); el.setAttribute('aria-pressed', String(show)); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); el.title = show ? 'Hide password' : 'Show password'; inp.focus({ preventScroll: true }); try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch { /* not supported */ } },
   'ob-done': async () => { await save('settings', { ...S.settings, onboarded: true }); go('home'); toast('Your dashboard is ready'); },
   ...IMPORT_ACTS, ...SETTINGS_ACTS, ...ADMIN_ACTS,
@@ -3185,6 +3199,7 @@ document.addEventListener('change', e => {
     return;
   }
   if (el.id === 'st-restore' && el.files && el.files[0]) { restoreBackup(el.files[0]); el.value = ''; return; }
+  if (el.dataset && el.dataset.acctMonth) { const v = ACCT_VIEW[el.dataset.acctMonth]; if (v) { v.month = el.value; v.limit = 200; renderView(); } return; }
   const card = el.closest && el.closest('.rv');
   if (card) {
     if (el.matches('[data-rv-cat]') && el.value) card.querySelector('[data-rv-acc]').value = '';
