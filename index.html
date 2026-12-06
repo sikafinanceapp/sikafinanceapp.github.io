@@ -366,7 +366,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
 };
 /* ===================================================================== */
@@ -1913,9 +1913,9 @@ function accountRunning(a) {
 const ACCT_VIEW = {}; // per account: { limit, month }
 function directionIssues(a) {
   const IN = /(e-?transfer from|deposit from|eft deposit|interest paid|refund|reversal)/i, OUT = /(e-?transfer to|withdrawal|purchase|bill payment|pre-?authorized debit)/i;
-  const out = [];
+  const out = [], fromApp = new Set(S.imports.filter(i => i.source !== 'statement').map(i => i.id));  // only bank-statement wording is reliable; Manager and other-app notes are your own words
   for (const t of S.txns) {
-    if (t.source !== 'import' || !t.raw || (t.accountId !== a.id && t.toAccountId !== a.id)) continue;
+    if (t.source !== 'import' || !t.raw || (t.accountId !== a.id && t.toAccountId !== a.id) || (t.importId && fromApp.has(t.importId))) continue;
     let eff = 0; for (const [id, d] of effects(t)) if (id === a.id) eff += d;
     const wantIn = IN.test(t.raw) && !OUT.test(t.raw), wantOut = OUT.test(t.raw) && !IN.test(t.raw);
     if ((wantIn && eff < 0) || (wantOut && eff > 0)) out.push(t);
