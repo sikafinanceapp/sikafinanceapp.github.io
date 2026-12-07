@@ -214,6 +214,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .biz-mini:hover{border-color:var(--brass)}
 .biz-mini .r{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .biz-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:6px}
+.biz-picks.wide{grid-template-columns:1fr}
 .biz-pick{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;font-size:14px;cursor:pointer}
 .biz-pick.on{border-color:var(--brass);background:var(--brass-soft,rgba(214,171,82,.12))}
 .biz-pick>input{width:auto;min-height:0;accent-color:var(--brass)}
@@ -404,7 +405,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -1467,9 +1468,9 @@ function businessResult(b, from, to) {
   const inc = (b.incomeCats || []).filter(id => CAT.has(id)).map(id => ({ id, name: CAT.get(id).name, icon: CAT.get(id).icon, amt: f.byCat.get(id) || 0 }));
   const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const share = c.share ?? 100, full = f.byCat.get(c.id) || 0; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share, full, amt: full * share / 100 }; });
   const pays = (b.costAccounts || []).map(c => {
-    const A = ACC.get(c.id), share = c.share ?? 100; let full = 0;
-    if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(t.toAmount ?? t.amount, A.currency);
-    return { id: c.id, name: A ? `Payments to ${A.name}` : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
+    const A = ACC.get(c.id), share = c.share ?? 100, split = A && c.mode === 'interest' ? loanSplits(A) : null; let full = 0;
+    if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(split ? ((split.map.get(t.id) || {}).interest || 0) : (t.toAmount ?? t.amount), A.currency);
+    return { id: c.id, name: A ? (split ? `Interest on ${A.name}` : `Payments to ${A.name}`) : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
   });
   const all = [...costs, ...pays], tInc = sum(inc.map(x => x.amt)), tCost = sum(all.map(x => x.amt));
   return { inc, costs: all, tInc, tCost, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
@@ -1508,6 +1509,105 @@ function usageContext() {
 const flagOf = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(ch => 127397 + ch.charCodeAt(0))) : '🌐';
 const regionName = cc => { if (!cc || cc === '??') return 'Unknown'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc; } catch { return cc; } };
 const cityOfTz = tz => (tz || '').split('/').pop().replace(/_/g, ' ') || 'Unknown';
+
+
+/* ---------- Loans: split each payment into interest and principal ---------- */
+const LOAN_FREQ = { weekly: [52, 'Every week'], biweekly: [26, 'Every two weeks'], semimonthly: [24, 'Twice a month'], monthly: [12, 'Every month'] };
+function loanTermsByTerm(a) {
+  const L = a && a.loan; if (!L || !(Number(L.payment) > 0) || !(Number(L.termMonths) > 0)) return null;
+  const per = (LOAN_FREQ[L.freq] || LOAN_FREQ.monthly)[0], n = Math.round(Number(L.termMonths) * per / 12), P = Number(L.payment);
+  let r, principal;
+  if (L.basis === 'rate') {
+    if (!(Number(L.rate) >= 0)) return null;
+    r = Number(L.rate) / 100 / per; principal = r > 0 ? P * (1 - (1 + r) ** -n) / r : P * n;
+  } else {
+    const ti = Number(L.totalInterest); if (!(ti >= 0)) return null;
+    principal = P * n - ti; if (!(principal > 0)) return null;
+    if (ti < 0.005) r = 0;
+    else { let lo = 1e-10, hi = 0.5; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2, pv = P * (1 - (1 + m) ** -n) / m; if (pv > principal) lo = m; else hi = m; } r = (lo + hi) / 2; }
+  }
+  return { P, n, per, r, principal: round2(principal), annual: r * per * 100, effective: ((1 + r) ** per - 1) * 100, totalInterest: round2(P * n - principal), paidBefore: Math.max(0, Math.round(Number(L.paidBefore) || 0)) };
+}
+function loanSplitsByTerm(a) {
+  const T = loanTermsByTerm(a); if (!T) return null;
+  let bal = T.principal; const r = T.r;
+  for (let k = 0; k < T.paidBefore && bal > 0.005; k++) bal -= T.P - bal * r;
+  const pays = S.txns.filter(t => t.type === 'transfer' && t.status !== 'review' && t.toAccountId === a.id).sort((x, y) => x.date.localeCompare(y.date) || (x.createdAt || 0) - (y.createdAt || 0));
+  const map = new Map(); let intPaid = 0, prinPaid = 0;
+  for (const t of pays) {
+    const amt = Number(t.toAmount ?? t.amount) || 0, i = Math.max(0, Math.min(amt, bal * r)), p = amt - i;
+    bal = Math.max(0, bal - p); intPaid += i; prinPaid += p;
+    map.set(t.id, { interest: i, principal: p, balance: bal });
+  }
+  const made = T.paidBefore + pays.length, left = Math.max(0, T.n - made);
+  let b2 = bal, futureInt = 0; for (let k = 0; k < left && b2 > 0.005; k++) { const i = b2 * r; futureInt += i; b2 -= T.P - i; }
+  const last = pays.length ? pays[pays.length - 1].date : null;
+  return { T, map, intPaid, prinPaid, owed: bal, made, left, futureInt, lastPay: last, payoff: last ? addDays(last, Math.round(left * 365.25 / T.per)) : null };
+}
+
+/* Loan agreements like Scotiabank's: interest charged daily on the unpaid balance (annual rate ÷ 365, or 366 in a leap year),
+   each payment paying interest first and then principal. */
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const LOAN_DAYS = { weekly: 7, biweekly: 14 };
+const loanNext = (d, freq) => LOAN_DAYS[freq] ? addDays(d, LOAN_DAYS[freq]) : freq === 'semimonthly' ? addDays(d, 15) : addMonths(d, 1);
+function accrued(bal, d0, d1, R) {
+  if (!(d1 > d0) || !(bal > 0) || !(R > 0)) return 0;
+  let i = 0, a = d0;
+  while (a < d1) { const y = Number(a.slice(0, 4)), ye = `${y + 1}-01-01`, b = d1 < ye ? d1 : ye; i += bal * R * daysBetween(a, b) / (isLeap(y) ? 366 : 365); a = b; }
+  return i;
+}
+function loanPayments(a) { return S.txns.filter(t => t.type === 'transfer' && t.status !== 'review' && t.toAccountId === a.id).sort((x, y) => x.date.localeCompare(y.date) || (x.createdAt || 0) - (y.createdAt || 0)); }
+function loanRun(principal, P, freq, start, first, R) {
+  let bal = principal, prev = start, d = first, tot = 0; const rows = [];
+  while (bal > 0.005 && rows.length < 3000) {
+    const i = accrued(bal, prev, d, R), pay = Math.min(P, bal + i);
+    if (pay <= i + 1e-9 && rows.length > 2) return { rows, tot: Infinity };  // the payment never reduces the loan
+    bal = bal + i - pay; tot += i; rows.push({ d, pay, i, bal }); prev = d; d = loanNext(d, freq);
+  }
+  return { rows, tot };
+}
+const _loanCache = new Map();
+function loanTerms(a) {
+  const L = a && a.loan; if (!L) return null;
+  if (!(Number(L.principal) > 0)) return loanTermsByTerm(a);
+  const P = Number(L.payment), principal = Number(L.principal), freq = LOAN_FREQ[L.freq] ? L.freq : 'monthly';
+  const fp = loanPayments(a)[0];
+  const first = L.first || (fp ? fp.date : null); if (!(P > 0) || !first) return null;
+  const start = L.start || (LOAN_DAYS[freq] ? addDays(first, -LOAN_DAYS[freq]) : addMonths(first, -1));
+  const key = JSON.stringify([principal, P, freq, start, first, L.basis, L.rate, L.totalInterest]);
+  let run = _loanCache.get(key);
+  if (!run) {
+    let R;
+    if (L.basis === 'rate') { R = Number(L.rate) / 100; if (!(R >= 0)) return null; }
+    else {
+      const ti = Number(L.totalInterest); if (!(ti >= 0)) return null;
+      let lo = 0, hi = 1; if (loanRun(principal, P, freq, start, first, hi).tot < ti) return null;
+      for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (loanRun(principal, P, freq, start, first, m).tot < ti) lo = m; else hi = m; }
+      R = (lo + hi) / 2;
+    }
+    const r = loanRun(principal, P, freq, start, first, R); if (!isFinite(r.tot)) return null;
+    run = { R, rows: r.rows, tot: r.tot }; _loanCache.set(key, run);
+  }
+  const per = LOAN_FREQ[freq][0];
+  return { daily: true, P, principal, freq, per, start, first, R: run.R, annual: run.R * 100, effective: ((1 + run.R / 365) ** 365 - 1) * 100, rows: run.rows, n: run.rows.length, totalInterest: round2(run.tot), final: run.rows[run.rows.length - 1], paidBefore: Math.max(0, Math.round(Number(L.paidBefore) || 0)) };
+}
+function loanSplits(a) {
+  const T = loanTerms(a); if (!T) return null;
+  if (!T.daily) return loanSplitsByTerm(a);
+  let bal = T.principal, prev = T.start;
+  for (let k = 0; k < T.paidBefore && k < T.rows.length; k++) { bal = T.rows[k].bal; prev = T.rows[k].d; }
+  const pays = loanPayments(a), map = new Map(); let intPaid = 0, prinPaid = 0;
+  for (const t of pays) {
+    const amt = Number(t.toAmount ?? t.amount) || 0, i = t.date > prev ? accrued(bal, prev, t.date, T.R) : 0, p = amt - i;
+    bal = Math.max(0, bal - p); intPaid += i; prinPaid += p; if (t.date > prev) prev = t.date;
+    map.set(t.id, { interest: i, principal: p, balance: bal });
+  }
+  const made = T.paidBefore + pays.length, lastPay = pays.length ? pays[pays.length - 1].date : null;
+  let b2 = bal, last = prev, d = lastPay || T.paidBefore ? loanNext(prev, T.freq) : T.first, futureInt = 0, left = 0;
+  while (b2 > 0.005 && left < 3000) { const i = accrued(b2, last, d, T.R), pay = Math.min(T.P, b2 + i); if (pay <= i) break; b2 = b2 + i - pay; futureInt += i; left++; last = d; d = loanNext(d, T.freq); }
+  const expected = T.rows.filter(r => r.d <= today()).length;
+  return { T, map, intPaid, prinPaid, owed: bal, made, left, futureInt, lastPay, payoff: left ? last : lastPay, expected };
+}
 /* =====================================================================
    SCREENS (part 1) · shell, home, transactions, accounts, review
    ===================================================================== */
@@ -1599,11 +1699,13 @@ function mkChart(id, cfgFn) {
     Chart.defaults.color = cssv('--ink3');
     Chart.defaults.borderColor = cssv('--hair2');
     if (charts[id]) charts[id].destroy();
-    const cfg = cfgFn();
-    cfg.options = cfg.options || {};
-    cfg.options.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 500 };
-    charts[id] = new Chart(el, cfg);
-  }).catch(() => { const el = document.getElementById(id); if (el && el.parentElement) el.parentElement.innerHTML = '<p class="faint small">Charts need an internet connection to load.</p>'; });
+    try {
+      const cfg = cfgFn();
+      cfg.options = cfg.options || {};
+      cfg.options.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 500 };
+      charts[id] = new Chart(el, cfg);
+    } catch (e) { console.error('Chart', id, e); if (el.parentElement) el.parentElement.innerHTML = '<p class="faint small">This chart couldn’t be drawn. Please let the person who runs Sika know.</p>'; }
+  }, () => { const el = document.getElementById(id); if (el && el.parentElement) el.parentElement.innerHTML = '<p class="faint small">Charts need an internet connection to load.</p>'; });
 }
 function countUp(el, target) {
   if (!el) return;
@@ -2010,6 +2112,68 @@ function accountRunning(a) {
   return { list, run };
 }
 const ACCT_VIEW = {}; // per account: { limit, month }
+function loanPanel(a) {
+  if (!['loan', 'mortgage'].includes(a.type)) return '';
+  const L = loanSplits(a);
+  if (!L) return `<section class="panel s12"><div class="panel-h"><div><h3>Loan details</h3><p class="small muted">Copy a few figures from your loan agreement, and Sika splits every payment into interest and principal.</p></div><button class="btn sm" data-act="loan-details" data-id="${a.id}">${ic('plus', 16)}Set up loan details</button></div></section>`;
+  const T = L.T, books = -(valuesAt(today()).get(a.id) || 0), gap = books - L.owed;
+  const freq = (LOAN_FREQ[T.freq || a.loan.freq] || ['', ''])[1].toLowerCase();
+  const tile = (l, v, sub = '') => `<div class="ratio"><span class="small muted">${l}</span><b>${v}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
+  const missing = T.daily && L.expected > L.made + 1;
+  return `<section class="panel s12"><div class="panel-h"><div><h3>Loan details</h3><p class="small faint">${money(T.P, a.currency)} ${freq}${T.daily ? `, first paid ${fmtDate(T.first)}. ${T.n} payments, ${money(T.totalInterest, a.currency)} interest in total` : `, ${T.n} payments over ${a.loan.termMonths} months`}</p></div><button class="btn sm ghost" data-act="loan-details" data-id="${a.id}">${ic('edit', 16)}Edit</button></div>
+    <div class="ratio-strip" style="margin:4px 0 0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      ${tile('Amount borrowed', money(T.principal, a.currency), T.daily ? `${T.annual.toFixed(3)}% a year, charged daily` : `${T.annual.toFixed(2)}% a year (${T.effective.toFixed(2)}% effective)`)}
+      ${tile('Payments made', `${L.made} of ${T.n}`, L.lastPay ? `Latest in Sika ${fmtDate(L.lastPay)}` : '')}
+      ${tile('Interest paid so far', money(L.intPaid, a.currency), `Principal repaid ${money(L.prinPaid, a.currency)}`)}
+      ${tile('Principal still owed', money(L.owed, a.currency), `Interest still to come ${money(L.futureInt, a.currency)}`)}
+      ${tile('Last payment expected', L.payoff ? fmtDate(L.payoff) : 'After your first payment', `${plural(L.left, 'payment')} left${T.daily && T.final && T.final.pay < T.P - 0.005 ? `, the last about ${money(T.final.pay, a.currency)}` : ''}`)}
+    </div>
+    ${missing ? `<div class="notice info small" style="margin-top:14px">${ic('flag', 18)}<span>By today about <b>${L.expected}</b> payments would have been made, but Sika has <b>${L.made}</b>. The others are probably in an account you haven’t imported yet. Once they’re in, these figures update by themselves.</span></div>` : ''}
+    ${Math.abs(gap) > 1 ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but by Sika’s records the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${missing ? 'Part of the difference is the payments not yet in Sika. ' : ''}${gap > 0 ? 'The rest is most likely interest that isn’t due yet, recorded when the loan was set up.' : 'It’s worth checking against your lender’s statement.'}</span></div>` : ''}</section>`;
+}
+function loanForm(a) {
+  const pays = loanPayments(a), fp = pays[0];
+  const L = { principal: '', payment: fp ? (fp.toAmount ?? fp.amount) : '', freq: 'biweekly', first: fp ? fp.date : '', start: '', basis: 'total', totalInterest: '', rate: '', paidBefore: 0, ...(a.loan || {}) };
+  openModal(`${sheetHead('Loan details')}<div class="sheet-b">
+    <p class="small muted">Copy these from your loan agreement. Sika charges interest daily on the unpaid balance, the way most car loans and lines of credit work, and splits every payment into interest and principal.</p>
+    <div class="grid2"><label class="field"><span>Amount borrowed</span><input id="ln-prin" inputmode="decimal" placeholder="The “Loan” amount, e.g. 54130.59" value="${esc(L.principal)}"></label>
+      <label class="field"><span>Regular payment</span><input id="ln-pay" inputmode="decimal" value="${esc(L.payment)}"></label></div>
+    <div class="grid2"><label class="field"><span>How often</span><select id="ln-freq">${Object.entries(LOAN_FREQ).map(([k, [, l]]) => `<option value="${k}" ${k === L.freq ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field"><span>First payment date</span><input id="ln-first" type="date" value="${esc(L.first)}"></label></div>
+    <label class="field"><span>Date interest started (optional)</span><input id="ln-start" type="date" value="${esc(L.start)}"><small>Usually the day you signed the agreement or got the car. If you leave it empty, Sika uses one payment period before the first payment.</small></label>
+    <div class="field"><span>What does your agreement say about interest?</span><div class="seg" id="ln-basis">${[['total', 'Total interest'], ['rate', 'Annual interest rate']].map(([v, l]) => `<button type="button" data-v="${v}" class="${L.basis === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <label class="field" id="ln-ti-w"><span>Total interest over the whole loan</span><input id="ln-ti" inputmode="decimal" placeholder="e.g. 16078.74" value="${esc(L.totalInterest)}"></label>
+    <label class="field" id="ln-rate-w"><span>Annual interest rate (%)</span><input id="ln-rate" inputmode="decimal" placeholder="e.g. 7.78" value="${esc(L.rate)}"></label>
+    <label class="field"><span>Payments made before your first one in Sika</span><input id="ln-before" inputmode="numeric" value="${esc(L.paidBefore)}"><small>${fp ? `Your first payment in Sika is on ${fmtDate(fp.date)}. If that was the loan’s first payment, leave 0.` : 'Leave 0 if Sika will have every payment.'}</small></label>
+    <div class="notice small" id="ln-prev" style="display:none"></div><p class="err" id="ln-err"></p></div>
+    <div class="sheet-f">${a.loan ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Remove</button>` : ''}<button class="btn" data-save>Save loan details</button></div>`, {
+    onMount: (s, close) => {
+      let basis = L.basis === 'rate' ? 'rate' : 'total';
+      const v = id => s.querySelector('#' + id).value;
+      const read = () => ({ principal: parseAmount(v('ln-prin')), payment: parseAmount(v('ln-pay')), freq: v('ln-freq'), first: v('ln-first'), start: v('ln-start'), basis, totalInterest: parseAmount(v('ln-ti')), rate: parseAmount(v('ln-rate')), paidBefore: Number(v('ln-before')) || 0 });
+      const prev = () => {
+        s.querySelector('#ln-ti-w').style.display = basis === 'total' ? '' : 'none'; s.querySelector('#ln-rate-w').style.display = basis === 'rate' ? '' : 'none';
+        const box = s.querySelector('#ln-prev'), x = read(); if (!(x.principal > 0)) { box.style.display = 'none'; return; }
+        const T = loanTerms({ id: a.id, loan: x }); if (!T || !T.daily) { box.style.display = 'none'; return; }
+        const r1 = T.rows[0];
+        box.style.display = ''; box.innerHTML = `${ic('check', 18)}<span>Interest rate <b>${T.annual.toFixed(3)}%</b> a year, charged daily. Total interest <b>${money(T.totalInterest, a.currency)}</b>, total to pay ${money(T.principal + T.totalInterest, a.currency)}, over ${T.n} payments ending around ${fmtDate(T.final.d)}${T.final.pay < T.P - 0.005 ? ` (the last about ${money(T.final.pay, a.currency)})` : ''}. The first payment is ${money(r1.i, a.currency)} interest and ${money(r1.pay - r1.i, a.currency)} principal.</span>`;
+      };
+      s.querySelector('#ln-basis').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; basis = b.dataset.v; s.querySelectorAll('#ln-basis button').forEach(x => x.classList.toggle('on', x === b)); prev(); });
+      s.addEventListener('input', prev); s.addEventListener('change', prev); prev();
+      s.querySelector('[data-save]').onclick = async () => {
+        const x = read(), err = s.querySelector('#ln-err');
+        if (!(x.principal > 0)) { err.textContent = 'Enter the amount borrowed. On most agreements it’s called the “Loan” or “Amount financed”.'; return; }
+        if (!(x.payment > 0)) { err.textContent = 'Enter the regular payment.'; return; }
+        if (!x.first) { err.textContent = 'Enter the date of the first payment.'; return; }
+        if (x.start && x.start > x.first) { err.textContent = 'Interest can’t start after the first payment.'; return; }
+        if (!loanTerms({ id: a.id, loan: x })) { err.textContent = basis === 'total' ? 'These figures don’t fit together. Check the total interest and the payment amount.' : 'Enter the annual interest rate. The payment must be more than the interest charged each period.'; return; }
+        const { termMonths, ...clean } = x;
+        close(); await save('account', { ...a, loan: clean }); toast('Loan details saved'); renderView();
+      };
+      const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { const { loan, ...rest } = a; close(); await save('account', rest); toast('Loan details removed'); renderView(); };
+    },
+  });
+}
 function directionIssues(a) {
   const IN = /(e-?transfer from|deposit from|eft deposit|interest paid|refund|reversal)/i, OUT = /(e-?transfer to|withdrawal|purchase|bill payment|pre-?authorized debit)/i;
   const out = [], fromApp = new Set(S.imports.filter(i => i.source !== 'statement').map(i => i.id));  // only bank-statement wording is reliable; Manager and other-app notes are your own words
@@ -2041,6 +2205,7 @@ VIEWS.account = id => {
   <div class="hstack"><button class="btn ghost sm" data-act="edit-account" data-id="${a.id}">${ic('edit', 16)}Edit</button><button class="btn ghost sm" data-act="update-balance" data-id="${a.id}">${ic('scale', 16)}${isVal ? 'Update value' : 'Update balance'}</button>${!isVal ? `<button class="btn ghost sm" data-act="import-into" data-id="${a.id}">${ic('upload', 16)}Import statement</button>` : ''}<button class="btn sm" data-act="add-in" data-id="${a.id}">${ic('plus', 16)}Add</button></div></div>
   <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${a.type === 'credit_card' && Number(a.limit) > 0 ? `<p class="small muted" style="margin-top:8px">${pct(-val / a.limit)} of your ${money(a.limit, a.currency)} limit</p><div class="bar ${-val / a.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(-val / a.limit * 100, 0, 100)}%"></i></div>` : ''}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
   <section class="panel s7"><div class="chartbox" style="height:180px"><canvas id="c-acc" aria-label="Balance over six months"></canvas></div></section>
+  ${loanPanel(a)}
   <section class="panel s12"><div class="panel-h" style="flex-wrap:wrap"><div><h3>Transactions</h3><p class="small faint">${plural(list.length, 'transaction')} in total. The right column shows the running balance.</p></div>
     <label class="field" style="min-width:210px"><span class="sr">Show</span><select data-acct-month="${a.id}"><option value="">Newest first</option>${monthList.map(k => `<option value="${k}" ${k === st.month ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select></label></div>
     ${shown.length ? `<div class="rows">${shown.map(t => txRow(t, { showAcc: false, running: run.get(t.id), forAcc: a.id })).join('')}</div>` : emptyBox('No transactions yet', 'Add one or import a statement for this account.')}
@@ -2552,7 +2717,7 @@ VIEWS.businesses = () => {
         { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: 3, order: 0 },
         { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: cssv('--pos'), borderRadius: 5, maxBarThickness: 22, order: 1 },
         { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: cssv('--neg'), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => moneyShort(v) } } } } }));
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: axisMoney() } } }));
     }
   });
   const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `<select id="biz-p" aria-label="Period" style="width:auto;min-width:180px">${PERIODS.filter(([v]) => v !== 'custom').map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
@@ -2567,7 +2732,7 @@ VIEWS.businesses = () => {
         <tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
         <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div></div>
         <div class="s6"><p class="small muted" style="margin-bottom:6px">Last 6 months</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div></section>`;
-  }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Car loan payments, if you include them, show the cash you pay; accountants usually count only the interest part as a cost.</p>`;
+  }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Loan payments count either as interest only or as the full payment, as chosen for each business.</p>`;
 };
 const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
 function bizForm(b) {
@@ -2575,7 +2740,11 @@ function bizForm(b) {
   b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '🚗', incomeCats: [], costCats: [], costAccounts: [] };
   const incs = S.categories.filter(c => c.kind === 'income' && (!c.archived || b.incomeCats.includes(c.id)));
   const exps = S.categories.filter(c => c.kind === 'expense' && (!c.archived || b.costCats.some(x => x.id === c.id)));
-  const accs = S.accounts.filter(a => !a.archived && (isLiab(a) || a.type === 'payable'));
+  // Loans and payment plans only: card payments would double count purchases that are already expenses
+  const accs = S.accounts.filter(a => (!a.archived && isLiab(a) && a.type !== 'credit_card' && a.type !== 'trust') || b.costAccounts.some(x => x.id === a.id))
+    .sort((x, y) => (x.type === 'loan' ? 0 : 1) - (y.type === 'loan' ? 0 : 1));
+  const payInfo = a => { const ps = S.txns.filter(t => t.type === 'transfer' && t.toAccountId === a.id).sort(byRecent); const last = ps[0];
+    return `${acctMeta(a.type).short}${ps.length ? `, ${plural(ps.length, 'payment')}, latest ${money(last.toAmount ?? last.amount, a.currency)}${last.payee || last.raw ? ` “${esc((last.raw || last.payee).slice(0, 34))}”` : ''}` : ', no payments yet'}`; };
   const shareOf = (arr, id) => (arr.find(x => x.id === id) || {}).share ?? 100;
   const pick = (name, id, on, label, share) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span>${share != null ? `<span class="biz-share" ${on ? '' : 'hidden'}><input inputmode="numeric" data-share-${name}="${id}" value="${share}" aria-label="Business share percent">%</span>` : ''}</label>`;
   openModal(`${sheetHead(isNew ? 'Add a business' : 'Edit business')}<div class="sheet-b">
@@ -2583,7 +2752,8 @@ function bizForm(b) {
     <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
     <div class="field"><span>Income from this business</span><div class="biz-picks">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
     <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share.</small><div class="biz-picks">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
-    ${accs.length ? `<div class="field"><span>Payments to count as costs (optional)</span><small>For example, your car loan’s regular payments. This shows the full cash cost; accountants count only the interest.</small><div class="biz-picks">${accs.map(a => pick('acc', a.id, b.costAccounts.some(x => x.id === a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`, shareOf(b.costAccounts, a.id))).join('')}</div></div>` : ''}
+    ${accs.length ? `<div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
+      return `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-acc="${a.id}" ${on ? 'checked' : ''}><span>${acctMeta(a.type).icon} <b>${esc(a.name)}</b><br><span class="tiny faint">${payInfo(a)}</span></span><span class="biz-share" ${on ? '' : 'hidden'}>${hasT ? `<select data-mode-acc="${a.id}" aria-label="What to count"><option value="interest" ${mode === 'interest' ? 'selected' : ''}>Interest only</option><option value="full" ${mode === 'full' ? 'selected' : ''}>Full payment</option></select>` : `<span class="tiny faint" style="max-width:150px">Full payment. Add loan details on the account page to count only interest.</span>`}<input inputmode="numeric" data-share-acc="${a.id}" value="${shareOf(b.costAccounts, a.id)}" aria-label="Business share percent">%</span></label>`; }).join('')}</div></div>` : ''}
     <p class="err" id="bz-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add business' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
@@ -2593,7 +2763,7 @@ function bizForm(b) {
       const share = (name, id) => { const v = Number((s.querySelector(`[data-share-${name}="${id}"]`) || {}).value); return v > 0 && v <= 100 ? Math.round(v) : 100; };
       s.querySelector('[data-save]').onclick = async () => {
         const name = s.querySelector('#bz-name').value.trim(), err = s.querySelector('#bz-err');
-        b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id) }));
+        b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id), mode: (s.querySelector(`[data-mode-acc="${id}"]`) || {}).value || 'full' }));
         if (!name) { err.textContent = 'Give the business a name.'; return; }
         if (!b.incomeCats.length) { err.textContent = 'Choose at least one income line.'; return; }
         b.name = name;
@@ -3524,6 +3694,7 @@ const ACT = {
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
   'ob-add': el => accountForm(null, { type: el.dataset.type }),
   'add-biz': () => bizForm(),
+  'loan-details': el => loanForm(ACC.get(el.dataset.id)),
   'edit-biz': el => bizForm(businesses().find(b => b.id === el.dataset.id)),
   'acct-more': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit += 200; renderView(); window.scrollTo(0, y); },
   'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
