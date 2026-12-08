@@ -422,7 +422,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -2196,8 +2196,12 @@ function loanForm(a) {
 function directionIssues(a) {
   const IN = /(e-?transfer from|deposit from|eft deposit|interest paid|refund|reversal)/i, OUT = /(e-?transfer to|withdrawal|purchase|bill payment|pre-?authorized debit)/i;
   const out = [], fromApp = new Set(S.imports.filter(i => i.source !== 'statement').map(i => i.id));  // only bank-statement wording is reliable; Manager and other-app notes are your own words
+  const stmtAcc = new Map(S.imports.filter(i => i.source === 'statement').map(i => [i.id, i.accountId]));
   for (const t of S.txns) {
     if (t.source !== 'import' || !t.raw || (t.accountId !== a.id && t.toAccountId !== a.id) || (t.importId && fromApp.has(t.importId))) continue;
+    // The bank's wording describes the account whose statement it came from, so judge it only from that account's side
+    const home = (t.importId && stmtAcc.get(t.importId)) || (t.type === 'transfer' ? null : t.accountId);
+    if (home !== a.id) continue;
     let eff = 0; for (const [id, d] of effects(t)) if (id === a.id) eff += d;
     const wantIn = IN.test(t.raw) && !OUT.test(t.raw), wantOut = OUT.test(t.raw) && !IN.test(t.raw);
     if ((wantIn && eff < 0) || (wantOut && eff > 0)) out.push(t);
