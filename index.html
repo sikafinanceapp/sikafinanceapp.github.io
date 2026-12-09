@@ -204,6 +204,10 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .brass{color:var(--brass)}
 .ledger.biz-t{min-width:0}
 .row[hidden]{display:none!important}
+.avail-box{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--pos-soft,rgba(30,125,87,.1))}
+.avail-box b{font-size:20px;color:var(--pos)}.avail-box.over{background:rgba(179,54,77,.1)}.avail-box.over b{color:var(--neg)}
+.card-avail{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 2px 4px;font-size:14px;color:var(--ink2)}
+.card-avail span{display:inline-flex;align-items:center;gap:6px}
 .split-on{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:-4px}
 .split-rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .split-row{display:grid;grid-template-columns:minmax(0,1fr) 112px 34px;gap:6px;align-items:center}
@@ -430,7 +434,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -1929,7 +1933,7 @@ function insights(p, m, hs) {
   if (hs.enough) out.push({ icon: '🛟', color: '#0C8599', text: `Your available cash covers about ${hs.runway >= 24 ? 'two years or more' : esc(hs.runway.toFixed(1)) + ' months'} of your usual spending.` });
   if (cur.inc > 0) out.push({ icon: cur.net >= 0 ? '🌱' : '⚠️', color: cur.net >= 0 ? '#1E7D57' : '#B3364D', text: cur.net >= 0 ? `You’ve kept ${pct(cur.rate)} of this month’s income so far.` : `You’ve spent ${money(-cur.net)} more than came in this month.` });
   const cards = S.accounts.filter(a => a.type === 'credit_card' && Number(a.limit) > 0 && !a.archived);
-  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits. ${high ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
+  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits, with ${money(Math.max(0, lim - owed))} still available to spend. ${high ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
   const st = streak(); if (st >= 2) out.push({ icon: '🔥', color: '#E8590C', text: `You’ve logged spending ${st} days in a row. Keep the streak going.` });
   if (missingFx.size) out.push({ icon: '💱', color: '#B88A2E', text: `Add an exchange rate for ${esc([...missingFx].join(', '))} in Settings so your totals include it.` });
   return out;
@@ -1945,9 +1949,11 @@ function upRow(r, d) {
   const amt = r.type === 'income' ? money(r.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-r.amount, A && A.currency);
   return `<button class="row" data-act="edit-rec" data-id="${r.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(r.name)}</span><span class="row-s">${fmtDay(d)}${r.auto ? '' : ', reminder only'}</span></span><span class="row-a">${amt}</span></button>`;
 }
+/* What you can still spend on a credit card: its limit minus what you owe (null when no limit is set) */
+function cardAvail(a, val = balanceOf(a)) { if (a.type !== 'credit_card' || !(Number(a.limit) > 0)) return null; const owed = Math.max(0, -val); return { limit: Number(a.limit), owed, avail: round2(Number(a.limit) - owed) }; }
 function accRow(a, r) {
   const m = acctMeta(a.type);
-  return `<a class="row" href="#account-${a.id}"><span class="bub" style="--c:${m.color}">${m.icon}</span><span class="row-m"><span class="row-t">${esc(a.name)}</span><span class="row-s">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}</span></span><span class="row-a">${money(owedOrHave(a, r.val), a.currency)}${a.currency !== base() ? `<small>${money(owedOrHave(a, r.base))}</small>` : ''}</span></a>`;
+  return `<a class="row" href="#account-${a.id}"><span class="bub" style="--c:${m.color}">${m.icon}</span><span class="row-m"><span class="row-t">${esc(a.name)}</span><span class="row-s">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}${(c => c ? ` · <b class="${c.avail < 0 ? 'neg' : 'pos'}">${c.avail < 0 ? money(-c.avail, a.currency) + ' over limit' : money(c.avail, a.currency) + ' available'}</b>` : '')(cardAvail(a, r.val))}</span></span><span class="row-a">${money(owedOrHave(a, r.val), a.currency)}${a.currency !== base() ? `<small>${money(owedOrHave(a, r.base))}</small>` : ''}</span></a>`;
 }
 
 /* ---------- Transactions ---------- */
@@ -2216,7 +2222,9 @@ VIEWS.accounts = () => {
     const list = active.filter(test); if (!list.length) return '';
     const rows = list.map(a => byId.get(a.id) || { a, val: 0, base: 0 });
     const tot = sum(rows.map(r => owedOrHave(r.a, r.base)));
-    return `<div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div><div class="rows">${rows.map(r => accRow(r.a, r)).join('')}</div>`;
+    const cs = rows.map(r => cardAvail(r.a, r.val) && { ...cardAvail(r.a, r.val), cur: r.a.currency }).filter(Boolean), noLim = rows.filter(r => r.a.type === 'credit_card' && !(Number(r.a.limit) > 0)).length;
+    const cardLine = cs.length ? `<div class="card-avail"><span>${ic('wallet', 16)} Available to spend on your cards: <b>${money(sum(cs.map(c => toBase(c.avail, c.cur))))}</b> of ${money(sum(cs.map(c => toBase(c.limit, c.cur))))} in limits</span>${noLim ? `<span class="tiny faint">${plural(noLim, 'card has', 'cards have')} no limit entered yet</span>` : ''}</div>` : '';
+    return `<div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => accRow(r.a, r)).join('')}</div>`;
   }).join('');
   return `<div class="page-h"><div><h1>Accounts</h1><p class="muted">You own ${money(p.assets)} and owe ${money(p.liab)}. Net worth ${money(p.net)}.</p></div><button class="btn" data-act="add-account">${ic('plus', 18)}Add account</button></div>
   ${active.length ? `<div class="panel">${groupHtml}</div>` : startPanel()}
@@ -2328,7 +2336,7 @@ VIEWS.account = id => {
   ${issues.length ? `<div class="notice bad" style="margin-bottom:14px;flex-direction:column;align-items:stretch"><span>${ic('flag', 18)} <b>${plural(issues.length, 'imported entry looks', 'imported entries look')} the wrong way round.</b> The bank’s wording says money came in but Sika records it going out, or the reverse. Each one throws the balance off by twice its amount. Tap one to fix the From and To accounts.</span><div class="rows" style="background:var(--paper);border-radius:12px;padding:0 10px">${issues.slice(0, 10).map(t => txRow(t, { showAcc: false, forAcc: a.id })).join('')}</div></div>` : ''}
   <div class="page-h"><div style="display:flex;gap:14px;align-items:center"><span class="bub" style="--c:${m.color};width:52px;height:52px;font-size:24px">${m.icon}</span><div><h1>${esc(a.name)}</h1><p class="muted">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}${a.archived ? ', archived' : ''}</p></div></div>
   <div class="hstack"><button class="btn ghost sm" data-act="edit-account" data-id="${a.id}">${ic('edit', 16)}Edit</button><button class="btn ghost sm" data-act="update-balance" data-id="${a.id}">${ic('scale', 16)}${isVal ? 'Update value' : 'Update balance'}</button>${!isVal ? `<button class="btn ghost sm" data-act="import-into" data-id="${a.id}">${ic('upload', 16)}Import statement</button>` : ''}<button class="btn sm" data-act="add-in" data-id="${a.id}">${ic('plus', 16)}Add</button></div></div>
-  <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${a.type === 'credit_card' && Number(a.limit) > 0 ? `<p class="small muted" style="margin-top:8px">${pct(-val / a.limit)} of your ${money(a.limit, a.currency)} limit</p><div class="bar ${-val / a.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(-val / a.limit * 100, 0, 100)}%"></i></div>` : ''}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
+  <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${(c => c ? `<div class="avail-box ${c.avail < 0 ? 'over' : ''}"><span class="small muted">${c.avail < 0 ? 'Over your limit by' : 'Available to spend'}</span><b>${money(Math.abs(c.avail), a.currency)}</b></div><p class="small muted" style="margin-top:8px">You’ve used ${pct(c.owed / c.limit)} of your ${money(c.limit, a.currency)} limit</p><div class="bar ${c.owed / c.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(c.owed / c.limit * 100, 0, 100)}%"></i></div>` : a.type === 'credit_card' ? `<p class="small muted" style="margin-top:8px">Add your credit limit with <b>Edit</b> to see how much you can still spend.</p>` : '')(cardAvail(a, val))}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
   <section class="panel s7"><div class="chartbox" style="height:180px"><canvas id="c-acc" aria-label="Balance over six months"></canvas></div></section>
   ${loanPanel(a)}
   <section class="panel s12"><div class="panel-h" style="flex-wrap:wrap"><div><h3>Transactions</h3><p class="small faint">${plural(list.length, 'transaction')} in total. The right column shows the running balance.</p></div>
