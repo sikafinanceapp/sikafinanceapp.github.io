@@ -430,7 +430,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -2000,7 +2000,10 @@ VIEWS.activity = () => {
 function txnForm(existing, preset = {}) {
   if (!S.accounts.some(a => !a.archived)) { toast('Add an account first, then record transactions in it.', 'warn'); accountForm(); return; }
   const isNew = !existing;
-  const t = existing ? { ...existing } : { id: uuid(), date: preset.date || today(), type: preset.type || 'expense', accountId: preset.accountId || S.ui.lastAcc || defaultAccount(), toAccountId: null, amount: '', toAmount: null, categoryId: null, payee: '', note: '', status: 'posted', source: 'manual', createdAt: Date.now() };
+  // Duplicating: start from a copy of another transaction, as a new entry you made yourself
+  const src = !existing && preset.copy ? preset.copy : null;
+  const fromCopy = src ? (({ id, raw, importId, cleared, flag, suggestion, why, status, source, createdAt, ...rest }) => ({ ...rest, splits: Array.isArray(rest.splits) ? rest.splits.map(p => ({ ...p })) : rest.splits }))(src) : null;
+  const t = existing ? { ...existing } : fromCopy ? { ...fromCopy, id: uuid(), status: 'posted', source: 'manual', createdAt: Date.now() } : { id: uuid(), date: preset.date || today(), type: preset.type || 'expense', accountId: preset.accountId || S.ui.lastAcc || defaultAccount(), toAccountId: null, amount: '', toAmount: null, categoryId: null, payee: '', note: '', status: 'posted', source: 'manual', createdAt: Date.now() };
   if (!ACC.has(t.accountId)) t.accountId = defaultAccount();
   if (t.type === 'adjust' && !t.equity) return adjustForm(t);
   if (t.type === 'adjust' && t.equity) { const v = Number(t.amount); t.type = v >= 0 ? 'income' : 'expense'; t.amount = round2(Math.abs(v)); t.categoryId = 'eq:' + t.equity; }
@@ -2012,7 +2015,8 @@ function txnForm(existing, preset = {}) {
   const review = t.status === 'review';
   const cameIn = !!existing && existing.type !== 'transfer' && signedOf(existing) > 0 && existing.type !== 'adjust';  // money that arrived in this account
   const homeAcc = t.accountId;
-  openModal(`${sheetHead(isNew ? 'Add transaction' : review ? 'Review transaction' : 'Edit transaction')}
+  openModal(`${sheetHead(src ? 'Duplicate transaction' : isNew ? 'Add transaction' : review ? 'Review transaction' : 'Edit transaction')}
+    ${src ? `<div class="notice info small" style="margin:0 0 4px">${ic('copy', 18)}<span>A copy of <b>${esc(src.payee || 'the transaction')}</b> (${fmtDate(src.date)}). Change anything you need, then add it. The original stays as it is.</span></div>` : ''}
   <form class="sheet-b" id="txf" novalidate>
     ${review && t.raw ? `<div class="notice info small">${ic('file', 18)}<span>From your statement: <b>${esc(t.raw)}</b></span></div>` : ''}
     <div class="seg" id="tf-type" role="group" aria-label="Type">${[['expense', 'Spent'], ['income', 'Money in'], ['transfer', 'Transfer']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>
@@ -2033,7 +2037,7 @@ function txnForm(existing, preset = {}) {
     <label class="field"><span>Note (optional)</span><input id="tf-note" value="${esc(t.note || '')}"></label>
     <p class="err" id="tf-err"></p>
   </form>
-  <div class="sheet-f">${!isNew ? `<button class="btn quiet left" type="button" data-del>${ic('trash', 18)}Delete</button>` : ''}${isNew ? `<button class="btn ghost" type="button" data-again>Save and add another</button>` : ''}<button class="btn" type="button" data-save>${review ? 'Post transaction' : isNew ? 'Add transaction' : 'Save changes'}</button></div>`, {
+  <div class="sheet-f">${!isNew ? `<button class="btn quiet left" type="button" data-del>${ic('trash', 18)}Delete</button>` : ''}${isNew ? `<button class="btn ghost" type="button" data-again>${src ? 'Save and duplicate again' : 'Save and add another'}</button>` : `<button class="btn ghost" type="button" data-dup>${ic('copy', 18)}Duplicate</button>`}<button class="btn" type="button" data-save>${review ? 'Post transaction' : isNew ? 'Add transaction' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
       let type = t.type, cat = t.categoryId, suggested = t.suggestion || null;
       const q = id => s.querySelector('#' + id);
@@ -2053,8 +2057,9 @@ function txnForm(existing, preset = {}) {
         if (note && cat && String(cat).startsWith('eq:')) note.textContent = cat === 'eq:capital' ? 'Recorded as capital introduced: it raises your capital in equity and is not counted as income.' : 'Recorded as drawings: it reduces your capital in equity and is not counted as spending.';
         else if (note) note.textContent = cat && CAT.has(cat) && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
       };
-      let splitMode = isSplit(existing) || (!!preset.split && t.type !== 'transfer');
-      let parts = isSplit(existing) ? existing.splits.map(p => ({ cat: p.equity ? 'eq:' + p.equity : (p.categoryId || ''), amt: String(p.amount) })) : [];
+      const splitSrc = isSplit(existing) ? existing : isSplit(src) ? src : null;
+      let splitMode = !!splitSrc || (!!preset.split && t.type !== 'transfer');
+      let parts = splitSrc ? splitSrc.splits.map(p => ({ cat: p.equity ? 'eq:' + p.equity : (p.categoryId || ''), amt: String(p.amount) })) : [];
       if (splitMode && !parts.length) parts = [{ cat: cat || t.suggestion || '', amt: '' }, { cat: '', amt: '' }];
       const curOf = () => { const A = ACC.get(q('tf-acc').value); return A ? A.currency : base(); };
       const splitLeft = () => round2((parseAmount(q('tf-amt').value) || 0) - sum(parts.map(p => parseAmount(p.amt) || 0)));
@@ -2164,10 +2169,11 @@ function txnForm(existing, preset = {}) {
         }
         toast(msg);
         renderView();
-        if (again) setTimeout(() => txnForm(null, { type, accountId, date }), 230);
+        if (again) setTimeout(() => (src ? txnForm(null, { copy: out }) : txnForm(null, { type, accountId, date })), 230);
       };
       s.querySelector('[data-save]').onclick = () => doSave(false);
       const ag = s.querySelector('[data-again]'); if (ag) ag.onclick = () => doSave(true);
+      const dup = s.querySelector('[data-dup]'); if (dup) dup.onclick = () => { close(); setTimeout(() => txnForm(null, { copy: existing }), 230); };
       q('txf').addEventListener('submit', e => { e.preventDefault(); doSave(false); });
       q('tf-amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSave(false); } });
       const del = s.querySelector('[data-del]');
