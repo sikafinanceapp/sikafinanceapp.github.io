@@ -429,7 +429,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -762,7 +762,10 @@ const S = {
 };
 const COLL = { account: 'accounts', category: 'categories', txn: 'txns', rule: 'rules', budget: 'budgets', recurring: 'recurring', import: 'imports' };
 let ACC = new Map(), CAT = new Map(), CATKEY = new Map(), _learned = null;
+/* Accounts are always kept in alphabetical order (numbers in names sort naturally: 2014 before 2025), so every list and menu shows them that way */
+function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'en', { numeric: true, sensitivity: 'base' }); }
 function reindex() {
+  S.accounts.sort(byName);
   ACC = new Map(S.accounts.map(a => [a.id, a]));
   CAT = new Map(S.categories.map(c => [c.id, c]));
   CATKEY = new Map(S.categories.filter(c => c.key).sort((a, b) => (b.archived ? 1 : 0) - (a.archived ? 1 : 0)).map(c => [c.key, c]));
@@ -1775,8 +1778,10 @@ function countUp(el, target) {
 /* ---------- Shared pieces ---------- */
 function defaultAccount() {
   const usage = new Map(); for (const t of S.txns) if (t.source === 'manual') usage.set(t.accountId, (usage.get(t.accountId) || 0) + 1);
-  const act = S.accounts.filter(a => !a.archived);
-  return (act.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0] || act[0] || {}).id;
+  const act = S.accounts.filter(a => !a.archived), liquid = act.filter(isLiquid);
+  const used = new Map(); for (const t of S.txns) used.set(t.accountId, (used.get(t.accountId) || 0) + 1);
+  const pool = liquid.length ? liquid : act;  // with no manual entries yet, prefer the bank or cash account used most
+  return (pool.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0) || (used.get(b.id) || 0) - (used.get(a.id) || 0))[0] || act[0] || {}).id;
 }
 const catOptionsFor = (sel, dir) => {
   const main = dir === 'in' ? 'income' : 'expense', other = main === 'income' ? 'expense' : 'income';
@@ -1857,7 +1862,7 @@ VIEWS.home = () => {
   const fBud = flows(monthStart(t), monthEnd(t));
   const buds = S.budgets.filter(b => CAT.has(b.categoryId) && CAT.get(b.categoryId).kind === 'expense').map(b => ({ b, spent: fBud.byCat.get(b.categoryId) || 0 })).sort((x, y) => y.spent / y.b.amount - x.spent / x.b.amount).slice(0, 4);
   const up = upcoming(14).slice(0, 5);
-  const accRows = p.rows.filter(r => !r.a.archived).sort((a, b) => Math.abs(b.base) - Math.abs(a.base)).slice(0, 6);
+  const accRows = p.rows.filter(r => !r.a.archived).sort((a, b) => Math.abs(b.base) - Math.abs(a.base)).slice(0, 6).sort((x, y) => byName(x.a, y.a));
   const recent = S.txns.filter(x => x.date <= t).sort(byRecent).slice(0, 6);
   const ins = insights(p, m, hs);
 
