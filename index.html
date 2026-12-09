@@ -203,6 +203,24 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
 .brass{color:var(--brass)}
 .ledger.biz-t{min-width:0}
+.bm-step{display:flex;align-items:center;gap:6px}.bm-step select{width:auto;min-width:160px}.bm-step .dp-nav{width:38px;height:38px}.bm-step .dp-nav:disabled{opacity:.3;cursor:not-allowed}
+.bm-wrap{margin-top:18px;border-top:1px solid var(--hair2);padding-top:12px}
+.bm-wrap summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;list-style:none;padding:4px 0 8px}
+.bm-wrap summary::-webkit-details-marker{display:none}
+.bm-wrap summary b::before{content:'▸';display:inline-block;margin-right:6px;transition:transform .15s}.bm-wrap[open] summary b::before{transform:rotate(90deg)}
+.ledger.bm-t th:last-child{white-space:normal;max-width:150px}
+.ledger.bm-t tr[data-bm]{cursor:pointer}.ledger.bm-t tr[data-bm]:hover td{background:var(--hair2)}
+.ledger.bm-t tr[data-bm]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ledger.bm-t tr.on td{background:var(--brass-soft);font-weight:700}
+.ledger td.pos{color:var(--pos)}.ledger td.neg{color:var(--neg)}
+.ledger.bm-t .ms{display:none}
+@media (max-width:640px){.bm-step{width:100%}.bm-step select{flex:1;min-width:0}}
+.bm-list{display:none}
+.bm-item{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:11px 10px;border:0;border-bottom:1px solid var(--hair2);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bm-item.on{background:var(--brass-soft);border-radius:10px}.bm-item.tot{cursor:default;border-bottom:0;border-top:1px solid var(--ink3)}
+.bm-l,.bm-r{display:flex;flex-direction:column;gap:2px;min-width:0}.bm-l>b{white-space:nowrap}.bm-r{align-items:flex-end;align-self:flex-start;text-align:right;flex:none}
+.bm-item .pos{color:var(--pos)}.bm-item .neg{color:var(--neg)}
+@media (max-width:560px){.bm-wrap .tablewrap{display:none}.bm-list{display:block}}
 .row[hidden]{display:none!important}
 .avail-box{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--pos-soft,rgba(30,125,87,.1))}
 .avail-box b{font-size:20px;color:var(--pos)}.avail-box.over{background:rgba(179,54,77,.1)}.avail-box.over b{color:var(--neg)}
@@ -434,7 +452,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -2931,22 +2949,52 @@ function budgetForm(b) {
 }
 
 /* ---------- Businesses ---------- */
-let BIZ_PERIOD = 'this';
+let BIZ_PERIOD = 'this', BIZ_MONTH = '';
+const BIZ_PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['month', 'Pick a month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months']];
+// One month's result. The current month runs to today, like "This month" elsewhere in Sika.
+const bizMonth = (b, k) => { const e = monthEnd(k + '-01'), t = today(); return businessResult(b, k + '-01', e < t ? e : t); };
+function bizRange() {
+  const now = monthKey(today()), prev = monthKey(addMonths(monthStart(today()), -1));
+  const k = BIZ_PERIOD === 'this' ? now : BIZ_PERIOD === 'last' ? prev : BIZ_PERIOD === 'month' ? (BIZ_MONTH && BIZ_MONTH <= now ? BIZ_MONTH : prev) : null;
+  if (!k) { const [from, to] = periodRange(BIZ_PERIOD); return { from, to, k: null, label: `${(BIZ_PERIODS.find(x => x[0] === BIZ_PERIOD) || BIZ_PERIODS[1])[1]}, ${fmtDate(from)} to ${fmtDate(to)}` }; }
+  const from = k + '-01', e = monthEnd(from), to = e < today() ? e : today();
+  return { from, to, k, label: `${fmtMonthLong(k)}${k === now ? ' so far' : ''}, ${fmtDate(from)} to ${fmtDate(to)}` };
+}
+function bizMonthList() {
+  const now = monthKey(today()), first = monthKey(S.txns.reduce((m, x) => (x.date && x.date < m ? x.date : m), today()));
+  const out = []; for (let k = now; k >= first && out.length < 240; k = monthKey(addMonths(k + '-01', -1))) out.push(k);
+  return out;
+}
 VIEWS.businesses = () => {
   const list = businesses();
-  const [from, to, label] = periodRange(BIZ_PERIOD);
+  const { from, to, k: selK, label } = bizRange();
+  const nowK = monthKey(today()), endK = monthKey(to);
+  const pickMonth = k => { if (!k) return; BIZ_PERIOD = 'month'; BIZ_MONTH = k > nowK ? nowK : k; renderView(); };
+  // 13 months of results per business: 12 rows for the table, plus the month before the oldest for its change
+  const hist = new Map(list.map(b => { const ks = lastMonths(13, endK + '-01'); return [b.id, ks.map(k => ({ k, r: bizMonth(b, k) }))]; }));
   after(() => {
-    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; renderView(); });
+    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'month' && !BIZ_MONTH) BIZ_MONTH = monthKey(addMonths(monthStart(today()), -1)); renderView(); });
+    const ms = $('#biz-m'); if (ms) ms.addEventListener('change', () => pickMonth(ms.value));
+    document.querySelectorAll('[data-bstep]').forEach(x => x.addEventListener('click', () => pickMonth(monthKey(addMonths((selK || endK) + '-01', Number(x.dataset.bstep))))));
+    document.querySelectorAll('[data-bm]').forEach(x => {
+      x.addEventListener('click', () => pickMonth(x.dataset.bm));
+      if (x.tagName === 'TR') x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickMonth(x.dataset.bm); } });
+    });
     for (const b of list) {
-      const months = lastMonths(6), rs = months.map(k => businessResult(b, k + '-01', monthEnd(k + '-01')));
+      const rows = hist.get(b.id).slice(-6), months = rows.map(x => x.k), rs = rows.map(x => x.r);
+      const hi = months.map(k => k === selK);
       mkChart('c-biz-' + b.id, () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [
-        { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: 3, order: 0 },
-        { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: cssv('--pos'), borderRadius: 5, maxBarThickness: 22, order: 1 },
-        { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: cssv('--neg'), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: axisMoney() } } }));
+        { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: hi.map(h => h ? 6 : 3), order: 0 },
+        { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: hi.map(h => selK && !h ? cssv('--pos-soft') : cssv('--pos')), borderRadius: 5, maxBarThickness: 22, order: 1 },
+        { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: hi.map(h => selK && !h ? cssv('--neg-soft') : cssv('--neg')), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
+        options: { maintainAspectRatio: false, onClick: (e, els) => { if (els && els.length) pickMonth(months[els[0].index]); },
+          onHover: (e, els) => { const c = e.native && e.native.target; if (c) c.style.cursor = els && els.length ? 'pointer' : 'default'; },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: axisMoney() } } }));
     }
   });
-  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `<select id="biz-p" aria-label="Period" style="width:auto;min-width:180px">${PERIODS.filter(([v]) => v !== 'custom').map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
+  const mlist = bizMonthList(), curK = selK || null;
+  const stepper = curK ? `<div class="bm-step" role="group" aria-label="Choose a month"><button type="button" class="dp-nav" data-bstep="-1" aria-label="Previous month" ${curK <= mlist[mlist.length - 1] ? 'disabled' : ''}>${ic('chevl', 16)}</button><select id="biz-m" aria-label="Month">${(mlist.includes(curK) ? mlist : [curK, ...mlist]).map(k => `<option value="${k}" ${k === curK ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select><button type="button" class="dp-nav fwd" data-bstep="1" aria-label="Next month" ${curK >= nowK ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>` : '';
+  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
   if (!list.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
   return head + list.map(b => {
     const r = businessResult(b, from, to);
@@ -2957,9 +3005,28 @@ VIEWS.businesses = () => {
         <tr class="sec"><td colspan="2">Income</td></tr>${r.inc.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No income lines chosen</td></tr>'}<tr class="tot"><td>Total income</td><td>${money(r.tInc)}</td></tr>
         <tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
         <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div></div>
-        <div class="s6"><p class="small muted" style="margin-bottom:6px">Last 6 months</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div></section>`;
+        <div class="s6"><p class="small muted" style="margin-bottom:6px">6 months to ${fmtMonthLong(endK)}. Tap a month to see it.</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div>
+      ${bizMonthTable(hist.get(b.id), selK)}</section>`;
   }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Loan payments count either as interest only or as the full payment, as chosen for each business.</p>`;
 };
+function bizMonthTable(h, selK) {
+  // h holds 13 months, oldest first. Show the newest 12, dropping empty months before the business started.
+  let rows = h.slice(1).map((x, i) => ({ ...x, prev: h[i].r }));
+  const firstUsed = rows.findIndex(x => Math.abs(x.r.tInc) > 0.005 || Math.abs(x.r.tCost) > 0.005);
+  rows = firstUsed < 0 ? rows.slice(-1) : rows.slice(firstUsed);
+  const tInc = sum(rows.map(x => x.r.tInc)), tCost = sum(rows.map(x => x.r.tCost)), tP = tInc - tCost;
+  const pct = r => r.margin == null ? '<span class="faint">No income</span>' : Math.round(r.margin * 100) + '%';
+  const chg = x => { const d = x.r.profit - x.prev.profit; return Math.abs(d) < 0.005 ? '<td class="bm-x faint">No change</td>' : chgCell(d, true).replace('<td class="', '<td class="bm-x '); };
+  const nowK = monthKey(today());
+  return `<details class="bm-wrap" open><summary><b>Month by month</b><span class="small faint">${rows.length > 1 ? `${fmtMonthLong(rows[0].k)} to ${fmtMonthLong(rows[rows.length - 1].k)}` : fmtMonthLong(rows[0].k)}. Tap a month to see its details above.</span></summary>
+    <div class="tablewrap"><table class="ledger bm-t"><thead><tr><th>Month</th><th>Income</th><th>Costs</th><th>Profit or loss</th><th class="bm-x">Margin</th><th class="bm-x">Profit change from the month before</th></tr></thead><tbody>
+    ${rows.slice().reverse().map(x => `<tr data-bm="${x.k}" tabindex="0" class="${x.k === selK ? 'on' : ''}" ${x.k === selK ? 'aria-current="true"' : ''}><td><span class="ml">${fmtMonthLong(x.k)}</span><span class="ms">${fmtMonth(x.k)}</span>${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</td><td>${money(x.r.tInc)}</td><td>${money(x.r.tCost)}</td><td class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</td><td class="bm-x">${pct(x.r)}</td>${chg(x)}</tr>`).join('')}
+    <tr class="tot"><td><span class="ml">Total, ${plural(rows.length, 'month')}</span><span class="ms">Total</span></td><td>${money(tInc)}</td><td>${money(tCost)}</td><td class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</td><td class="bm-x">${tInc > 0.005 ? Math.round(tP / tInc * 100) + '%' : ''}</td><td class="bm-x faint">Average ${money(tP / rows.length, base(), { sign: true })} a month</td></tr>
+    </tbody></table></div>
+    <div class="bm-list">${rows.slice().reverse().map(x => { const d = x.r.profit - x.prev.profit, pk = fmtMonthLong(x.prev.k || monthKey(addMonths(x.k + '-01', -1))).split(' ')[0];
+      return `<button type="button" class="bm-item ${x.k === selK ? 'on' : ''}" data-bm="${x.k}" ${x.k === selK ? 'aria-current="true"' : ''}><span class="bm-l"><b>${fmtMonthLong(x.k)}${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</b><span class="tiny faint">Income ${money(x.r.tInc)}, costs ${money(x.r.tCost)}</span><span class="tiny ${Math.abs(d) < 0.005 ? 'faint' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? `Same profit as ${pk}` : `Profit ${d > 0 ? 'up' : 'down'} ${money(Math.abs(d))} on ${pk}`}</span></span><span class="bm-r"><b class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</b></span></button>`; }).join('')}
+      <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, costs ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
+}
 const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
 function bizForm(b) {
   const isNew = !b;
