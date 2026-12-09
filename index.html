@@ -203,7 +203,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
 .brass{color:var(--brass)}
 .ledger.biz-t{min-width:0}
-.bm-step{display:flex;align-items:center;gap:6px}.bm-step select{width:auto;min-width:160px}.bm-step .dp-nav{width:38px;height:38px}.bm-step .dp-nav:disabled{opacity:.3;cursor:not-allowed}
+.bm-step{display:flex;align-items:center;gap:6px}.bm-step .bm-btn{width:auto;min-width:170px;min-height:38px}.bm-step .dp-nav{width:38px;height:38px}.bm-step .dp-nav:disabled{opacity:.3;cursor:not-allowed}
 .bm-wrap{margin-top:18px;border-top:1px solid var(--hair2);padding-top:12px}
 .bm-wrap summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;list-style:none;padding:4px 0 8px}
 .bm-wrap summary::-webkit-details-marker{display:none}
@@ -214,7 +214,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .ledger.bm-t tr.on td{background:var(--brass-soft);font-weight:700}
 .ledger td.pos{color:var(--pos)}.ledger td.neg{color:var(--neg)}
 .ledger.bm-t .ms{display:none}
-@media (max-width:640px){.bm-step{width:100%}.bm-step select{flex:1;min-width:0}}
+@media (max-width:640px){.bm-step{width:100%}.bm-step .bm-btn{flex:1;min-width:0}}
 .bm-list{display:none}
 .bm-item{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:11px 10px;border:0;border-bottom:1px solid var(--hair2);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .bm-item.on{background:var(--brass-soft);border-radius:10px}.bm-item.tot{cursor:default;border-bottom:0;border-top:1px solid var(--ink3)}
@@ -250,6 +250,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .dp-d.now{box-shadow:inset 0 0 0 1.5px var(--brass)}.dp-d.sel{background:var(--ink);color:var(--paper);font-weight:650}
 .dp-d:disabled{opacity:.25;cursor:not-allowed}
 .dp-f{display:flex;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--hair2)}
+.mp-pop{width:276px}.mp-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 0}.mp-m{height:46px;font-weight:550}
+.dp-h .dp-nav:disabled{opacity:.3;cursor:not-allowed}
 .geo{display:flex;flex-direction:column;gap:12px}
 .geo-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr 44px;align-items:center;gap:10px}
 .geo-l{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -452,7 +454,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -2587,6 +2589,40 @@ function openDatePicker(inp, btn) {
   document.addEventListener('keydown', onKey, true); document.addEventListener('mousedown', onDown, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
   (pop.querySelector('.dp-d.sel') || pop.querySelector('.dp-d.now') || pop.querySelector('.dp-type')).focus();
 }
+// Month picker in the same style as the date picker: year at the top, then the 12 months
+function openMonthPicker(btn, curK, onPick, minK, maxK) {
+  document.querySelectorAll('.dp-pop').forEach(p => p.remove());
+  const nowK = monthKey(today()), prevK = monthKey(addMonths(monthStart(today()), -1));
+  const y0 = Number(minK.slice(0, 4)), y1 = Number(maxK.slice(0, 4));
+  let vy = Math.min(y1, Math.max(y0, Number(curK.slice(0, 4))));
+  const names = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en-CA', { month: 'short' }).replace('.', ''));
+  const pop = document.createElement('div'); pop.className = 'dp-pop mp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Choose a month');
+  const out = k => k < minK || k > maxK;
+  const draw = () => {
+    pop.innerHTML = `<div class="dp-h"><button type="button" class="dp-nav" data-ny="-1" aria-label="Previous year" ${vy <= y0 ? 'disabled' : ''}>${ic('chevl', 16)}</button>
+      <select class="dp-y" aria-label="Year">${Array.from({ length: y1 - y0 + 1 }, (_, i) => y1 - i).map(y => `<option ${y === vy ? 'selected' : ''}>${y}</option>`).join('')}</select>
+      <button type="button" class="dp-nav fwd" data-ny="1" aria-label="Next year" ${vy >= y1 ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>
+      <div class="mp-g">${names.map((n, i) => { const k = `${vy}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" class="dp-d mp-m${k === curK ? ' sel' : ''}${k === nowK ? ' now' : ''}" data-k="${k}" ${out(k) ? 'disabled' : ''} aria-label="${fmtMonthLong(k)}">${n}</button>`; }).join('')}</div>
+      <div class="dp-f"><button type="button" class="btn sm ghost" data-k="${prevK}" ${out(prevK) ? 'disabled' : ''}>Last month</button><button type="button" class="btn sm ghost" data-k="${nowK}">This month</button></div>`;
+    pop.querySelector('.dp-y').onchange = e => { vy = Number(e.target.value); draw(); pop.querySelector('.dp-y').focus(); };
+  };
+  pop.addEventListener('click', e => {
+    const m = e.target.closest('[data-k]'); if (m && !m.disabled) { close(); onPick(m.dataset.k); return; }
+    const n = e.target.closest('[data-ny]'); if (n && !n.disabled) { vy = Math.min(y1, Math.max(y0, vy + Number(n.dataset.ny))); draw(); const f = pop.querySelector(`[data-ny="${n.dataset.ny}"]`); if (f && !f.disabled) f.focus(); }
+  });
+  const place = () => {
+    const r = btn.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+    const below = window.innerHeight - r.bottom > h + 12 || r.top < h + 12;
+    pop.style.top = `${below ? r.bottom + 6 : r.top - h - 6}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } };
+  const onDown = e => { if (!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); };
+  const close = () => { pop.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  draw(); document.body.appendChild(pop); place(); btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('keydown', onKey, true); document.addEventListener('mousedown', onDown, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+  (pop.querySelector('.mp-m.sel') || pop.querySelector('.mp-m.now') || pop.querySelector('.mp-m:not(:disabled)')).focus();
+}
 // Use Sika's picker on computers; phones keep their own wheel pickers, which are already quick.
 if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && typeof MutationObserver !== 'undefined') {
   const scan = root => { if (root.querySelectorAll) root.querySelectorAll('input[type="date"]:not([data-dp])').forEach(enhanceDate); };
@@ -2949,7 +2985,7 @@ function budgetForm(b) {
 }
 
 /* ---------- Businesses ---------- */
-let BIZ_PERIOD = 'this', BIZ_MONTH = '';
+let BIZ_PERIOD = 'this', BIZ_MONTH = '', BIZ_OPENPICK = false;
 const BIZ_PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['month', 'Pick a month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months']];
 // One month's result. The current month runs to today, like "This month" elsewhere in Sika.
 const bizMonth = (b, k) => { const e = monthEnd(k + '-01'), t = today(); return businessResult(b, k + '-01', e < t ? e : t); };
@@ -2973,8 +3009,13 @@ VIEWS.businesses = () => {
   // 13 months of results per business: 12 rows for the table, plus the month before the oldest for its change
   const hist = new Map(list.map(b => { const ks = lastMonths(13, endK + '-01'); return [b.id, ks.map(k => ({ k, r: bizMonth(b, k) }))]; }));
   after(() => {
-    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'month' && !BIZ_MONTH) BIZ_MONTH = monthKey(addMonths(monthStart(today()), -1)); renderView(); });
-    const ms = $('#biz-m'); if (ms) ms.addEventListener('change', () => pickMonth(ms.value));
+    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'month') { if (!BIZ_MONTH) BIZ_MONTH = monthKey(addMonths(monthStart(today()), -1)); BIZ_OPENPICK = true; } renderView(); });
+    const mb = $('#biz-m'), ml = bizMonthList();
+    if (mb) {
+      const openIt = () => openMonthPicker(mb, selK || endK, pickMonth, ml[ml.length - 1], nowK);
+      mb.addEventListener('click', openIt);
+      if (BIZ_OPENPICK) { BIZ_OPENPICK = false; setTimeout(openIt, 0); }
+    }
     document.querySelectorAll('[data-bstep]').forEach(x => x.addEventListener('click', () => pickMonth(monthKey(addMonths((selK || endK) + '-01', Number(x.dataset.bstep))))));
     document.querySelectorAll('[data-bm]').forEach(x => {
       x.addEventListener('click', () => pickMonth(x.dataset.bm));
@@ -2993,7 +3034,7 @@ VIEWS.businesses = () => {
     }
   });
   const mlist = bizMonthList(), curK = selK || null;
-  const stepper = curK ? `<div class="bm-step" role="group" aria-label="Choose a month"><button type="button" class="dp-nav" data-bstep="-1" aria-label="Previous month" ${curK <= mlist[mlist.length - 1] ? 'disabled' : ''}>${ic('chevl', 16)}</button><select id="biz-m" aria-label="Month">${(mlist.includes(curK) ? mlist : [curK, ...mlist]).map(k => `<option value="${k}" ${k === curK ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select><button type="button" class="dp-nav fwd" data-bstep="1" aria-label="Next month" ${curK >= nowK ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>` : '';
+  const stepper = curK ? `<div class="bm-step" role="group" aria-label="Choose a month"><button type="button" class="dp-nav" data-bstep="-1" aria-label="Previous month" ${curK <= mlist[mlist.length - 1] ? 'disabled' : ''}>${ic('chevl', 16)}</button><button type="button" class="dp-btn bm-btn" id="biz-m" aria-haspopup="dialog" aria-expanded="false" aria-label="Month: ${fmtMonthLong(curK)}. Choose a month">${ic('calendar', 17)}<span>${fmtMonthLong(curK)}</span></button><button type="button" class="dp-nav fwd" data-bstep="1" aria-label="Next month" ${curK >= nowK ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>` : '';
   const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
   if (!list.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
   return head + list.map(b => {
