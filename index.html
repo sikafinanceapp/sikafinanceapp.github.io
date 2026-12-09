@@ -203,6 +203,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
 .brass{color:var(--brass)}
 .ledger.biz-t{min-width:0}
+.row[hidden]{display:none!important}
 .split-on{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:-4px}
 .split-rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .split-row{display:grid;grid-template-columns:minmax(0,1fr) 112px 34px;gap:6px;align-items:center}
@@ -429,7 +430,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -1952,13 +1953,15 @@ function accRow(a, r) {
 /* ---------- Transactions ---------- */
 const F = { q: '', month: '', acc: '', cat: '', type: '', limit: 150 };
 function filteredTxns() {
+  if (F.acc && !ACC.has(F.acc)) F.acc = '';  // the filtered account was deleted: show all accounts again
+  if (F.cat && !CAT.has(F.cat)) F.cat = '';
   const q = F.q.trim().toLowerCase(), qn = parseAmount(F.q);
   return S.txns.filter(t => {
     if (F.month && monthKey(t.date) !== F.month) return false;
     if (F.acc && t.accountId !== F.acc && t.toAccountId !== F.acc) return false;
     if (F.cat && t.categoryId !== F.cat && !(t.splits || []).some(p => p.categoryId === F.cat)) return false;
     if (F.type === 'review') { if (t.status !== 'review') return false; } else if (F.type && t.type !== F.type) return false;
-    if (q) { const hay = [t.payee, t.note, t.raw, isSplit(t) ? t.splits.map(splitName).join(' ') : catOf(t.categoryId).name].join(' ').toLowerCase(); if (!hay.includes(q) && !(qn > 0 && Math.abs(t.amount - qn) < 0.01)) return false; }
+    if (q) { const hay = [t.payee, t.note, t.raw, isSplit(t) ? t.splits.map(splitName).join(' ') : catOf(t.categoryId).name].join(' ').toLowerCase(); const amts = [t.amount, t.toAmount, ...(t.splits || []).map(p => p.amount)].map(x => Math.abs(Number(x) || 0)); if (!hay.includes(q) && !(Math.abs(qn) > 0 && amts.some(x => Math.abs(x - Math.abs(qn)) < 0.01))) return false; }
     return true;
   }).sort(byRecent);
 }
@@ -1977,6 +1980,7 @@ function drawTxList() {
 VIEWS.activity = () => {
   const months = [...new Set(S.txns.map(t => monthKey(t.date)))].sort().reverse();
   after(() => {
+    if (F.acc && !ACC.has(F.acc)) F.acc = ''; if (F.cat && !CAT.has(F.cat)) F.cat = '';
     const bind = (id, k, ev = 'change') => { const el = $('#' + id); if (!el) return; el.value = F[k]; el.addEventListener(ev, () => { F[k] = el.value; F.limit = 150; drawTxList(); }); };
     bind('f-q', 'q', 'input'); bind('f-month', 'month'); bind('f-acc', 'acc'); bind('f-cat', 'cat'); bind('f-type', 'type');
     drawTxList();
@@ -3050,6 +3054,14 @@ function recForm(r) {
 let CT = 'expense';
 const EMOJIS = ['🏠', '💡', '🛒', '🍽️', '⛽', '🚌', '📶', '🛡️', '🩺', '💈', '👕', '🛍️', '🧸', '🎓', '📺', '🎬', '✈️', '🤲', '⛪', '🏦', '🧾', '🔧', '🐾', '🏋️', '☕', '🍷', '🎁', '💼', '💻', '📈', '🏘️', '💵', '🚗', '📚', '💍', '🌍', '🏷️', '➕'];
 VIEWS.categories = () => {
+  after(() => {
+    const q = $('#rl-q'); if (!q) return;
+    q.addEventListener('input', () => {
+      const v = normText(q.value).trim(); let n = 0;
+      document.querySelectorAll('#rl-list .row').forEach(r => { const on = !v || normText(r.textContent).includes(v); r.hidden = !on; if (on) n++; });
+      const c = $('#rl-n'); c.hidden = !v; c.textContent = n ? `${plural(n, 'rule')} found` : 'No rules match. Try a shorter word.';
+    });
+  });
   const usage = new Map(); for (const t of S.txns) if (t.categoryId) usage.set(t.categoryId, (usage.get(t.categoryId) || 0) + 1);
   const list = S.categories.filter(c => c.kind === CT).sort((a, b) => (a.archived - b.archived) || a.name.localeCompare(b.name));
   const ruleTxt = r => { const tgt = r.equity ? (EQUITY[r.equity] || {}).label : r.transferTo ? `transfer ${r.dir === 'in' ? 'from' : 'to'} ${esc((ACC.get(r.transferTo) || {}).name || 'a deleted account')}` : esc((CAT.get(r.categoryId) || {}).name || 'a deleted category'); return `When the description ${r.match === 'starts' ? 'starts with' : r.match === 'equals' ? 'is' : 'contains'} “${esc(r.text)}”${r.dir === 'in' ? ' (money in)' : r.dir === 'out' ? ' (money out)' : ''}, file it as ${tgt}`; };
@@ -3059,7 +3071,7 @@ VIEWS.categories = () => {
     <div class="seg" id="ct-seg" style="margin-bottom:10px"><button type="button" data-v="expense" class="${CT === 'expense' ? 'on' : ''}">Spending</button><button type="button" data-v="income" class="${CT === 'income' ? 'on' : ''}">Money in</button></div>
     <div class="rows">${list.map(c => `<button class="row" data-act="edit-cat" data-id="${c.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(c.name)}</span><span class="row-s">${plural(usage.get(c.id) || 0, 'transaction')}${c.archived ? ', hidden' : ''}</span></span></button>`).join('')}</div></section>
   <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack"><button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
-    ${S.rules.length ? `<div class="rows">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
+    ${S.rules.length ? `<label class="field" style="margin:2px 0 8px"><span class="sr">Search rules</span><input id="rl-q" type="search" autocomplete="off" placeholder="Search rules, for example canadian, fuel or an account"></label><p class="small faint" id="rl-n" hidden></p><div class="rows" id="rl-list">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
 };
 function catForm(c) {
   const isNew = !c;
