@@ -203,6 +203,13 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
 .brass{color:var(--brass)}
 .ledger.biz-t{min-width:0}
+.split-on{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:-4px}
+.split-rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.split-row{display:grid;grid-template-columns:minmax(0,1fr) 112px 34px;gap:6px;align-items:center}
+.split-row select,.split-row input{min-height:42px}.split-row input{text-align:right;font-variant-numeric:tabular-nums}
+.split-row .dp-nav{width:34px;height:34px;font-size:18px}.split-row .dp-nav:disabled{opacity:.3;cursor:not-allowed}
+#tf-split-left .pos,#tf-split-left .neg{display:inline-flex;align-items:center;gap:4px}
+.split-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 .dp-native{position:absolute!important;opacity:0;pointer-events:none;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important}
 .dp-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--hair);border-radius:12px;background:var(--field,var(--paper));color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
 .dp-btn svg{color:var(--ink3);flex:none}.dp-btn.empty span{color:var(--ink3)}
@@ -422,7 +429,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -563,6 +570,7 @@ const ICONS = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
   chevl: '<path d="m14.5 6-6 6 6 6"/>',
+  split: '<path d="M12 21v-8M12 13 6 7m6 6 6-6M6 7V3.5h3.5M18 7V3.5h-3.5"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18M10.5 12.5v1.5h3v-1.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',
@@ -951,15 +959,30 @@ function position(date = today()) {
   return { rows, ...g, assets, liab, net: assets - liab, date };
 }
 const catOf = id => CAT.get(id) || (id === '_uin' ? { id, name: 'Uncategorized income', icon: '❔', color: '#ADB5BD', kind: 'income' } : { id: id || '_uex', name: 'Uncategorized spending', icon: '❔', color: '#ADB5BD', kind: 'expense' });
+/* Split transactions: one bank line shared across several categories, or drawings and capital.
+   Each part's amount is positive, in the same direction as the whole line; together they add up to it. */
+const isSplit = t => !!t && Array.isArray(t.splits) && t.splits.length > 0 && (t.type === 'income' || t.type === 'expense');
+function splitLines(t) {
+  const dir = signedOf(t) >= 0 ? 1 : -1;
+  return (t.splits || []).map(p => {
+    const v = dir * Math.abs(Number(p.amount) || 0);
+    if (p.equity) return { equity: p.equity, v };
+    const c = CAT.get(p.categoryId), inc = c ? c.kind === 'income' : dir > 0;
+    return { type: inc ? 'income' : 'expense', categoryId: p.categoryId || null, amount: inc ? v : -v, v };
+  });
+}
+const splitName = p => p.equity ? ((EQUITY[p.equity] || {}).label || 'Equity') : catOf(p.categoryId).name;
 function flows(from, to) {
   const r = { inc: 0, exp: 0, byCat: new Map(), n: 0 };
   for (const t of S.txns) {
     if (t.date < from || t.date > to || (t.type !== 'income' && t.type !== 'expense')) continue;
     const a = ACC.get(t.accountId); if (!a) continue;
-    const b = toBase(t.amount, a.currency);
-    const key = t.categoryId || (t.type === 'income' ? '_uin' : '_uex');
-    r.byCat.set(key, (r.byCat.get(key) || 0) + b);
-    if (t.type === 'income') r.inc += b; else r.exp += b;
+    for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) {
+      const b = toBase(p.amount, a.currency);
+      const key = p.categoryId || (p.type === 'income' ? '_uin' : '_uex');
+      r.byCat.set(key, (r.byCat.get(key) || 0) + b);
+      if (p.type === 'income') r.inc += b; else r.exp += b;
+    }
     r.n++;
   }
   r.net = r.inc - r.exp; r.rate = r.inc > 0 ? r.net / r.inc : null;
@@ -980,6 +1003,15 @@ function cashflow(from, to) {
   for (const t of S.txns) {
     if (t.date < from || t.date > to) continue;
     const A = ACC.get(t.accountId); if (!A) continue;
+    if (isSplit(t)) {
+      if (liq.has(A.id)) for (const p of splitLines(t)) {
+        const b = toBase(p.equity ? p.v : p.amount, A.currency);
+        if (p.equity === 'capital') capIn += b; else if (p.equity === 'drawings') drawOut -= b;
+        else if (p.type === 'income') { const k = p.categoryId || '_uin'; inc.set(k, (inc.get(k) || 0) + b); }
+        else { const k = p.categoryId || '_uex'; exp.set(k, (exp.get(k) || 0) + b); }
+      }
+      continue;
+    }
     if (t.type === 'income' && liq.has(A.id)) { const k = t.categoryId || '_uin'; inc.set(k, (inc.get(k) || 0) + toBase(t.amount, A.currency)); }
     else if (t.type === 'expense' && liq.has(A.id)) { const k = t.categoryId || '_uex'; exp.set(k, (exp.get(k) || 0) + toBase(t.amount, A.currency)); }
     else if (t.type === 'adjust' && liq.has(A.id)) { const b = toBase(t.amount, A.currency); if (t.equity === 'capital') capIn += b; else if (t.equity === 'drawings') drawOut -= b; else adj += b; }
@@ -1212,7 +1244,11 @@ const EQUITY = { capital: { label: 'Capital introduced', choice: 'Capital introd
 const asEquity = (t, kind) => ({ ...t, type: 'adjust', amount: round2(signedOf(t) || t.amount), equity: kind, categoryId: null, status: 'posted', flag: null, suggestion: null });
 function equityTotals(date) {
   const r = { capital: 0, drawings: 0 };
-  for (const t of S.txns) { if (t.type !== 'adjust' || !t.equity || t.date > date) continue; const A = ACC.get(t.accountId); if (A && r[t.equity] != null) r[t.equity] += toBase(t.amount, A.currency); }
+  for (const t of S.txns) {
+    if (t.date > date) continue;
+    if (isSplit(t)) { const A = ACC.get(t.accountId); if (A) for (const p of splitLines(t)) if (p.equity && r[p.equity] != null) r[p.equity] += toBase(p.v, A.currency); continue; }
+    if (t.type !== 'adjust' || !t.equity) continue; const A = ACC.get(t.accountId); if (A && r[t.equity] != null) r[t.equity] += toBase(t.amount, A.currency);
+  }
   return r;
 }
 function withCategory(t, catId) {
@@ -1762,6 +1798,10 @@ function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = tr
   } else if (t.type === 'adjust') {
     icon = '⚖️'; color = '#B88A2E'; title = t.payee || (t.equity ? EQUITY[t.equity].label : 'Balance update'); sub = (t.equity && EQUITY[t.equity] ? EQUITY[t.equity].label + (showAcc && A ? ', ' : '') : '') + (showAcc || !t.equity ? esc(A ? A.name : '') : '');
     amt = money(t.amount, A && A.currency, { sign: true, cls: t.amount >= 0 ? 'pos' : '' });
+  } else if (isSplit(t)) {
+    icon = '✂️'; color = '#7048E8'; title = t.payee && t.payee !== 'Split' ? t.payee : 'Split transaction';
+    sub = `Split: ${esc(t.splits.map(splitName).join(' + '))}${showAcc && A ? ', ' + esc(A.name) : ''}`;
+    amt = t.type === 'income' ? money(t.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-t.amount, A && A.currency);
   } else {
     const c = catOf(t.categoryId || (t.type === 'income' ? '_uin' : '_uex'));
     icon = c.icon; color = c.color; title = t.payee || c.name;
@@ -1911,9 +1951,9 @@ function filteredTxns() {
   return S.txns.filter(t => {
     if (F.month && monthKey(t.date) !== F.month) return false;
     if (F.acc && t.accountId !== F.acc && t.toAccountId !== F.acc) return false;
-    if (F.cat && t.categoryId !== F.cat) return false;
+    if (F.cat && t.categoryId !== F.cat && !(t.splits || []).some(p => p.categoryId === F.cat)) return false;
     if (F.type === 'review') { if (t.status !== 'review') return false; } else if (F.type && t.type !== F.type) return false;
-    if (q) { const hay = [t.payee, t.note, t.raw, catOf(t.categoryId).name].join(' ').toLowerCase(); if (!hay.includes(q) && !(qn > 0 && Math.abs(t.amount - qn) < 0.01)) return false; }
+    if (q) { const hay = [t.payee, t.note, t.raw, isSplit(t) ? t.splits.map(splitName).join(' ') : catOf(t.categoryId).name].join(' ').toLowerCase(); if (!hay.includes(q) && !(qn > 0 && Math.abs(t.amount - qn) < 0.01)) return false; }
     return true;
   }).sort(byRecent);
 }
@@ -1921,7 +1961,7 @@ function drawTxList() {
   const box = $('#txlist'); if (!box) return;
   const list = filteredTxns();
   let inc = 0, exp = 0;
-  for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'income') inc += toBase(t.amount, A.currency); if (t.type === 'expense') exp += toBase(t.amount, A.currency); }
+  for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } }
   $('#tx-sum').innerHTML = list.length ? `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.` : '';
   if (!list.length) { box.innerHTML = emptyBox(S.txns.length ? 'Nothing matches' : 'No transactions yet', S.txns.length ? 'Try a different search or clear the filters.' : 'Add one with the plus button or import a statement.'); return; }
   let html = '', day = '';
@@ -1975,6 +2015,11 @@ function txnForm(existing, preset = {}) {
     </div>
     <label class="field" id="tf-toamt-w" hidden><span id="tf-toamt-l">Amount received</span><input id="tf-toamt" inputmode="decimal" value="${t.toAmount ?? ''}"><small>These accounts use different currencies. Enter what arrived.</small></label>
     <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small></div>
+    <button type="button" class="link small split-on" id="tf-split-on">${ic('split', 15)} Split across several categories</button>
+    <div class="field" id="tf-split-w" hidden><span>Split across categories</span><small>Share this amount between categories, for example part groceries and part phone bill. Each line can also be a “reduces” choice, drawings or capital.</small>
+      <div id="tf-split-rows" class="split-rows"></div>
+      <div class="split-foot"><button type="button" class="btn sm ghost" id="tf-split-add">${ic('plus', 15)}Add a line</button><span class="small" id="tf-split-left" aria-live="polite"></span></div>
+      <button type="button" class="link small" id="tf-split-off" style="align-self:flex-start">Use one category instead</button></div>
     <label class="field"><span id="tf-payee-l">Paid to</span><input id="tf-payee" list="tf-payees" autocomplete="off" value="${esc(t.payee || '')}" placeholder="Shop, person or source"><datalist id="tf-payees">${payees.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="field"><span>Note (optional)</span><input id="tf-note" value="${esc(t.note || '')}"></label>
     <p class="err" id="tf-err"></p>
@@ -1999,6 +2044,27 @@ function txnForm(existing, preset = {}) {
         if (note && cat && String(cat).startsWith('eq:')) note.textContent = cat === 'eq:capital' ? 'Recorded as capital introduced: it raises your capital in equity and is not counted as income.' : 'Recorded as drawings: it reduces your capital in equity and is not counted as spending.';
         else if (note) note.textContent = cat && CAT.has(cat) && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
       };
+      let splitMode = isSplit(existing) || (!!preset.split && t.type !== 'transfer');
+      let parts = isSplit(existing) ? existing.splits.map(p => ({ cat: p.equity ? 'eq:' + p.equity : (p.categoryId || ''), amt: String(p.amount) })) : [];
+      if (splitMode && !parts.length) parts = [{ cat: cat || t.suggestion || '', amt: '' }, { cat: '', amt: '' }];
+      const curOf = () => { const A = ACC.get(q('tf-acc').value); return A ? A.currency : base(); };
+      const splitLeft = () => round2((parseAmount(q('tf-amt').value) || 0) - sum(parts.map(p => parseAmount(p.amt) || 0)));
+      const sumSplit = () => {
+        if (!splitMode) return;
+        const total = parseAmount(q('tf-amt').value) || 0, left = splitLeft(), cur = curOf();
+        q('tf-split-left').innerHTML = !(total > 0) ? 'Enter the total amount first'
+          : Math.abs(left) < 0.005 ? `<span class="pos">${ic('check', 14)} All ${money(total, cur)} assigned</span>`
+          : left > 0 ? `${money(left, cur)} left to assign · <button type="button" class="link small" id="tf-split-fill">Put it on the last line</button>`
+          : `<span class="neg">${money(-left, cur)} more than the total</span>`;
+      };
+      const drawSplit = () => {
+        const on = splitMode && type !== 'transfer';
+        q('tf-split-w').hidden = !on; q('tf-split-on').hidden = on || type === 'transfer'; q('tf-cat-w').hidden = on || type === 'transfer';
+        if (!on) return;
+        const dir = type === 'income' ? 'in' : 'out';
+        q('tf-split-rows').innerHTML = parts.map((p, i) => `<div class="split-row"><select data-sc="${i}" aria-label="Category for line ${i + 1}"><option value="">Choose a category</option>${catOptionsFor(p.cat, dir)}</select><input data-sa="${i}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(p.amt)}" aria-label="Amount for line ${i + 1}"><button type="button" class="dp-nav" data-sx="${i}" aria-label="Remove line ${i + 1}" ${parts.length <= 2 ? 'disabled' : ''}>×</button></div>`).join('');
+        sumSplit();
+      };
       const refresh = () => {
         q('tf-type').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === type));
         q('tf-type').className = 'seg ' + (type === 'expense' ? 'exp' : type === 'income' ? 'inc' : '');
@@ -2010,11 +2076,21 @@ function txnForm(existing, preset = {}) {
         q('tf-payee-l').textContent = type === 'income' ? 'Received from' : type === 'transfer' ? 'Description' : 'Paid to';
         const diff = type === 'transfer' && A && B && A.currency !== B.currency;
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
-        drawChips();
+        drawChips(); drawSplit();
       };
       q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense';
-        if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; refresh(); });
+        if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; parts.forEach(p => { if (String(p.cat).startsWith('eq:')) p.cat = ''; }); refresh(); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; drawChips(); });
+      q('tf-split-on').addEventListener('click', () => { splitMode = true; if (!parts.length) parts = [{ cat: cat || '', amt: q('tf-amt').value || '' }, { cat: '', amt: '' }]; drawSplit(); const f = q('tf-split-rows').querySelector('[data-sa="0"]'); if (f) f.focus(); });
+      q('tf-split-off').addEventListener('click', () => { splitMode = false; const first = parts.find(p => p.cat); if (first && !cat) cat = first.cat; drawChips(); drawSplit(); });
+      q('tf-split-add').addEventListener('click', () => { const left = splitLeft(); parts.push({ cat: '', amt: left > 0 ? String(left) : '' }); drawSplit(); const sl = q('tf-split-rows').querySelector(`[data-sc="${parts.length - 1}"]`); if (sl) sl.focus(); });
+      q('tf-split-w').addEventListener('input', e => { const i = e.target.dataset.sa; if (i != null) { parts[+i].amt = e.target.value; sumSplit(); } });
+      q('tf-split-w').addEventListener('change', e => { const i = e.target.dataset.sc; if (i != null) parts[+i].cat = e.target.value; });
+      q('tf-split-w').addEventListener('click', e => {
+        const x = e.target.closest('[data-sx]'); if (x && parts.length > 2) { parts.splice(+x.dataset.sx, 1); drawSplit(); return; }
+        if (e.target.closest('#tf-split-fill')) { const last = parts[parts.length - 1]; last.amt = String(round2((parseAmount(last.amt) || 0) + splitLeft())); drawSplit(); }
+      });
+      q('tf-amt').addEventListener('input', sumSplit);
       sel.addEventListener('change', () => { cat = sel.value || null; drawChips(); });
       q('tf-acc').addEventListener('change', refresh); q('tf-to').addEventListener('change', refresh);
       let tm; q('tf-payee').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => {
@@ -2035,7 +2111,7 @@ function txnForm(existing, preset = {}) {
           if (was && now !== was) { err.textContent = was < 0 ? `Your bank shows this money going out of ${ACC.get(homeAcc).name}, so keep it as Spent. To reduce an income line, choose it under “Reduces money in from”.` : `Your bank shows this money coming into ${ACC.get(homeAcc).name}, so keep it as Money in. To reduce a spending line, choose it under “Reduces spending in”.`; return; }
         }
         if (!date) { err.textContent = 'Choose a date.'; return; }
-        const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null };
+        const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null, splits: null };
         if (type === 'transfer') {
           const to = q('tf-to').value;
           if (!to || to === accountId) { err.textContent = 'Choose a different account to move the money to.'; return; }
@@ -2044,6 +2120,17 @@ function txnForm(existing, preset = {}) {
           const A = ACC.get(accountId), B = ACC.get(to);
           out.toAccountId = to; out.categoryId = null; out.toAmount = null;
           if (A.currency !== B.currency) { const ta = parseAmount(q('tf-toamt').value); if (!(ta > 0)) { err.textContent = `Enter the amount received in ${B.currency}.`; return; } out.toAmount = round2(ta); }
+        } else if (splitMode) {
+          const cur = ACC.get(accountId).currency;
+          const lines = parts.map(p => ({ cat: p.cat, amt: parseAmount(p.amt) })).filter(p => p.cat || p.amt > 0);
+          if (lines.length < 2) { err.textContent = 'A split needs at least two lines. Add another line, or use one category instead.'; return; }
+          if (lines.some(p => !p.cat)) { err.textContent = 'Choose a category for every line.'; return; }
+          if (lines.some(p => !(p.amt > 0))) { err.textContent = 'Enter an amount above zero on every line.'; return; }
+          const total = round2(sum(lines.map(p => p.amt))), diff = round2(amt - total);
+          if (Math.abs(diff) >= 0.005) { err.innerHTML = `The lines add up to ${money(total, cur)}, ${money(Math.abs(diff), cur)} ${diff > 0 ? 'less' : 'more'} than the total of ${money(amt, cur)}.`; return; }
+          Object.assign(out, { type, amount: round2(amt), categoryId: null, equity: null, toAccountId: null, toAmount: null,
+            splits: lines.map(p => String(p.cat).startsWith('eq:') ? { categoryId: null, equity: p.cat.slice(3), amount: round2(p.amt) } : { categoryId: p.cat, equity: null, amount: round2(p.amt) }) });
+          if (!out.payee) out.payee = 'Split';
         } else {
           if (!cat) { err.textContent = 'Pick a category.'; return; }
           out.toAccountId = null; out.toAmount = null; out.equity = null;
@@ -2335,7 +2422,7 @@ function rvCard(t) {
     <div class="grid2"><select data-rv-cat aria-label="Category"><option value="">Choose a category</option>${catOptionsFor(t.flag === 'transfer' ? null : t.suggestion, s >= 0 ? 'in' : 'out')}</select>
     <select data-rv-acc aria-label="Transfer account"><option value="">Or a transfer ${s < 0 ? 'to' : 'from'}…</option>${S.accounts.filter(a => a.id !== t.accountId && !a.archived).map(a => `<option value="${a.id}" ${guess && guess.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
     ${key ? `<label class="check small"><input type="checkbox" data-rv-rule checked> Remember this for “${esc(key)}”</label>` : ''}
-    <div class="rv-actions"><button class="btn sm" data-act="rv-post" data-id="${t.id}">${ic('check', 16)}Post</button><button class="btn sm ghost" data-act="edit-txn" data-id="${t.id}">Edit details</button><button class="btn sm quiet" data-act="rv-del" data-id="${t.id}">Delete</button></div>
+    <div class="rv-actions"><button class="btn sm" data-act="rv-post" data-id="${t.id}">${ic('check', 16)}Post</button><button class="btn sm ghost" data-act="split-txn" data-id="${t.id}">${ic('split' in ICONS ? 'split' : 'plus', 16)}Split</button><button class="btn sm ghost" data-act="edit-txn" data-id="${t.id}">Edit details</button><button class="btn sm quiet" data-act="rv-del" data-id="${t.id}">Delete</button></div>
   </div>`;
 }
 VIEWS.review = () => {
@@ -2723,6 +2810,7 @@ function repNetworth() {
   const startNet = position(lastEnd).net, nowNet = s[s.length - 1].net;
   const f = flows(monthStart(t), t);
   let adj = 0, eqm = 0; for (const x of S.txns) if (x.type === 'adjust' && x.date >= monthStart(t) && x.date <= t) { const A = ACC.get(x.accountId); if (A) { if (x.equity) eqm += toBase(x.amount, A.currency); else adj += toBase(x.amount, A.currency); } }
+  for (const x of S.txns) if (isSplit(x) && x.date >= monthStart(t) && x.date <= t) { const A = ACC.get(x.accountId); if (A) for (const p of splitLines(x)) if (p.equity) eqm += toBase(p.v, A.currency); }
   const other = nowNet - startNet - f.net - adj - eqm;
   const csv = [['Month', 'Assets', 'Liabilities', 'Net worth']]; s.forEach(x => csv.push([x.k, round2(x.assets), round2(x.liab), round2(x.net)]));
   window._repCSV = { name: `net-worth-${t}.csv`, rows: csv };
@@ -2971,7 +3059,7 @@ VIEWS.categories = () => {
 function catForm(c) {
   const isNew = !c;
   c = c ? { ...c } : { id: uuid(), key: null, name: '', kind: CT, icon: CT === 'income' ? '➕' : '🏷️', color: PALETTE[S.categories.length % PALETTE.length], archived: false };
-  const used = S.txns.filter(t => t.categoryId === c.id).length;
+  const used = S.txns.filter(t => t.categoryId === c.id || (t.splits || []).some(p => p.categoryId === c.id)).length;
   const others = S.categories.filter(x => x.kind === c.kind && x.id !== c.id && !x.archived);
   openModal(`${sheetHead(isNew ? 'Add category' : 'Edit category')}<div class="sheet-b">
     <div class="grid2"><label class="field"><span>Name</span><input id="cf-name" value="${esc(c.name)}"></label>${isNew ? `<label class="field"><span>Type</span><select id="cf-kind"><option value="expense" ${c.kind === 'expense' ? 'selected' : ''}>Spending</option><option value="income" ${c.kind === 'income' ? 'selected' : ''}>Money in</option></select></label>` : '<span></span>'}</div>
@@ -2994,7 +3082,7 @@ function catForm(c) {
         const to = s.querySelector('#cf-merge').value; if (!to) return;
         if (!(await ask('Merge categories?', `Everything in <b>${esc(c.name)}</b> moves to <b>${esc(CAT.get(to).name)}</b>.`, { ok: 'Merge' }))) return;
         close();
-        await save('txn', S.txns.filter(t => t.categoryId === c.id || t.suggestion === c.id).map(t => ({ ...t, categoryId: t.categoryId === c.id ? to : t.categoryId, suggestion: t.suggestion === c.id ? to : t.suggestion })));
+        await save('txn', S.txns.filter(t => t.categoryId === c.id || t.suggestion === c.id || (t.splits || []).some(p => p.categoryId === c.id)).map(t => ({ ...t, categoryId: t.categoryId === c.id ? to : t.categoryId, suggestion: t.suggestion === c.id ? to : t.suggestion, ...(Array.isArray(t.splits) ? { splits: t.splits.map(p => p.categoryId === c.id ? { ...p, categoryId: to } : p) } : {}) })));
         await save('rule', S.rules.filter(r => r.categoryId === c.id).map(r => ({ ...r, categoryId: to })));
         await save('recurring', S.recurring.filter(r => r.categoryId === c.id).map(r => ({ ...r, categoryId: to })));
         const b = S.budgets.find(x => x.categoryId === c.id); if (b) { if (S.budgets.some(x => x.categoryId === to)) await drop('budget', b.id); else await save('budget', { ...b, categoryId: to }); }
@@ -3116,6 +3204,7 @@ function exportTxnsCSV(list) {
   const rows = [['Date', 'Type', 'Account', 'To account', 'Category', 'Payee', 'Amount', 'Currency', 'Amount received', 'Note', 'Status', 'Original description']];
   for (const t of list.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
+    if (isSplit(t)) { splitLines(t).forEach((p, i) => rows.push([t.date, p.equity ? (EQUITY[p.equity] || {}).label : p.type, A ? A.name : '', '', p.equity ? '' : catOf(p.categoryId).name, t.payee || '', round2(p.v), A ? A.currency : '', '', [`Split ${i + 1} of ${t.splits.length}`, t.note].filter(Boolean).join('. '), t.status, t.raw || ''])); continue; }
     const signed = t.type === 'expense' ? -t.amount : t.amount;
     rows.push([t.date, t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
   }
@@ -3140,7 +3229,7 @@ async function restoreBackup(file) {
     else if (!S.settings.onboarded && S.accounts.length) await save('settings', { ...S.settings, onboarded: true });
     if (tidy) {
       const keep = new Set((d.categories || []).map(c => c.id)), used = new Set();
-      S.txns.forEach(t => { if (t.categoryId) used.add(t.categoryId); if (t.suggestion) used.add(t.suggestion); });
+      S.txns.forEach(t => { if (t.categoryId) used.add(t.categoryId); if (t.suggestion) used.add(t.suggestion); (t.splits || []).forEach(p => { if (p.categoryId) used.add(p.categoryId); }); });
       [...S.budgets, ...S.rules, ...S.recurring].forEach(x => { if (x.categoryId) used.add(x.categoryId); });
       const hide = S.categories.filter(c => !keep.has(c.id) && !used.has(c.id) && !c.archived).map(c => ({ ...c, archived: true }));
       if (hide.length) await save('category', hide);
@@ -3783,6 +3872,7 @@ const ACT = {
   add: () => txnForm(),
   'add-in': el => txnForm(null, { accountId: el.dataset.id }),
   'edit-txn': el => { const t = S.txns.find(x => x.id === el.dataset.id); if (t) txnForm(t); },
+  'split-txn': el => { const t = S.txns.find(x => x.id === el.dataset.id); if (t) txnForm(t, { split: true }); },
   privacy: () => { document.body.classList.toggle('privacy'); $$('.top [data-act="privacy"]').forEach(b => { b.innerHTML = ic(privacyOn() ? 'eyeoff' : 'eye', 19); }); renderView(); },
   lock: () => lockNow(),
   signout: () => signOut(),
