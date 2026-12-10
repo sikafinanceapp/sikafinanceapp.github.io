@@ -194,6 +194,11 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 
 /* Rows / lists */
 .rows{display:flex;flex-direction:column}
+.selbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin:4px 0 10px;background:var(--paper);border:1px solid var(--hair);border-radius:var(--r-ctl);box-shadow:var(--shadow)}
+.selbar .grow{flex:1}.selbar .btn:disabled{opacity:.45;cursor:not-allowed}.selbar .btn.dl{color:var(--neg)}
+.row .ck{display:none}.row.selmode .ck{display:grid;place-items:center;flex:none;width:22px;height:22px;border:2px solid var(--ink3);border-radius:6px;color:transparent}
+.row.selmode.on .ck{background:var(--ink);border-color:var(--ink);color:var(--paper)}.row.selmode.on{background:var(--brass-soft)}
+@media (max-width:640px){.selbar{top:56px}.selbar .grow{display:none}.selbar .btn{flex:1 1 auto}}
 .row{display:flex;align-items:center;gap:12px;padding:10px 2px;width:100%;background:none;border:0;border-bottom:1px solid var(--hair2);text-align:left;color:inherit;cursor:pointer;text-decoration:none;min-width:0}
 .row:last-child{border-bottom:0}
 .row:hover .row-t{text-decoration:underline;text-decoration-color:var(--hair)}
@@ -454,7 +459,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -794,7 +799,7 @@ function reindex() {
   ACC = new Map(S.accounts.map(a => [a.id, a]));
   CAT = new Map(S.categories.map(c => [c.id, c]));
   CATKEY = new Map(S.categories.filter(c => c.key).sort((a, b) => (b.archived ? 1 : 0) - (a.archived ? 1 : 0)).map(c => [c.key, c]));
-  _learned = null;
+  _learned = null; _loanInt = null;
 }
 function clearState() {
   Object.assign(S, { settings: null, accounts: [], categories: [], txns: [], rules: [], budgets: [], recurring: [], imports: [], isAdmin: false });
@@ -962,7 +967,7 @@ function effects(t) {
   switch (t.type) {
     case 'expense': return [[t.accountId, -a]];
     case 'income': return [[t.accountId, a]];
-    case 'transfer': return [[t.accountId, -a], [t.toAccountId, Number(t.toAmount ?? a) || 0]];
+    case 'transfer': return [[t.accountId, -a], [t.toAccountId, (Number(t.toAmount ?? a) || 0) - loanInt(t)]];
     case 'adjust': return [[t.accountId, a]];
     default: return [];
   }
@@ -986,7 +991,7 @@ function position(date = today()) {
   const assets = g.ca + g.nca, liab = g.cl + g.ncl;
   return { rows, ...g, assets, liab, net: assets - liab, date };
 }
-const catOf = id => CAT.get(id) || (id === '_uin' ? { id, name: 'Uncategorized income', icon: '❔', color: '#ADB5BD', kind: 'income' } : { id: id || '_uex', name: 'Uncategorized spending', icon: '❔', color: '#ADB5BD', kind: 'expense' });
+const catOf = id => CAT.get(id) || (id === '_lint' ? { id, name: 'Loan interest', icon: '🏦', color: '#868E96', kind: 'expense' } : id === '_uin' ? { id, name: 'Uncategorized income', icon: '❔', color: '#ADB5BD', kind: 'income' } : { id: id || '_uex', name: 'Uncategorized spending', icon: '❔', color: '#ADB5BD', kind: 'expense' });
 /* Split transactions: one bank line shared across several categories, or drawings and capital.
    Each part's amount is positive, in the same direction as the whole line; together they add up to it. */
 const isSplit = t => !!t && Array.isArray(t.splits) && t.splits.length > 0 && (t.type === 'income' || t.type === 'expense');
@@ -1003,7 +1008,9 @@ const splitName = p => p.equity ? ((EQUITY[p.equity] || {}).label || 'Equity') :
 function flows(from, to) {
   const r = { inc: 0, exp: 0, byCat: new Map(), n: 0 };
   for (const t of S.txns) {
-    if (t.date < from || t.date > to || (t.type !== 'income' && t.type !== 'expense')) continue;
+    if (t.date < from || t.date > to) continue;
+    if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) { const b = toBase(li, B.currency), k = loanIntCat(B); r.byCat.set(k, (r.byCat.get(k) || 0) + b); r.exp += b; } continue; }
+    if (t.type !== 'income' && t.type !== 'expense') continue;
     const a = ACC.get(t.accountId); if (!a) continue;
     for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) {
       const b = toBase(p.amount, a.currency);
@@ -1047,7 +1054,7 @@ function cashflow(from, to) {
       const B = ACC.get(t.toAccountId); if (!B) continue;
       const fl = liq.has(A.id), tl = liq.has(B.id);
       if (fl && tl) continue;
-      if (fl) { const b = toBase(t.amount, A.currency); if (B.type === 'trust') trustOut += b; else if (B.type === 'credit_card' || B.type === 'payable') cards += b; else if (isLiab(B)) repay += b; else invOut += b; }
+      if (fl) { const b = toBase(t.amount, A.currency), li = loanInt(t); if (B.type === 'trust') trustOut += b; else if (B.type === 'credit_card' || B.type === 'payable') cards += b; else if (isLiab(B)) { if (li) { const bi = toBase(li, B.currency), k = loanIntCat(B); exp.set(k, (exp.get(k) || 0) + bi); repay += b - bi; } else repay += b; } else invOut += b; }
       else if (tl) { const b = toBase(t.toAmount ?? t.amount, B.currency); if (A.type === 'trust') trustIn += b; else if (isLiab(A)) borrow += b; else invIn += b; }
     }
   }
@@ -1691,6 +1698,34 @@ function loanSplits(a) {
   const expected = T.rows.filter(r => r.d <= today()).length;
   return { T, map, intPaid, prinPaid, owed: bal, made, left, futureInt, lastPay, payoff: left ? last : lastPay, expected };
 }
+/* Loan payments are booked the way a lender books them: the interest part is spending (filed under the loan's
+   interest category), and only the principal part comes off the loan. Worked out from the loan details and kept until the data changes. */
+var _loanInt = null;
+function loanInterestMap() {
+  if (_loanInt) return _loanInt;
+  const m = new Map(); _loanInt = m;
+  for (const a of S.accounts) {
+    if (!['loan', 'mortgage'].includes(a.type) || !a.loan) continue;
+    let L = null; try { L = loanSplits(a); } catch (e) { console.error(e); }
+    if (L) for (const [id, x] of L.map) if (x.interest > 0) m.set(id, x.interest);
+  }
+  return m;
+}
+function loanInt(t) { return t && t.type === 'transfer' && t.status !== 'review' && S.accounts.length ? (loanInterestMap().get(t.id) || 0) : 0; }
+function loanIntCat(B) { const id = B && B.loan && B.loan.interestCat; return id && CAT.has(id) ? id : '_lint'; }
+/* The entry that set the loan up (Manager and similar apps record a loan as one transfer to the car or house) */
+function loanSetupFix(a, L) {
+  const pays = new Set(loanPayments(a).map(t => t.id));
+  const others = S.txns.filter(t => !pays.has(t.id) && (t.accountId === a.id || t.toAccountId === a.id));
+  const books = -(valuesAt(today()).get(a.id) || 0), gap = round2(books - L.owed);
+  if (Math.abs(gap) < 1) return null;
+  if (others.length === 1 && others[0].type === 'transfer' && others[0].accountId === a.id) {
+    const t = others[0], to = round2(Number(t.amount) - gap);
+    if (Math.abs(to - L.T.principal) <= 1) return { kind: 'txn', t, to: L.T.principal, gap };
+  }
+  if (!others.length && Math.abs(Math.abs(Number(a.opening) || 0) - gap - L.T.principal) <= 1) return { kind: 'opening', to: L.T.principal, gap };
+  return null;
+}
 /* =====================================================================
    SCREENS (part 1) · shell, home, transactions, accounts, review
    ===================================================================== */
@@ -1822,6 +1857,7 @@ function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = tr
   if (t.type === 'transfer') {
     icon = '⇄'; color = '#868E96'; title = t.payee && t.payee !== 'Transfer' ? t.payee : 'Transfer';
     sub = `${esc(A ? A.name : 'Unknown')} to ${esc(B ? B.name : 'Unknown')}`;
+    const li = loanInt(t); if (li && B) sub += `, of which ${money(li, B.currency)} interest`;
     if (forAcc && forAcc === t.toAccountId) amt = money(t.toAmount ?? t.amount, B && B.currency, { sign: true, cls: 'pos' });
     else if (forAcc) amt = money(-t.amount, A && A.currency);
     else amt = money(t.amount, A && A.currency);
@@ -1985,21 +2021,90 @@ function filteredTxns() {
   return S.txns.filter(t => {
     if (F.month && monthKey(t.date) !== F.month) return false;
     if (F.acc && t.accountId !== F.acc && t.toAccountId !== F.acc) return false;
-    if (F.cat && t.categoryId !== F.cat && !(t.splits || []).some(p => p.categoryId === F.cat)) return false;
+    if (F.cat && t.categoryId !== F.cat && !(t.splits || []).some(p => p.categoryId === F.cat) && !(loanInt(t) && loanIntCat(ACC.get(t.toAccountId)) === F.cat)) return false;
     if (F.type === 'review') { if (t.status !== 'review') return false; } else if (F.type && t.type !== F.type) return false;
     if (q) { const hay = [t.payee, t.note, t.raw, isSplit(t) ? t.splits.map(splitName).join(' ') : catOf(t.categoryId).name].join(' ').toLowerCase(); const amts = [t.amount, t.toAmount, ...(t.splits || []).map(p => p.amount)].map(x => Math.abs(Number(x) || 0)); if (!hay.includes(q) && !(Math.abs(qn) > 0 && amts.some(x => Math.abs(x - Math.abs(qn)) < 0.01))) return false; }
     return true;
   }).sort(byRecent);
 }
+/* Selecting many transactions: change their account or category, or delete them, in one go */
+let TXSEL = null;
+const selRow = t => txRow(t, { showDate: false }).replace('<button class="row" data-act="edit-txn"', `<button class="row selmode${TXSEL.has(t.id) ? ' on' : ''}" data-act="sel-txn" aria-pressed="${TXSEL.has(t.id)}"`).replace('<span class="bub"', `<span class="ck" aria-hidden="true">${ic('check', 14)}</span><span class="bub"`);
+function drawSelBar(list = filteredTxns()) {
+  const bar = $('#tx-bar'); if (!bar) return;
+  if (!TXSEL) { bar.innerHTML = ''; return; }
+  const n = TXSEL.size, dis = n ? '' : 'disabled';
+  bar.innerHTML = `<div class="selbar" role="region" aria-label="Selected transactions"><b>${plural(n, 'transaction')} selected</b>
+    ${list.length ? `<button class="link small" data-act="sel-all">Select all ${list.length} that match the filters</button>` : ''}${n ? '<button class="link small" data-act="sel-none">Clear</button>' : ''}
+    <span class="grow"></span><button class="btn sm ghost" data-act="bulk-acc" ${dis}>${ic('wallet', 16)}Change account</button><button class="btn sm ghost" data-act="bulk-cat" ${dis}>${ic('tag', 16)}Change category</button><button class="btn sm ghost dl" data-act="bulk-del" ${dis}>${ic('trash', 16)}Delete</button></div>`;
+}
+function bulkAccount() {
+  const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
+  const used = new Map(); for (const t of list) for (const id of [t.accountId, t.toAccountId]) if (id && ACC.has(id)) used.set(id, (used.get(id) || 0) + 1);
+  const from0 = F.acc && used.has(F.acc) ? F.acc : [...used].sort((x, y) => y[1] - x[1])[0][0];
+  const opts = (ids, sel) => ids.map(id => { const a = ACC.get(id); return `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(a.name)}${used.has(id) ? ` (${used.get(id)})` : ''}</option>`; }).join('');
+  openModal(`${sheetHead(`Change account for ${plural(list.length, 'transaction')}`)}<div class="sheet-b">
+    <p class="small muted">Sika swaps one account for another on every selected transaction, on whichever side it appears. For a transfer, that’s the “from” or the “to” account.</p>
+    <label class="field"><span>Replace this account</span><select id="ba-from">${opts([...used.keys()], from0)}</select></label>
+    <label class="field"><span>With</span><select id="ba-to"><option value="">Choose an account</option>${opts(S.accounts.filter(a => !a.archived).map(a => a.id), '')}</select></label>
+    <div class="notice info small" id="ba-prev"></div><p class="err" id="ba-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-save>Change account</button></div>`, {
+    onMount: (s, close) => {
+      const plan = () => {
+        const from = s.querySelector('#ba-from').value, to = s.querySelector('#ba-to').value, out = []; let self = 0, cur = 0, none = 0;
+        for (const t of list) {
+          if (t.accountId !== from && t.toAccountId !== from) { none++; continue; }
+          if (!to) continue;
+          const c = { ...t }; if (c.accountId === from) c.accountId = to; if (c.toAccountId === from) c.toAccountId = to;
+          if (c.type === 'transfer' && c.accountId === c.toAccountId) { self++; continue; }
+          if (ACC.get(from).currency !== ACC.get(to).currency) { cur++; continue; }
+          out.push(c);
+        }
+        return { from, to, out, self, cur, none };
+      };
+      const prev = () => { const x = plan(), F2 = ACC.get(x.from), T2 = ACC.get(x.to);
+        s.querySelector('#ba-prev').innerHTML = `${ic('check', 18)}<span>${x.to ? `<b>${plural(x.out.length, 'transaction')}</b> will use <b>${esc(T2.name)}</b> instead of <b>${esc(F2.name)}</b>.` : 'Choose the account to use instead.'}${x.none ? ` ${plural(x.none, 'selected transaction')} ${x.none === 1 ? 'doesn’t' : 'don’t'} involve ${esc(F2.name)} and won’t change.` : ''}${x.self ? ` ${plural(x.self, 'transfer')} would go from an account to itself, so ${x.self === 1 ? 'it’s' : 'they’re'} skipped.` : ''}${x.cur ? ` ${x.cur} skipped because the accounts use different currencies.` : ''}</span>`; };
+      s.addEventListener('change', prev); prev();
+      s.querySelector('[data-save]').onclick = async () => {
+        const x = plan(); if (!x.to) { s.querySelector('#ba-err').textContent = 'Choose the account to use instead.'; return; }
+        if (!x.out.length) { s.querySelector('#ba-err').textContent = 'Nothing to change with these choices.'; return; }
+        close(); await save('txn', x.out); TXSEL.clear(); toast(`${plural(x.out.length, 'transaction')} moved to ${ACC.get(x.to).name}`); drawTxList();
+      };
+    },
+  });
+}
+function bulkCategory() {
+  const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
+  const ok = list.filter(t => (t.type === 'income' || t.type === 'expense') && !isSplit(t)), skip = list.length - ok.length;
+  if (!ok.length) { toast('Only money in or spending can take a category. Transfers, splits and balance updates are left as they are.', 'warn', 6000); return; }
+  openModal(`${sheetHead(`Change category for ${plural(ok.length, 'transaction')}`)}<div class="sheet-b">
+    <label class="field"><span>Category</span><select id="bc-cat"><option value="">Choose a category</option>${catOptions()}</select></label>
+    <p class="small muted">Anything still waiting in Review is posted with this category.${skip ? ` ${plural(skip, 'transfer, split or balance update')} in your selection ${skip === 1 ? 'stays' : 'stay'} as ${skip === 1 ? 'it is' : 'they are'}.` : ''}</p><p class="err" id="bc-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-save>Change category</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('[data-save]').onclick = async () => {
+        const cat = s.querySelector('#bc-cat').value; if (!cat) { s.querySelector('#bc-err').textContent = 'Choose a category.'; return; }
+        const out = ok.map(t => ({ ...withCategory(t, cat), status: 'posted', flag: null, suggestion: null }));
+        close(); await save('txn', out); TXSEL.clear(); toast(`${plural(out.length, 'transaction')} filed under ${catOf(cat).name}`); drawTxList(); updatePending();
+      };
+    },
+  });
+}
+async function bulkDelete() {
+  const ids = [...TXSEL].filter(id => S.txns.some(t => t.id === id)); if (!ids.length) return;
+  if (!await ask(`Delete ${plural(ids.length, 'transaction')}?`, 'This can’t be undone. A transfer is one entry, so deleting it removes it from both accounts.', { ok: 'Delete', danger: true })) return;
+  await drop('txn', ids); TXSEL.clear(); toast(`${plural(ids.length, 'transaction')} deleted`); drawTxList(); updatePending();
+}
 function drawTxList() {
   const box = $('#txlist'); if (!box) return;
   const list = filteredTxns();
   let inc = 0, exp = 0;
-  for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } }
+  for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) exp += toBase(li, B.currency); continue; } for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } }
+  drawSelBar(list);
   $('#tx-sum').innerHTML = list.length ? `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.` : '';
   if (!list.length) { box.innerHTML = emptyBox(S.txns.length ? 'Nothing matches' : 'No transactions yet', S.txns.length ? 'Try a different search or clear the filters.' : 'Add one with the plus button or import a statement.'); return; }
   let html = '', day = '';
-  for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += txRow(t, { showDate: false }); }
+  for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += TXSEL ? selRow(t) : txRow(t, { showDate: false }); }
   if (list.length > F.limit) html += `<div style="padding:14px 0;text-align:center"><button class="btn ghost" data-act="tx-more">Show more (${list.length - F.limit} left)</button></div>`;
   box.innerHTML = html;
 }
@@ -2012,14 +2117,14 @@ VIEWS.activity = () => {
     drawTxList();
   });
   return `<div class="page-h"><div><h1>Transactions</h1><p class="muted">Everything you’ve recorded or imported.</p></div>
-  <div class="hstack"><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
+  <div class="hstack"><button class="btn ghost" data-act="tx-select" aria-pressed="${TXSEL ? 'true' : 'false'}">${ic('check', 18)}${TXSEL ? 'Done selecting' : 'Select'}</button><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
   <div class="panel"><div class="ctl-row">
     <label class="field" style="flex:2;min-width:200px"><span>Search</span><input type="search" id="f-q" placeholder="Payee, note or amount"></label>
     <label class="field"><span>Month</span><select id="f-month"><option value="">All months</option>${months.map(k => `<option value="${k}">${fmtMonthLong(k)}</option>`).join('')}</select></label>
     <label class="field"><span>Account</span><select id="f-acc"><option value="">All accounts</option>${S.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Category</span><select id="f-cat"><option value="">All categories</option>${catOptions()}</select></label>
     <label class="field"><span>Show</span><select id="f-type"><option value="">Everything</option><option value="expense">Spending</option><option value="income">Money in</option><option value="transfer">Transfers</option><option value="adjust">Balance updates, capital and drawings</option><option value="review">Needs review</option></select></label>
-  </div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
+  </div><div id="tx-bar"></div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
 };
 
 /* ---------- Add / edit transaction ---------- */
@@ -2278,7 +2383,9 @@ function loanPanel(a) {
       ${tile('Last payment expected', L.payoff ? fmtDate(L.payoff) : 'After your first payment', `${plural(L.left, 'payment')} left${T.daily && T.final && T.final.pay < T.P - 0.005 ? `, the last about ${money(T.final.pay, a.currency)}` : ''}`)}
     </div>
     ${missing ? `<div class="notice info small" style="margin-top:14px">${ic('flag', 18)}<span>By today about <b>${L.expected}</b> payments would have been made, but Sika has <b>${L.made}</b>. The others are probably in an account you haven’t imported yet. Once they’re in, these figures update by themselves.</span></div>` : ''}
-    ${Math.abs(gap) > 1 ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but by Sika’s records the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${missing ? 'Part of the difference is the payments not yet in Sika. ' : ''}${gap > 0 ? 'The rest is most likely interest that isn’t due yet, recorded when the loan was set up.' : 'It’s worth checking against your lender’s statement.'}</span></div>` : ''}</section>`;
+    <p class="small muted" style="margin-top:12px">Each payment’s interest is counted as spending under <b>${esc(catOf(loanIntCat(a)).name)}</b>, and only the principal comes off the loan, so the balance above follows what the lender shows.</p>
+    ${(() => { const fx = !missing && loanSetupFix(a, L); return fx ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${fx.kind === 'txn' ? `The entry that set up the loan (${fmtDate(fx.t.date)}, ${money(fx.t.amount, a.currency)}) includes interest that wasn’t owed yet. It should be the amount borrowed, ${money(fx.to, a.currency)}.` : `The opening balance includes interest that wasn’t owed yet. It should be the amount borrowed, ${money(fx.to, a.currency)}.`}</span><button class="btn sm" data-act="loan-fix-setup" data-id="${a.id}" style="margin-left:auto">Fix it</button></div>` : ''; })()}
+    ${Math.abs(gap) > 1 && !(!missing && loanSetupFix(a, L)) ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but by Sika’s records the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${missing ? 'Part of the difference is the payments not yet in Sika. ' : ''}${gap > 0 ? 'The rest is most likely interest that wasn’t owed yet, recorded when the loan was set up.' : 'Check the loan details and your lender’s balance.'}</span></div>` : ''}</section>`;
 }
 function loanForm(a) {
   const pays = loanPayments(a), fp = pays[0];
@@ -2294,6 +2401,7 @@ function loanForm(a) {
     <label class="field" id="ln-ti-w"><span>Total interest over the whole loan</span><input id="ln-ti" inputmode="decimal" placeholder="e.g. 16078.74" value="${esc(L.totalInterest)}"></label>
     <label class="field" id="ln-rate-w"><span>Annual interest rate (%)</span><input id="ln-rate" inputmode="decimal" placeholder="e.g. 7.78" value="${esc(L.rate)}"></label>
     <label class="field"><span>Payments made before your first one in Sika</span><input id="ln-before" inputmode="numeric" value="${esc(L.paidBefore)}"><small>${fp ? `Your first payment in Sika is on ${fmtDate(fp.date)}. If that was the loan’s first payment, leave 0.` : 'Leave 0 if Sika will have every payment.'}</small></label>
+    <label class="field"><span>Count the interest as spending under</span><select id="ln-cat">${(() => { const cur = L.interestCat && CAT.has(L.interestCat) ? L.interestCat : (S.categories.find(c => c.kind === 'expense' && !c.archived && /loan interest/i.test(c.name)) || {}).id; return `${cur ? '' : '<option value="_new" selected>Loan interest (a new category)</option>'}${catOptions(cur, 'expense')}`; })()}</select><small>Each payment is split: the interest goes here as spending, and the principal comes off the loan.</small></label>
     <div class="notice small" id="ln-prev" style="display:none"></div><p class="err" id="ln-err"></p></div>
     <div class="sheet-f">${a.loan ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Remove</button>` : ''}<button class="btn" data-save>Save loan details</button></div>`, {
     onMount: (s, close) => {
@@ -2317,6 +2425,9 @@ function loanForm(a) {
         if (x.start && x.start > x.first) { err.textContent = 'Interest can’t start after the first payment.'; return; }
         if (!loanTerms({ id: a.id, loan: x })) { err.textContent = basis === 'total' ? 'These figures don’t fit together. Check the total interest and the payment amount.' : 'Enter the annual interest rate. The payment must be more than the interest charged each period.'; return; }
         const { termMonths, ...clean } = x;
+        let cat = v('ln-cat');
+        if (cat === '_new' || !cat) { const c = { id: uuid(), key: null, name: 'Loan interest', kind: 'expense', icon: '🏦', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); cat = c.id; }
+        clean.interestCat = cat;
         close(); await save('account', { ...a, loan: clean }); toast('Loan details saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { const { loan, ...rest } = a; close(); await save('account', rest); toast('Loan details removed'); renderView(); };
@@ -2439,7 +2550,7 @@ function guessTransferAcc(t) {
   const A = ACC.get(t.accountId), text = normText(t.raw || t.payee), others = S.accounts.filter(a => a.id !== t.accountId && !a.archived);
   const usage = new Map(); for (const x of S.txns) { usage.set(x.accountId, (usage.get(x.accountId) || 0) + 1); if (x.toAccountId) usage.set(x.toAccountId, (usage.get(x.toAccountId) || 0) + 1); }
   const pick = test => others.filter(test).sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0];
-  const GENERIC = new Set(['account', 'card', 'credit', 'master', 'mastercard', 'bank', 'chequing', 'savings', 'high', 'interest', 'money', 'visa', 'investment', 'investments', 'portfolio', 'closed', 'payment', 'program']);
+  const GENERIC = new Set(['account', 'card', 'credit', 'master', 'mastercard', 'bank', 'chequing', 'savings', 'high', 'interest', 'money', 'visa', 'investment', 'investments', 'portfolio', 'closed', 'payment', 'program', 'transfer', 'transfers', 'etransfer', 'interac', 'app', 'send', 'tfr', 'from', 'to']);
   const words = new Set(text.trim().split(' '));
   let best = null, bestHits = 0;
   for (const a of others) {
@@ -4017,6 +4128,21 @@ const ACT = {
   signout: () => signOut(),
   menu: () => moreMenu(),
   'tx-more': () => { F.limit += 150; drawTxList(); },
+  'tx-select': () => { TXSEL = TXSEL ? null : new Set(); renderView(); },
+  'sel-txn': el => { const id = el.dataset.id; if (TXSEL.has(id)) TXSEL.delete(id); else TXSEL.add(id); el.classList.toggle('on', TXSEL.has(id)); el.setAttribute('aria-pressed', TXSEL.has(id)); drawSelBar(); },
+  'sel-all': () => { for (const t of filteredTxns()) TXSEL.add(t.id); drawTxList(); },
+  'sel-none': () => { TXSEL.clear(); drawTxList(); },
+  'bulk-acc': () => bulkAccount(),
+  'bulk-cat': () => bulkCategory(),
+  'bulk-del': () => bulkDelete(),
+  'loan-fix-setup': async el => {
+    const a = ACC.get(el.dataset.id), L = a && loanSplits(a), fx = L && loanSetupFix(a, L); if (!fx) return;
+    const B = fx.kind === 'txn' ? ACC.get(fx.t.toAccountId) : null;
+    if (!await ask('Fix how the loan was set up?', fx.kind === 'txn' ? `The entry on ${fmtDate(fx.t.date)} becomes <b>${money(fx.to, a.currency)}</b>, the amount you borrowed, instead of ${money(fx.t.amount, a.currency)}.${B ? ` It also lowers <b>${esc(B.name)}</b> by ${money(Number(fx.t.amount) - fx.to, a.currency)}, the interest that had been added to it.` : ''}` : `The opening balance becomes <b>${money(fx.to, a.currency)}</b>, the amount you borrowed.`, { ok: 'Fix it' })) return;
+    if (fx.kind === 'txn') await save('txn', { ...fx.t, amount: fx.to, toAmount: fx.t.toAmount != null ? fx.to : fx.t.toAmount });
+    else await save('account', { ...a, opening: fx.to, openedOn: (a.loan && a.loan.start) || a.openedOn });
+    toast('Loan set up with the amount borrowed'); renderView();
+  },
   'export-txns': () => exportTxnsCSV(filteredTxns()),
   'add-account': () => accountForm(),
   'edit-account': el => accountForm(ACC.get(el.dataset.id)),
