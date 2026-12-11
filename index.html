@@ -459,7 +459,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -1272,6 +1272,7 @@ function txnFromMovement(it, accountId, source) {
   return t;
 }
 const signedOf = t => t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0;
+const moveOf = t => t.type === 'adjust' ? (Number(t.amount) || 0) : signedOf(t);  // money in (+) or out (−) on the entry's own account, balance updates included
 /* Give a money-in or money-out entry a category. If the category is of the other kind, the entry nets against it:
    money in filed under a spending category reduces that spending; money out filed under an income category reduces that income. */
 /* Owner movements: money in from family that isn't income (capital introduced), money out that isn't spending (drawings). They change capital, never retained earnings. */
@@ -2075,17 +2076,36 @@ function bulkAccount() {
 }
 function bulkCategory() {
   const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
-  const ok = list.filter(t => (t.type === 'income' || t.type === 'expense') && !isSplit(t)), skip = list.length - ok.length;
-  if (!ok.length) { toast('Only money in or spending can take a category. Transfers, splits and balance updates are left as they are.', 'warn', 6000); return; }
-  openModal(`${sheetHead(`Change category for ${plural(ok.length, 'transaction')}`)}<div class="sheet-b">
-    <label class="field"><span>Category</span><select id="bc-cat"><option value="">Choose a category</option>${catOptions()}</select></label>
-    <p class="small muted">Anything still waiting in Review is posted with this category.${skip ? ` ${plural(skip, 'transfer, split or balance update')} in your selection ${skip === 1 ? 'stays' : 'stay'} as ${skip === 1 ? 'it is' : 'they are'}.` : ''}</p><p class="err" id="bc-err"></p></div>
-    <div class="sheet-f"><button class="btn" data-save>Change category</button></div>`, {
+  const ok = list.filter(t => (t.type === 'income' || t.type === 'expense' || t.type === 'adjust') && !isSplit(t) && Math.abs(moveOf(t)) >= 0.005), skip = list.length - ok.length;
+  if (!ok.length) { toast('Transfers and splits keep their own types. Open one to change it.', 'warn', 6000); return; }
+  const nIn = ok.filter(t => moveOf(t) > 0).length, nOut = ok.length - nIn;
+  // What each selected entry becomes. Money in stays money in and money out stays money out; only its label changes.
+  const retype = (t, choice) => {
+    const v = moveOf(t), base = { ...t, status: 'posted', flag: null, suggestion: null };
+    if (String(choice).startsWith('eq:')) {
+      const kind = choice === 'eq:auto' ? (v > 0 ? 'capital' : 'drawings') : choice.slice(3);
+      if ((kind === 'capital' && v < 0) || (kind === 'drawings' && v > 0)) return null;
+      return { ...base, type: 'adjust', amount: round2(v), equity: kind, categoryId: null };
+    }
+    const c = CAT.get(choice); if (!c) return null;
+    return c.kind === 'income' ? { ...base, type: 'income', amount: round2(v), categoryId: choice, equity: null } : { ...base, type: 'expense', amount: round2(-v), categoryId: choice, equity: null };
+  };
+  openModal(`${sheetHead(`Change category or type for ${plural(ok.length, 'transaction')}`)}<div class="sheet-b">
+    <p class="small muted">${plural(nIn, 'entry', 'entries')} brought money in and ${plural(nOut, 'entry', 'entries')} took money out. Each keeps its direction and amount, so no balance changes. Balance updates can be filed here too.</p>
+    <label class="field"><span>File them under</span><select id="bc-cat"><option value="">Choose</option>
+      <optgroup label="Equity (not income or spending)"><option value="eq:auto">⚖️ Capital introduced for money in, Drawings for money out</option><option value="eq:capital">⚖️ Capital introduced (money in only)</option><option value="eq:drawings">⚖️ Drawings (money out only)</option></optgroup>${catOptions()}</select></label>
+    <div class="notice info small" id="bc-prev"></div>
+    <p class="small muted">A spending category on money in records it as a refund that reduces that spending. A money-in category on money out reduces that income.${skip ? ` ${plural(skip, 'transfer or split', 'transfers or splits')} in your selection ${skip === 1 ? 'stays' : 'stay'} as ${skip === 1 ? 'it is' : 'they are'}.` : ''} Anything waiting in Review is posted.</p><p class="err" id="bc-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-save>Change</button></div>`, {
     onMount: (s, close) => {
+      const plan = () => { const ch = s.querySelector('#bc-cat').value; if (!ch) return { ch, out: [], left: 0 }; const out = ok.map(t => retype(t, ch)).filter(Boolean); return { ch, out, left: ok.length - out.length }; };
+      const prev = () => { const x = plan(); s.querySelector('#bc-prev').innerHTML = `${ic('check', 18)}<span>${x.ch ? `<b>${plural(x.out.length, 'transaction')}</b> will change.${x.left ? ` ${plural(x.left, 'entry', 'entries')} going the other way ${x.left === 1 ? 'stays' : 'stay'} as ${x.left === 1 ? 'it is' : 'they are'}.` : ''}` : 'Choose where to file them.'}</span>`; };
+      s.querySelector('#bc-cat').addEventListener('change', prev); prev();
       s.querySelector('[data-save]').onclick = async () => {
-        const cat = s.querySelector('#bc-cat').value; if (!cat) { s.querySelector('#bc-err').textContent = 'Choose a category.'; return; }
-        const out = ok.map(t => ({ ...withCategory(t, cat), status: 'posted', flag: null, suggestion: null }));
-        close(); await save('txn', out); TXSEL.clear(); toast(`${plural(out.length, 'transaction')} filed under ${catOf(cat).name}`); drawTxList(); updatePending();
+        const x = plan(); if (!x.ch) { s.querySelector('#bc-err').textContent = 'Choose where to file them.'; return; }
+        if (!x.out.length) { s.querySelector('#bc-err').textContent = 'None of the selected entries go that way. Choose another option.'; return; }
+        const label = x.ch === 'eq:auto' ? 'capital and drawings' : x.ch === 'eq:capital' ? 'Capital introduced' : x.ch === 'eq:drawings' ? 'Drawings' : catOf(x.ch).name;
+        close(); await save('txn', x.out); TXSEL.clear(); toast(`${plural(x.out.length, 'transaction')} filed under ${label}`); drawTxList(); updatePending();
       };
     },
   });
@@ -2323,9 +2343,12 @@ function adjustForm(t) {
     <p class="muted small">This entry changes the balance of ${esc(A ? A.name : 'an account')} without counting as income or spending. Use a minus sign for a decrease.</p>
     <label class="amount-in"><b>${A ? A.currency : ''}</b><input id="aj-amt" inputmode="decimal" value="${esc(t.amount)}"></label>
     <div class="grid2"><label class="field"><span>Date</span><input type="date" id="aj-date" value="${t.date}"></label><label class="field"><span>Description</span><input id="aj-payee" value="${esc(t.payee || '')}"></label></div>
+    ${A && !['investment', 'property', 'vehicle', 'other_asset'].includes(A.type) ? `<div class="notice info small">${ic('tag', 18)}<span>Was this really money in, spending, capital, drawings or a transfer? <button class="link" data-retype>Change its type</button></span></div>` : ''}
     <p class="err" id="aj-err"></p></div>
     <div class="sheet-f"><button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button><button class="btn" data-save>Save changes</button></div>`, {
     onMount: (s, close) => {
+      const rt = s.querySelector('[data-retype]');
+      if (rt) rt.onclick = () => { const v = Number(t.amount) || 0; close(); setTimeout(() => txnForm({ ...t, type: v >= 0 ? 'income' : 'expense', amount: round2(Math.abs(v)), categoryId: null, equity: null }), 0); };
       s.querySelector('[data-save]').onclick = async () => {
         const v = parseAmount(s.querySelector('#aj-amt').value);
         if (isNaN(v) || !v) { s.querySelector('#aj-err').textContent = 'Enter the change, for example 150 or -150.'; return; }
