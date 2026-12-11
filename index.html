@@ -459,7 +459,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -2224,6 +2224,7 @@ function txnForm(existing, preset = {}) {
         drawChips(); drawSplit();
       };
       q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense';
+        if (existing && existing.type === 'transfer' && type !== 'transfer') { const dest = type === 'income' ? existing.toAccountId : existing.accountId; if (dest && [...q('tf-acc').options].some(o => o.value === dest)) q('tf-acc').value = dest; }  // money in lands in the To account; money out leaves the From account
         if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; parts.forEach(p => { if (String(p.cat).startsWith('eq:')) p.cat = ''; }); refresh(); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; drawChips(); });
       q('tf-split-on').addEventListener('click', () => { splitMode = true; if (!parts.length) parts = [{ cat: cat || '', amt: q('tf-amt').value || '' }, { cat: '', amt: '' }]; drawSplit(); const f = q('tf-split-rows').querySelector('[data-sa="0"]'); if (f) f.focus(); });
@@ -2250,6 +2251,10 @@ function txnForm(existing, preset = {}) {
         if (!(amt > 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
         const accountId = q('tf-acc').value, date = q('tf-date').value;
         // An imported line's direction is fixed by the bank: it can be re-filed, but not turned from money out into money in (or the reverse)
+        if (existing && existing.source === 'import' && existing.type === 'transfer' && type !== 'transfer') {
+          const now = type === 'income' ? 1 : -1, was = accountId === existing.toAccountId ? 1 : accountId === existing.accountId ? -1 : 0;
+          if (was && now !== was) { err.textContent = was < 0 ? `This money left ${ACC.get(accountId).name}, so it can't be money in there. Choose Spent, or keep it as a transfer.` : `This money came into ${ACC.get(accountId).name}, so it can't be spending there. Choose Money in, or keep it as a transfer.`; return; }
+        }
         if (existing && existing.source === 'import' && existing.type !== 'transfer' && type !== 'transfer' && accountId === homeAcc) {
           const was = existing.type === 'adjust' ? Math.sign(Number(existing.amount)) : Math.sign(signedOf(existing));
           const now = type === 'income' ? 1 : -1;
@@ -2263,7 +2268,7 @@ function txnForm(existing, preset = {}) {
           if (cameIn && accountId === homeAcc) { err.textContent = `This money came into ${ACC.get(homeAcc).name}, so set it as the To account and choose where the money came from.`; return; }
           if (existing && existing.type !== 'transfer' && signedOf(existing) < 0 && to === homeAcc) { err.textContent = `This money left ${ACC.get(homeAcc).name}, so set it as the From account.`; return; }
           const A = ACC.get(accountId), B = ACC.get(to);
-          out.toAccountId = to; out.categoryId = null; out.toAmount = null;
+          out.toAccountId = to; out.categoryId = null; out.toAmount = null; out.equity = null;
           if (A.currency !== B.currency) { const ta = parseAmount(q('tf-toamt').value); if (!(ta > 0)) { err.textContent = `Enter the amount received in ${B.currency}.`; return; } out.toAmount = round2(ta); }
         } else if (splitMode) {
           const cur = ACC.get(accountId).currency;
@@ -3456,7 +3461,7 @@ function exportTxnsCSV(list) {
     const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
     if (isSplit(t)) { splitLines(t).forEach((p, i) => rows.push([t.date, p.equity ? (EQUITY[p.equity] || {}).label : p.type, A ? A.name : '', '', p.equity ? '' : catOf(p.categoryId).name, t.payee || '', round2(p.v), A ? A.currency : '', '', [`Split ${i + 1} of ${t.splits.length}`, t.note].filter(Boolean).join('. '), t.status, t.raw || ''])); continue; }
     const signed = t.type === 'expense' ? -t.amount : t.amount;
-    rows.push([t.date, t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
+    rows.push([t.date, t.type === 'adjust' && t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
   }
   downloadFile(`sika-transactions-${today()}.csv`, '\uFEFF' + toCSV(rows));
   Backend.log('export', list.length);
