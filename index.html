@@ -412,6 +412,15 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .tile:hover{border-color:var(--brass)}
 .tile span:first-child{font-size:22px}
 .tile b{font-size:14px}
+.pay-panel .panel-h{flex-wrap:wrap;gap:10px 16px}
+.pay-panel:not(.all) .pay-row.more{display:none}
+.pay-row .row-s{white-space:normal}
+.pay-amt{margin:0;min-width:180px;max-width:220px}
+.pay-l{margin:0 0 6px}
+.pay-row.dim{opacity:.55}
+.pay-ok{font-size:12px;font-weight:600;color:var(--pos)}
+.pay-no{font-size:12px;font-weight:600;color:var(--neg)}
+@media (max-width:720px){.pay-amt{max-width:none;flex:1 1 100%}}
 .cty-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
 .cty{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--hair);background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;font:inherit}
 .cty:hover,.cty:focus-visible{border-color:var(--brass)}
@@ -466,7 +475,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -806,7 +815,7 @@ function reindex() {
   ACC = new Map(S.accounts.map(a => [a.id, a]));
   CAT = new Map(S.categories.map(c => [c.id, c]));
   CATKEY = new Map(S.categories.filter(c => c.key).sort((a, b) => (b.archived ? 1 : 0) - (a.archived ? 1 : 0)).map(c => [c.key, c]));
-  _learned = null; _loanInt = null;
+  _learned = null; _loanInt = null; _spotted = null;
 }
 function clearState() {
   Object.assign(S, { settings: null, accounts: [], categories: [], txns: [], rules: [], budgets: [], recurring: [], imports: [], isAdmin: false });
@@ -1118,6 +1127,59 @@ function safeToSpend(p) {
     else if (r.type === 'transfer') { const B = ACC.get(r.toAccountId); if (isLiquid(A) && B && !isLiquid(B) && B.type !== 'credit_card') out += b; }
   }
   return { value: p.liquid - p.cards - (p.trust || 0) - out, out, inn };
+}
+
+/* ---------- Regular payments spotted in your history ----------
+   The same payee on a steady rhythm with a similar amount, at least three times (twice for yearly ones).
+   They show as “likely” in Coming up, inside Sika only: nothing is emailed. Hidden ones stay hidden. */
+const SPOT_FREQ = [['weekly', 7, 2, 6, 8], ['biweekly', 14, 3, 12, 16], ['monthly', 30.44, 5, 26, 35], ['quarterly', 91, 12, 80, 100], ['yearly', 365, 20, 345, 385]];
+const SPOT_SKIP = new Set(['balance update', 'revaluation', 'deposit', 'transfer', 'payment', 'e transfer', 'interac e transfer', 'atm', 'cash', 'purchase', 'pos', 'debit', 'credit', 'withdrawal', 'atm withdrawal', 'atm cash withdrawal', 'atm cash deposit', 'send e tfr', 'e tfr', 'refund', 'interest']);
+var _spotted = null;
+const daysApart = (a, b) => Math.round((dOf(b) - dOf(a)) / 864e5);
+const spotMedian = xs => { const v = xs.slice().sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+function spotKey(t) {
+  if (t.type === 'transfer') { const B = ACC.get(t.toAccountId); return B && isLiab(B) && B.type !== 'trust' ? 't|' + t.toAccountId : null; }
+  if (t.type !== 'income' && t.type !== 'expense') return null;
+  const p = normText(t.payee || t.raw).replace(/\b[a-z]*\d[a-z0-9]*\b/g, ' ').replace(/\s+/g, ' ').trim();
+  return !p || p.length < 3 || SPOT_SKIP.has(p) ? null : (t.type === 'income' ? 'i|' : 'e|') + p;
+}
+function spotted() {
+  if (_spotted) return _spotted;
+  const t0 = today(), from = addDays(t0, -800), off = new Set((S.settings && S.settings.spotOff) || []), groups = new Map();
+  for (const t of S.txns) {
+    if (t.status !== 'posted' || t.date > t0 || t.date < from || t.source === 'recurring' || !(Number(t.amount) > 0)) continue;
+    const k = spotKey(t); if (!k || off.has(k)) continue;
+    let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(t);
+  }
+  const out = [];
+  for (const [k, list] of groups) {
+    const byDay = new Map();  // two entries on one day count once, added together
+    for (const t of list) { const x = byDay.get(t.date) || { date: t.date, amount: 0, t }; x.amount += Number(t.amount) || 0; x.t = t; byDay.set(t.date, x); }
+    const days = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+    if (days.length < 2) continue;
+    const recent = days.slice(-7), gaps = [];
+    for (let i = 1; i < recent.length; i++) gaps.push(daysApart(recent[i - 1].date, recent[i].date));
+    const F = SPOT_FREQ.find(f => { const m = spotMedian(gaps); return m >= f[3] && m <= f[4]; }); if (!F) continue;
+    const [freq, nom, tol] = F;
+    if (days.length < (freq === 'yearly' ? 2 : freq === 'weekly' ? 4 : 3)) continue;
+    if (gaps.filter(g => Math.abs(g - nom) <= tol).length / gaps.length < 0.75) continue;
+    const amts = recent.slice(-6).map(x => x.amount), mAmt = spotMedian(amts), spread = mAmt > 0 ? (Math.max(...amts) - Math.min(...amts)) / mAmt : 9;
+    if (spread > (freq === 'yearly' ? 0.15 : 0.5)) continue;
+    const last = recent[recent.length - 1], day = Number(last.date.slice(8));
+    if (daysApart(last.date, t0) > nom * 1.5 + tol) continue;  // a payment was missed, so it seems to have stopped
+    const step = d => freq === 'monthly' ? addMonths(d, 1, day) : freq === 'quarterly' ? addMonths(d, 3, day) : freq === 'yearly' ? addMonths(d, 12, day) : addDays(d, nom);
+    let next = step(last.date); while (next < addDays(t0, -(tol + 3))) next = step(next);
+    const lt = last.t, type = lt.type, words = k.slice(2);
+    const covered = S.recurring.some(r => r.active !== false && r.type === type && (type === 'transfer' ? r.toAccountId === lt.toAccountId
+      : (() => { const n = normText(r.name).trim(); return (n.length >= 3 && (words.includes(n) || n.includes(words))) || (r.accountId === lt.accountId && r.freq === freq && Math.abs(Number(r.amount) - mAmt) <= mAmt * 0.1); })()));
+    if (covered) continue;
+    const cats = {}; for (const t of list) if (t.categoryId) cats[t.categoryId] = (cats[t.categoryId] || 0) + 1;
+    const B = ACC.get(lt.toAccountId);
+    out.push({ key: k, type, name: type === 'transfer' ? `Payment to ${B ? B.name : 'a loan or card'}` : String(lt.payee || lt.raw || '').trim(), accountId: lt.accountId, toAccountId: type === 'transfer' ? lt.toAccountId : null,
+      categoryId: Object.entries(cats).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || null, freq, label: FREQ[freq].label, next, amount: round2(mAmt), exact: spread < 0.02,
+      count: days.length, history: recent.slice(-3).reverse().map(x => ({ date: x.date, amount: round2(x.amount) })) });
+  }
+  return (_spotted = out.sort((a, b) => a.next.localeCompare(b.next)));
 }
 
 /* ---------- Insights ---------- */
@@ -1930,7 +1992,8 @@ VIEWS.home = () => {
 
   const fBud = flows(monthStart(t), monthEnd(t));
   const buds = S.budgets.filter(b => CAT.has(b.categoryId) && CAT.get(b.categoryId).kind === 'expense').map(b => ({ b, spent: fBud.byCat.get(b.categoryId) || 0 })).sort((x, y) => y.spent / y.b.amount - x.spent / x.b.amount).slice(0, 4);
-  const up = upcoming(14).slice(0, 5);
+  const soon = addDays(t, 14), spots = spotted().filter(x => x.next <= soon);
+  const up = [...upcoming(14).map(u => ({ d: u.d, html: upRow(u.r, u.d) })), ...spots.map(x => ({ d: x.next, html: spotRow(x) }))].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 6);
   const accRows = p.rows.filter(r => !r.a.archived).sort((a, b) => Math.abs(b.base) - Math.abs(a.base)).slice(0, 6).sort((x, y) => byName(x.a, y.a));
   const recent = S.txns.filter(x => x.date <= t).sort(byRecent).slice(0, 6);
   const ins = insights(p, m, hs);
@@ -1968,6 +2031,7 @@ VIEWS.home = () => {
     <div class="kpi"><p class="kpi-l">Money in, ${esc(monthName)}</p><p class="fig kpi-v pos">${money(cur.inc)}</p><p class="kpi-s">${money(prev.inc)} last month</p></div>
     <div class="kpi"><p class="kpi-l">Spent, ${esc(monthName)}</p><p class="fig kpi-v">${money(cur.exp)}</p><p class="kpi-s">${paceTxt}</p></div>
   </section>
+  ${payPanel(p)}
   ${pend ? `<a class="notice s12" href="#review">${ic('inbox', 20)}<span><b>${plural(pend, 'transaction needs', 'transactions need')} your review.</b> One tap each and your books are up to date.</span></a>` : ''}
   ${bizCard()}<section class="panel s8"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" aria-label="Money in and out by month"></canvas></div></section>
   <section class="panel s4"><div class="panel-h"><h3>Where it went this month</h3><a href="#report-incexp">Details</a></div>
@@ -1982,7 +2046,7 @@ VIEWS.home = () => {
     ${buds.length ? buds.map(({ b, spent }) => budgetRow(b, spent)).join('') : emptyBox('No budgets yet', 'Pick your top spending categories and give each a monthly limit.', `<a class="btn sm ghost" href="#budgets">Set a budget</a>`)}
   </section>
   <section class="panel s4"><div class="panel-h"><h3>Coming up</h3><a href="#recurring">Recurring</a></div>
-    ${up.length ? `<div class="rows">${up.map(({ r, d }) => upRow(r, d)).join('')}</div>` : emptyBox('Nothing scheduled', 'Add rent, pay days and subscriptions once and Sika records them on time.', `<a class="btn sm ghost" href="#recurring">Add recurring</a>`)}
+    ${up.length ? `<div class="rows">${up.map(x => x.html).join('')}</div>${spots.length ? '<p class="tiny faint" style="margin-top:8px">“Likely” ones are patterns Sika spotted in your records. Tap one to set it up or hide it.</p>' : ''}` : emptyBox('Nothing scheduled', 'Add rent, pay days and subscriptions once and Sika records them on time.', `<a class="btn sm ghost" href="#recurring">Add recurring</a>`)}
   </section>
   <section class="panel s6"><div class="panel-h"><h3>Accounts</h3><a href="#accounts">All accounts</a></div><div class="rows">${accRows.map(r => accRow(r.a, r)).join('')}</div></section>
   <section class="panel s6"><div class="panel-h"><h3>Latest</h3><a href="#activity">All transactions</a></div>${recent.length ? `<div class="rows">${recent.map(x => txRow(x)).join('')}</div>` : emptyBox('No transactions yet', 'Tap the plus button to record your first one.')}</section>
@@ -2012,6 +2076,65 @@ function upRow(r, d) {
   const A = ACC.get(r.accountId); const c = r.type === 'transfer' ? { icon: '⇄', color: '#868E96' } : catOf(r.categoryId);
   const amt = r.type === 'income' ? money(r.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-r.amount, A && A.currency);
   return `<button class="row" data-act="edit-rec" data-id="${r.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(r.name)}</span><span class="row-s">${fmtDay(d)}${r.auto ? '' : ', reminder only'}</span></span><span class="row-a">${amt}</span></button>`;
+}
+function spotRow(x) {
+  const A = ACC.get(x.accountId), c = x.type === 'transfer' ? { icon: '⇄', color: '#868E96' } : catOf(x.categoryId), cur = A && A.currency;
+  const amt = (x.exact ? '' : '<span class="tiny faint">about </span>') + (x.type === 'income' ? money(x.amount, cur, { sign: true, cls: 'pos' }) : money(-x.amount, cur));
+  return `<button class="row" data-act="spot" data-key="${esc(x.key)}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(x.name)}</span><span class="row-s">${x.next <= today() ? 'Likely due now' : 'Likely around ' + fmtDay(x.next)}, ${esc(x.label.toLowerCase())}</span></span><span class="row-a">${amt}</span></button>`;
+}
+function spotSheet(key) {
+  const x = spotted().find(s => s.key === key); if (!x) return;
+  const A = ACC.get(x.accountId), cur = A && A.currency, t = today();
+  const where = A ? (x.type === 'income' ? ` into ${esc(A.name)}` : ` from ${esc(A.name)}`) : '';
+  openModal(`${sheetHead(x.name)}<div class="sheet-b">
+    <p>This looks regular: ${esc(x.label.toLowerCase())}, ${x.exact ? '' : 'about '}${money(x.amount, cur)}${where}. Sika has seen it ${plural(x.count, 'time')}.</p>
+    <div class="rows" style="margin:10px 0">${x.history.map(h => `<div class="row" style="cursor:default"><span class="row-m"><span class="row-t">${fmtDay(h.date)}</span></span><span class="row-a">${money(h.amount, cur)}</span></div>`).join('')}</div>
+    <p class="small muted">${x.next <= t ? 'The next one looks due now. If it has already happened, it may just not be recorded yet.' : `The next one looks due around <b>${fmtDay(x.next)}</b>.`} Set it up as recurring to get a reminder before it’s due. Reminders show only in Sika. Nothing is emailed.</p></div>
+    <div class="sheet-f"><button class="btn quiet left" data-off>Not a regular payment</button><button class="btn" data-rec>Set up as recurring</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('[data-off]').onclick = async () => { close(); await save('settings', { ...S.settings, spotOff: [...new Set([...(S.settings.spotOff || []), x.key])] }); toast('Sika won’t suggest this one again'); renderView(); };
+      s.querySelector('[data-rec]').onclick = () => { close(); setTimeout(() => recForm(null, { name: x.name, type: x.type, accountId: x.accountId, toAccountId: x.toAccountId, categoryId: x.categoryId, amount: x.amount, freq: x.freq, next: x.next < t ? t : x.next, auto: false }), 0); };
+    },
+  });
+}
+/* Ways to pay right now: what each account and card can cover, from the latest records */
+function payOptions(p) {
+  const have = [], credit = [];
+  for (const r of p.rows) {
+    const a = r.a; if (a.archived) continue;
+    if (a.type === 'credit_card') { const c = cardAvail(a, r.val); credit.push({ a, how: 'Credit card', avail: c ? c.avail : null, limit: c ? c.limit : 0, owed: c ? c.owed : Math.max(0, -r.val) }); }
+    else if (['bank', 'savings', 'cash', 'mobile'].includes(a.type) && isLiquid(a) && r.val > 0.005) have.push({ a, avail: r.val, how: a.type === 'cash' ? 'Cash' : a.type === 'mobile' ? 'Mobile money' : a.type === 'savings' ? 'Savings: move it to chequing first' : /card|visa|master/i.test(a.name) ? 'Card' : 'Debit card or e-Transfer' });
+  }
+  return { have, credit };
+}
+function payRows(list, amt) {
+  const t = today();
+  const score = o => o.avail == null ? -1e15 : toBase(o.avail, o.a.currency);
+  return list.slice().sort((x, y) => (amt > 0 ? ((score(y) >= amt) - (score(x) >= amt)) : 0) || score(y) - score(x) || byName(x.a, y.a)).map(o => {
+    const cur = o.a.currency, m = acctMeta(o.a.type), b = o.avail == null ? null : toBase(o.avail, cur), ok = amt > 0 && b != null && b >= amt - 0.005;
+    let note = o.how;
+    if (o.a.type === 'credit_card') {
+      if (o.avail == null) note = 'Add the card’s limit to see what you can spend';
+      else if (amt > 0 && ok) { const u = (o.owed + amt / (fx(cur) || 1)) / o.limit; note = `Would use ${pct(u)} of its limit${u >= 0.3 ? '. Over 30% can lower your credit score.' : ''}`; }
+    }
+    const status = !(amt > 0) ? '' : o.avail == null ? '' : ok ? '<span class="pay-ok">Covers it</span>' : `<span class="pay-no">Short by ${money(amt - b)}</span>`;
+    return `<a class="row pay-row ${amt > 0 && !ok ? 'dim' : ''}" href="#account-${o.a.id}"><span class="bub" style="--c:${m.color}">${m.icon}</span><span class="row-m"><span class="row-t">${esc(o.a.name)}</span><span class="row-s">${esc(note)}</span></span><span class="row-a">${o.avail == null ? '<span class="faint">No limit set</span>' : money(o.avail, cur)}${cur !== base() && o.avail != null ? `<br><span class="tiny faint">about ${money(b)}</span>` : ''}${status ? '<br>' + status : ''}</span></a>`;
+  }).map((h, i) => i >= 4 ? h.replace('class="row pay-row', 'class="row pay-row more') : h).join('');
+}
+function payPanel(p) {
+  const { have, credit } = payOptions(p); if (!have.length && !credit.length) return '';
+  const latest = S.txns.reduce((m, x) => x.date <= today() && x.date > m ? x.date : m, '');
+  after(() => {
+    const inp = $('#pay-amt'); if (!inp) return;
+    const draw = () => { const v = parseAmount(inp.value), amt = v > 0 ? v : 0; $('#pay-have').innerHTML = payRows(have, amt) || '<p class="small faint">No cash or bank accounts yet.</p>'; const c = $('#pay-credit'); if (c) c.innerHTML = payRows(credit, amt); };
+    inp.addEventListener('input', draw);
+    const all = $('[data-pay-all]'); if (all) all.addEventListener('click', () => { const sec = all.closest('.pay-panel'), on = sec.classList.toggle('all'); all.textContent = on ? 'Show fewer' : 'Show all'; all.setAttribute('aria-expanded', on); });
+  });
+  return `<section class="panel s12 pay-panel" aria-labelledby="pay-h"><div class="panel-h"><div><h3 id="pay-h">Ways to pay right now</h3><p class="small faint">From your records up to ${latest ? fmtDay(latest) : 'today'}. Import new statements to keep this current.</p></div>
+    <label class="field pay-amt"><span>How much is it? (${base()})</span><input id="pay-amt" inputmode="decimal" autocomplete="off" placeholder="Optional"></label></div>
+    <div class="dash pay-grid"><div class="${credit.length ? 's6' : 's12'}"><p class="small muted pay-l">Money you have</p><div class="rows" id="pay-have">${payRows(have, 0)}</div></div>
+    ${credit.length ? `<div class="s6"><p class="small muted pay-l">Credit you can use</p><div class="rows" id="pay-credit">${payRows(credit, 0)}</div></div>` : ''}</div>
+    ${have.length > 4 || credit.length > 4 ? '<button type="button" class="link small" data-pay-all aria-expanded="false" style="margin-top:8px">Show all</button>' : ''}</section>`;
 }
 /* What you can still spend on a credit card: its limit minus what you owe (null when no limit is set) */
 function cardAvail(a, val = balanceOf(a)) { if (a.type !== 'credit_card' || !(Number(a.limit) > 0)) return null; const owed = Math.max(0, -val); return { limit: Number(a.limit), owed, avail: round2(Number(a.limit) - owed) }; }
@@ -3269,11 +3392,12 @@ VIEWS.recurring = () => {
   };
   return `<div class="page-h"><div><h1>Recurring</h1><p class="muted" style="max-width:60ch">Pay days, rent, loan payments and subscriptions. Sika records them on the day, so your balances stay right without typing them every time.</p></div><button class="btn" data-act="add-rec">${ic('plus', 18)}Add recurring</button></div>
   <div class="panel">${act.length ? `<div class="rows">${act.map(row).join('')}</div>` : emptyBox('Nothing recurring yet', 'Add your salary, rent and subscriptions to see what’s coming and keep “safe to spend” accurate.')}</div>
+  ${(sp => sp.length ? `<h3 style="margin:22px 0 4px">Spotted in your records</h3><p class="small muted" style="margin:0 0 10px;max-width:68ch">These look regular. Set one up to get a reminder before it’s due, or hide it if it isn’t a regular payment. Reminders show only in Sika.</p><div class="panel"><div class="rows">${sp.map(spotRow).join('')}</div></div>` : '')(spotted())}
   ${paused.length ? `<h3 style="margin:22px 0 10px">Paused</h3><div class="panel"><div class="rows">${paused.map(row).join('')}</div></div>` : ''}`;
 };
-function recForm(r) {
+function recForm(r, pre) {
   const isNew = !r;
-  r = r ? { ...r } : { id: uuid(), name: '', type: 'expense', accountId: defaultAccount(), toAccountId: null, categoryId: null, amount: '', toAmount: null, freq: 'monthly', next: addDays(today(), 1), until: '', auto: true, active: true };
+  r = r ? { ...r } : { id: uuid(), name: '', type: 'expense', accountId: defaultAccount(), toAccountId: null, categoryId: null, amount: '', toAmount: null, freq: 'monthly', next: addDays(today(), 1), until: '', auto: true, active: true, ...(pre || {}) };
   const accs = S.accounts.filter(a => !a.archived || a.id === r.accountId);
   const accOpts = sel => accs.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('');
   openModal(`${sheetHead(isNew ? 'Add recurring' : 'Edit recurring')}<div class="sheet-b">
@@ -3338,7 +3462,7 @@ VIEWS.categories = () => {
   <div class="dash"><section class="panel s6"><div class="panel-h"><h3>Categories</h3><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></div>
     <div class="seg" id="ct-seg" style="margin-bottom:10px"><button type="button" data-v="expense" class="${CT === 'expense' ? 'on' : ''}">Spending</button><button type="button" data-v="income" class="${CT === 'income' ? 'on' : ''}">Money in</button></div>
     <div class="rows">${list.map(c => `<button class="row" data-act="edit-cat" data-id="${c.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(c.name)}</span><span class="row-s">${plural(usage.get(c.id) || 0, 'transaction')}${c.archived ? ', hidden' : ''}</span></span></button>`).join('')}</div></section>
-  <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack"><button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
+  <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack">${S.rules.length ? `<button class="btn sm ghost" data-act="del-all-rules">${ic('trash', 16)}Delete all</button>` : ''}<button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
     ${S.rules.length ? `<label class="field" style="margin:2px 0 8px"><span class="sr">Search rules</span><input id="rl-q" type="search" autocomplete="off" placeholder="Search rules, for example canadian, fuel or an account"></label><p class="small faint" id="rl-n" hidden></p><div class="rows" id="rl-list">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
 };
 function catForm(c) {
@@ -4047,12 +4171,13 @@ async function enterApp() {
   renderView();
   try { const n = await runRecurring(); if (n) { toast(`${plural(n, 'recurring entry was', 'recurring entries were')} recorded for you`); renderView(); } } catch (e) { console.error(e); }
   refreshRates().then(ch => { if (ch && S.mode) renderView(); }).catch(() => {});
+  if (!window._ratesTimer) window._ratesTimer = setInterval(() => { if (S.mode && S.settings) refreshRates().then(ch => { if (ch && S.mode && !$('.scrim')) renderView(); }).catch(() => {}); }, 3600e3);
 }
 VIEWS.welcome = () => {
   const first = (S.settings.name || '').trim().split(/\s+/)[0];
-  const tiles = [['bank', 'Bank account'], ['savings', 'Savings'], ['cash', 'Cash wallet'], ['mobile', 'Mobile money'], ['credit_card', 'Credit card'], ['loan', 'Loan'], ['investment', 'Investments'], ['property', 'Property or land']];
+  const tiles = [['bank', 'Bank account'], ['savings', 'Savings'], ['cash', 'Cash wallet'], ['mobile', 'Mobile money'], ['credit_card', 'Credit card'], ['loan', 'Loan'], ['mortgage', 'Mortgage'], ['investment', 'Investments'], ['property', 'Property or land'], ['vehicle', 'Vehicle'], ['receivable', 'Money owed to me'], ['payable', 'Money I owe'], ['trust', 'Money I hold for others'], ['other_asset', 'Something else I own']];
   const p = position();
-  return `<div class="page-h"><div><h1>Welcome${first ? ', ' + esc(first) : ''}. Let’s map your money.</h1><p class="muted" style="max-width:64ch">Add each place you keep money and each debt you owe, with today’s balance. Nothing connects to your bank, so you decide what’s recorded. You can add more at any time.</p></div></div>
+  return `<div class="page-h"><div><h1>Welcome${first ? ', ' + esc(first) : ''}. Let’s map your money.</h1><p class="muted" style="max-width:64ch">Pick only what fits your life, and add each one with today’s balance. Skip anything that doesn’t apply to you. Nothing connects to your bank, so you decide what’s recorded, and you can add more at any time.</p></div></div>
   <div class="panel"><div class="tiles">${tiles.map(([k, l]) => `<button type="button" class="tile" data-act="ob-add" data-type="${k}"><span>${ACCT[k].icon}</span><b>${l}</b></button>`).join('')}</div>
   ${S.accounts.length ? `<h3 style="margin:22px 0 6px">Added so far</h3><div class="rows">${p.rows.map(r => accRow(r.a, r)).join('')}</div><p class="muted small" style="margin-top:10px">Net worth so far: <b>${money(p.net)}</b></p>` : ''}
   <div class="hstack" style="margin-top:22px;justify-content:space-between"><a class="link" href="#import">Moving from another app? Import it instead</a><button class="btn" data-act="ob-done" ${S.accounts.length ? '' : 'disabled'}>Go to my dashboard</button></div></div>`;
@@ -4364,6 +4489,13 @@ const ACT = {
   'add-cat': () => catForm(),
   'edit-cat': el => catForm(CAT.get(el.dataset.id)),
   'add-rule': () => ruleForm(),
+  'del-all-rules': async () => {
+    const n = S.rules.length; if (!n) return;
+    if (!(await ask(`Delete all ${plural(n, 'rule')}?`, 'Sika forgets how to sort imported lines, including rules that file card and loan payments as transfers. It learns new rules as you sort lines in Review. Your transactions and categories stay exactly as they are. Download a backup first if you might want these rules back.', { ok: 'Delete all rules', danger: true }))) return;
+    if (await drop('rule', S.rules.map(r => r.id))) toast(`${plural(n, 'rule')} deleted`);
+    renderView();
+  },
+  'spot': el => spotSheet(el.dataset.key),
   'edit-rule': el => ruleForm(S.rules.find(r => r.id === el.dataset.id)),
   'run-rules': async () => { const n = await reclassifyReview(); toast(n ? `${plural(n, 'transaction')} sorted by your rules` : 'Nothing waiting matched your rules'); renderView(); },
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
