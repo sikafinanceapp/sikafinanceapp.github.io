@@ -194,6 +194,11 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 
 /* Rows / lists */
 .rows{display:flex;flex-direction:column}
+.selbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin:4px 0 10px;background:var(--paper);border:1px solid var(--hair);border-radius:var(--r-ctl);box-shadow:var(--shadow)}
+.selbar .grow{flex:1}.selbar .btn:disabled{opacity:.45;cursor:not-allowed}.selbar .btn.dl{color:var(--neg)}
+.row .ck{display:none}.row.selmode .ck{display:grid;place-items:center;flex:none;width:22px;height:22px;border:2px solid var(--ink3);border-radius:6px;color:transparent}
+.row.selmode.on .ck{background:var(--ink);border-color:var(--ink);color:var(--paper)}.row.selmode.on{background:var(--brass-soft)}
+@media (max-width:640px){.selbar{top:56px}.selbar .grow{display:none}.selbar .btn{flex:1 1 auto}}
 .row{display:flex;align-items:center;gap:12px;padding:10px 2px;width:100%;background:none;border:0;border-bottom:1px solid var(--hair2);text-align:left;color:inherit;cursor:pointer;text-decoration:none;min-width:0}
 .row:last-child{border-bottom:0}
 .row:hover .row-t{text-decoration:underline;text-decoration-color:var(--hair)}
@@ -203,6 +208,55 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .row-s{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
 .brass{color:var(--brass)}
 .ledger.biz-t{min-width:0}
+.bm-step{display:flex;align-items:center;gap:6px}.bm-step .bm-btn{width:auto;min-width:170px;min-height:38px}.bm-step .dp-nav{width:38px;height:38px}.bm-step .dp-nav:disabled{opacity:.3;cursor:not-allowed}
+.bm-wrap{margin-top:18px;border-top:1px solid var(--hair2);padding-top:12px}
+.bm-wrap summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;list-style:none;padding:4px 0 8px}
+.bm-wrap summary::-webkit-details-marker{display:none}
+.bm-wrap summary b::before{content:'▸';display:inline-block;margin-right:6px;transition:transform .15s}.bm-wrap[open] summary b::before{transform:rotate(90deg)}
+.ledger.bm-t th:last-child{white-space:normal;max-width:150px}
+.ledger.bm-t tr[data-bm]{cursor:pointer}.ledger.bm-t tr[data-bm]:hover td{background:var(--hair2)}
+.ledger.bm-t tr[data-bm]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ledger.bm-t tr.on td{background:var(--brass-soft);font-weight:700}
+.ledger td.pos{color:var(--pos)}.ledger td.neg{color:var(--neg)}
+.ledger.bm-t .ms{display:none}
+@media (max-width:640px){.bm-step{width:100%}.bm-step .bm-btn{flex:1;min-width:0}}
+.bm-list{display:none}
+.bm-item{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:11px 10px;border:0;border-bottom:1px solid var(--hair2);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bm-item.on{background:var(--brass-soft);border-radius:10px}.bm-item.tot{cursor:default;border-bottom:0;border-top:1px solid var(--ink3)}
+.bm-l,.bm-r{display:flex;flex-direction:column;gap:2px;min-width:0}.bm-l>b{white-space:nowrap}.bm-r{align-items:flex-end;align-self:flex-start;text-align:right;flex:none}
+.bm-item .pos{color:var(--pos)}.bm-item .neg{color:var(--neg)}
+@media (max-width:560px){.bm-wrap .tablewrap{display:none}.bm-list{display:block}}
+.row[hidden]{display:none!important}
+.avail-box{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--pos-soft,rgba(30,125,87,.1))}
+.avail-box b{font-size:20px;color:var(--pos)}.avail-box.over{background:rgba(179,54,77,.1)}.avail-box.over b{color:var(--neg)}
+.card-avail{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 2px 4px;font-size:14px;color:var(--ink2)}
+.card-avail span{display:inline-flex;align-items:center;gap:6px}
+.split-on{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:-4px}
+.split-rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.split-row{display:grid;grid-template-columns:minmax(0,1fr) 112px 34px;gap:6px;align-items:center}
+.split-row select,.split-row input{min-height:42px}.split-row input{text-align:right;font-variant-numeric:tabular-nums}
+.split-row .dp-nav{width:34px;height:34px;font-size:18px}.split-row .dp-nav:disabled{opacity:.3;cursor:not-allowed}
+#tf-split-left .pos,#tf-split-left .neg{display:inline-flex;align-items:center;gap:4px}
+.split-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dp-native{position:absolute!important;opacity:0;pointer-events:none;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important}
+.dp-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--hair);border-radius:12px;background:var(--field,var(--paper));color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.dp-btn svg{color:var(--ink3);flex:none}.dp-btn.empty span{color:var(--ink3)}
+.dp-btn:hover{border-color:var(--ink3)}.dp-btn:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.dp-pop{position:fixed;z-index:1000;width:292px;padding:12px;background:var(--paper);border:1px solid var(--hair);border-radius:16px;box-shadow:0 18px 40px rgba(16,18,40,.22);display:flex;flex-direction:column;gap:8px}
+.dp-type{min-height:36px!important;font-size:14px!important}.dp-type.bad{border-color:var(--neg)}
+.dp-h{display:flex;align-items:center;gap:6px}
+.dp-h select{min-height:34px;padding:0 8px;font-size:14px;font-weight:600}.dp-m{flex:1.4}.dp-y{flex:1}
+.dp-nav{flex:none;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--hair);border-radius:10px;background:transparent;color:var(--ink2);cursor:pointer}
+.dp-nav.fwd svg{transform:scaleX(-1)}.dp-nav:hover{background:var(--hair2)}
+.dp-w,.dp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dp-w span{font-size:12px;font-weight:600;color:var(--ink3);padding:2px 0}
+.dp-d{height:34px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
+.dp-d:hover{background:var(--hair2)}.dp-d.other{color:var(--ink3);opacity:.55}
+.dp-d.now{box-shadow:inset 0 0 0 1.5px var(--brass)}.dp-d.sel{background:var(--ink);color:var(--paper);font-weight:650}
+.dp-d:disabled{opacity:.25;cursor:not-allowed}
+.dp-f{display:flex;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--hair2)}
+.mp-pop{width:276px}.mp-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 0}.mp-m{height:46px;font-weight:550}
+.dp-h .dp-nav:disabled{opacity:.3;cursor:not-allowed}
 .geo{display:flex;flex-direction:column;gap:12px}
 .geo-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr 44px;align-items:center;gap:10px}
 .geo-l{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -214,6 +268,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .biz-mini:hover{border-color:var(--brass)}
 .biz-mini .r{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .biz-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:6px}
+.biz-picks.wide{grid-template-columns:1fr}
 .biz-pick{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;font-size:14px;cursor:pointer}
 .biz-pick.on{border-color:var(--brass);background:var(--brass-soft,rgba(214,171,82,.12))}
 .biz-pick>input{width:auto;min-height:0;accent-color:var(--brass)}
@@ -357,6 +412,13 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .tile:hover{border-color:var(--brass)}
 .tile span:first-child{font-size:22px}
 .tile b{font-size:14px}
+.cty-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.cty{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--hair);background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+.cty:hover,.cty:focus-visible{border-color:var(--brass)}
+.cty.on{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass-soft)}
+.cty-f{grid-row:span 2;font-size:26px;line-height:1}
+.cty-n{font-weight:650;font-size:14px}
+.cty-c{font-size:12px;color:var(--ink3)}
 
 /* ===== Responsive ===== */
 @media (max-width:1080px){.s3{grid-column:span 6}.s4,.s5,.s7,.s8{grid-column:span 12}.s6{grid-column:span 12}}
@@ -544,6 +606,9 @@ const ICONS = {
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 20h16"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
+  chevl: '<path d="m14.5 6-6 6 6 6"/>',
+  split: '<path d="M12 21v-8M12 13 6 7m6 6 6-6M6 7V3.5h3.5M18 7V3.5h-3.5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18M10.5 12.5v1.5h3v-1.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
@@ -734,11 +799,14 @@ const S = {
 };
 const COLL = { account: 'accounts', category: 'categories', txn: 'txns', rule: 'rules', budget: 'budgets', recurring: 'recurring', import: 'imports' };
 let ACC = new Map(), CAT = new Map(), CATKEY = new Map(), _learned = null;
+/* Accounts are always kept in alphabetical order (numbers in names sort naturally: 2014 before 2025), so every list and menu shows them that way */
+function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'en', { numeric: true, sensitivity: 'base' }); }
 function reindex() {
+  S.accounts.sort(byName);
   ACC = new Map(S.accounts.map(a => [a.id, a]));
   CAT = new Map(S.categories.map(c => [c.id, c]));
   CATKEY = new Map(S.categories.filter(c => c.key).sort((a, b) => (b.archived ? 1 : 0) - (a.archived ? 1 : 0)).map(c => [c.key, c]));
-  _learned = null;
+  _learned = null; _loanInt = null;
 }
 function clearState() {
   Object.assign(S, { settings: null, accounts: [], categories: [], txns: [], rules: [], budgets: [], recurring: [], imports: [], isAdmin: false });
@@ -906,7 +974,7 @@ function effects(t) {
   switch (t.type) {
     case 'expense': return [[t.accountId, -a]];
     case 'income': return [[t.accountId, a]];
-    case 'transfer': return [[t.accountId, -a], [t.toAccountId, Number(t.toAmount ?? a) || 0]];
+    case 'transfer': return [[t.accountId, -a], [t.toAccountId, (Number(t.toAmount ?? a) || 0) - loanInt(t)]];
     case 'adjust': return [[t.accountId, a]];
     default: return [];
   }
@@ -930,16 +998,33 @@ function position(date = today()) {
   const assets = g.ca + g.nca, liab = g.cl + g.ncl;
   return { rows, ...g, assets, liab, net: assets - liab, date };
 }
-const catOf = id => CAT.get(id) || (id === '_uin' ? { id, name: 'Uncategorized income', icon: '❔', color: '#ADB5BD', kind: 'income' } : { id: id || '_uex', name: 'Uncategorized spending', icon: '❔', color: '#ADB5BD', kind: 'expense' });
+const catOf = id => CAT.get(id) || (id === '_lint' ? { id, name: 'Loan interest', icon: '🏦', color: '#868E96', kind: 'expense' } : id === '_uin' ? { id, name: 'Uncategorized income', icon: '❔', color: '#ADB5BD', kind: 'income' } : { id: id || '_uex', name: 'Uncategorized spending', icon: '❔', color: '#ADB5BD', kind: 'expense' });
+/* Split transactions: one bank line shared across several categories, or drawings and capital.
+   Each part's amount is positive, in the same direction as the whole line; together they add up to it. */
+const isSplit = t => !!t && Array.isArray(t.splits) && t.splits.length > 0 && (t.type === 'income' || t.type === 'expense');
+function splitLines(t) {
+  const dir = signedOf(t) >= 0 ? 1 : -1;
+  return (t.splits || []).map(p => {
+    const v = dir * Math.abs(Number(p.amount) || 0);
+    if (p.equity) return { equity: p.equity, v };
+    const c = CAT.get(p.categoryId), inc = c ? c.kind === 'income' : dir > 0;
+    return { type: inc ? 'income' : 'expense', categoryId: p.categoryId || null, amount: inc ? v : -v, v };
+  });
+}
+const splitName = p => p.equity ? ((EQUITY[p.equity] || {}).label || 'Equity') : catOf(p.categoryId).name;
 function flows(from, to) {
   const r = { inc: 0, exp: 0, byCat: new Map(), n: 0 };
   for (const t of S.txns) {
-    if (t.date < from || t.date > to || (t.type !== 'income' && t.type !== 'expense')) continue;
+    if (t.date < from || t.date > to) continue;
+    if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) { const b = toBase(li, B.currency), k = loanIntCat(B); r.byCat.set(k, (r.byCat.get(k) || 0) + b); r.exp += b; } continue; }
+    if (t.type !== 'income' && t.type !== 'expense') continue;
     const a = ACC.get(t.accountId); if (!a) continue;
-    const b = toBase(t.amount, a.currency);
-    const key = t.categoryId || (t.type === 'income' ? '_uin' : '_uex');
-    r.byCat.set(key, (r.byCat.get(key) || 0) + b);
-    if (t.type === 'income') r.inc += b; else r.exp += b;
+    for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) {
+      const b = toBase(p.amount, a.currency);
+      const key = p.categoryId || (p.type === 'income' ? '_uin' : '_uex');
+      r.byCat.set(key, (r.byCat.get(key) || 0) + b);
+      if (p.type === 'income') r.inc += b; else r.exp += b;
+    }
     r.n++;
   }
   r.net = r.inc - r.exp; r.rate = r.inc > 0 ? r.net / r.inc : null;
@@ -960,6 +1045,15 @@ function cashflow(from, to) {
   for (const t of S.txns) {
     if (t.date < from || t.date > to) continue;
     const A = ACC.get(t.accountId); if (!A) continue;
+    if (isSplit(t)) {
+      if (liq.has(A.id)) for (const p of splitLines(t)) {
+        const b = toBase(p.equity ? p.v : p.amount, A.currency);
+        if (p.equity === 'capital') capIn += b; else if (p.equity === 'drawings') drawOut -= b;
+        else if (p.type === 'income') { const k = p.categoryId || '_uin'; inc.set(k, (inc.get(k) || 0) + b); }
+        else { const k = p.categoryId || '_uex'; exp.set(k, (exp.get(k) || 0) + b); }
+      }
+      continue;
+    }
     if (t.type === 'income' && liq.has(A.id)) { const k = t.categoryId || '_uin'; inc.set(k, (inc.get(k) || 0) + toBase(t.amount, A.currency)); }
     else if (t.type === 'expense' && liq.has(A.id)) { const k = t.categoryId || '_uex'; exp.set(k, (exp.get(k) || 0) + toBase(t.amount, A.currency)); }
     else if (t.type === 'adjust' && liq.has(A.id)) { const b = toBase(t.amount, A.currency); if (t.equity === 'capital') capIn += b; else if (t.equity === 'drawings') drawOut -= b; else adj += b; }
@@ -967,7 +1061,7 @@ function cashflow(from, to) {
       const B = ACC.get(t.toAccountId); if (!B) continue;
       const fl = liq.has(A.id), tl = liq.has(B.id);
       if (fl && tl) continue;
-      if (fl) { const b = toBase(t.amount, A.currency); if (B.type === 'trust') trustOut += b; else if (B.type === 'credit_card' || B.type === 'payable') cards += b; else if (isLiab(B)) repay += b; else invOut += b; }
+      if (fl) { const b = toBase(t.amount, A.currency), li = loanInt(t); if (B.type === 'trust') trustOut += b; else if (B.type === 'credit_card' || B.type === 'payable') cards += b; else if (isLiab(B)) { if (li) { const bi = toBase(li, B.currency), k = loanIntCat(B); exp.set(k, (exp.get(k) || 0) + bi); repay += b - bi; } else repay += b; } else invOut += b; }
       else if (tl) { const b = toBase(t.toAmount ?? t.amount, B.currency); if (A.type === 'trust') trustIn += b; else if (isLiab(A)) borrow += b; else invIn += b; }
     }
   }
@@ -1185,6 +1279,7 @@ function txnFromMovement(it, accountId, source) {
   return t;
 }
 const signedOf = t => t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0;
+const moveOf = t => t.type === 'adjust' ? (Number(t.amount) || 0) : signedOf(t);  // money in (+) or out (−) on the entry's own account, balance updates included
 /* Give a money-in or money-out entry a category. If the category is of the other kind, the entry nets against it:
    money in filed under a spending category reduces that spending; money out filed under an income category reduces that income. */
 /* Owner movements: money in from family that isn't income (capital introduced), money out that isn't spending (drawings). They change capital, never retained earnings. */
@@ -1192,7 +1287,11 @@ const EQUITY = { capital: { label: 'Capital introduced', choice: 'Capital introd
 const asEquity = (t, kind) => ({ ...t, type: 'adjust', amount: round2(signedOf(t) || t.amount), equity: kind, categoryId: null, status: 'posted', flag: null, suggestion: null });
 function equityTotals(date) {
   const r = { capital: 0, drawings: 0 };
-  for (const t of S.txns) { if (t.type !== 'adjust' || !t.equity || t.date > date) continue; const A = ACC.get(t.accountId); if (A && r[t.equity] != null) r[t.equity] += toBase(t.amount, A.currency); }
+  for (const t of S.txns) {
+    if (t.date > date) continue;
+    if (isSplit(t)) { const A = ACC.get(t.accountId); if (A) for (const p of splitLines(t)) if (p.equity && r[p.equity] != null) r[p.equity] += toBase(p.v, A.currency); continue; }
+    if (t.type !== 'adjust' || !t.equity) continue; const A = ACC.get(t.accountId); if (A && r[t.equity] != null) r[t.equity] += toBase(t.amount, A.currency);
+  }
   return r;
 }
 function withCategory(t, catId) {
@@ -1467,9 +1566,9 @@ function businessResult(b, from, to) {
   const inc = (b.incomeCats || []).filter(id => CAT.has(id)).map(id => ({ id, name: CAT.get(id).name, icon: CAT.get(id).icon, amt: f.byCat.get(id) || 0 }));
   const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const share = c.share ?? 100, full = f.byCat.get(c.id) || 0; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share, full, amt: full * share / 100 }; });
   const pays = (b.costAccounts || []).map(c => {
-    const A = ACC.get(c.id), share = c.share ?? 100; let full = 0;
-    if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(t.toAmount ?? t.amount, A.currency);
-    return { id: c.id, name: A ? `Payments to ${A.name}` : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
+    const A = ACC.get(c.id), share = c.share ?? 100, split = A && c.mode === 'interest' ? loanSplits(A) : null; let full = 0;
+    if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(split ? ((split.map.get(t.id) || {}).interest || 0) : (t.toAmount ?? t.amount), A.currency);
+    return { id: c.id, name: A ? (split ? `Interest on ${A.name}` : `Payments to ${A.name}`) : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
   });
   const all = [...costs, ...pays], tInc = sum(inc.map(x => x.amt)), tCost = sum(all.map(x => x.amt));
   return { inc, costs: all, tInc, tCost, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
@@ -1508,6 +1607,133 @@ function usageContext() {
 const flagOf = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(ch => 127397 + ch.charCodeAt(0))) : '🌐';
 const regionName = cc => { if (!cc || cc === '??') return 'Unknown'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc; } catch { return cc; } };
 const cityOfTz = tz => (tz || '').split('/').pop().replace(/_/g, ' ') || 'Unknown';
+
+
+/* ---------- Loans: split each payment into interest and principal ---------- */
+const LOAN_FREQ = { weekly: [52, 'Every week'], biweekly: [26, 'Every two weeks'], semimonthly: [24, 'Twice a month'], monthly: [12, 'Every month'] };
+function loanTermsByTerm(a) {
+  const L = a && a.loan; if (!L || !(Number(L.payment) > 0) || !(Number(L.termMonths) > 0)) return null;
+  const per = (LOAN_FREQ[L.freq] || LOAN_FREQ.monthly)[0], n = Math.round(Number(L.termMonths) * per / 12), P = Number(L.payment);
+  let r, principal;
+  if (L.basis === 'rate') {
+    if (!(Number(L.rate) >= 0)) return null;
+    r = Number(L.rate) / 100 / per; principal = r > 0 ? P * (1 - (1 + r) ** -n) / r : P * n;
+  } else {
+    const ti = Number(L.totalInterest); if (!(ti >= 0)) return null;
+    principal = P * n - ti; if (!(principal > 0)) return null;
+    if (ti < 0.005) r = 0;
+    else { let lo = 1e-10, hi = 0.5; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2, pv = P * (1 - (1 + m) ** -n) / m; if (pv > principal) lo = m; else hi = m; } r = (lo + hi) / 2; }
+  }
+  return { P, n, per, r, principal: round2(principal), annual: r * per * 100, effective: ((1 + r) ** per - 1) * 100, totalInterest: round2(P * n - principal), paidBefore: Math.max(0, Math.round(Number(L.paidBefore) || 0)) };
+}
+function loanSplitsByTerm(a) {
+  const T = loanTermsByTerm(a); if (!T) return null;
+  let bal = T.principal; const r = T.r;
+  for (let k = 0; k < T.paidBefore && bal > 0.005; k++) bal -= T.P - bal * r;
+  const pays = S.txns.filter(t => t.type === 'transfer' && t.status !== 'review' && t.toAccountId === a.id).sort((x, y) => x.date.localeCompare(y.date) || (x.createdAt || 0) - (y.createdAt || 0));
+  const map = new Map(); let intPaid = 0, prinPaid = 0;
+  for (const t of pays) {
+    const amt = Number(t.toAmount ?? t.amount) || 0, i = Math.max(0, Math.min(amt, bal * r)), p = amt - i;
+    bal = Math.max(0, bal - p); intPaid += i; prinPaid += p;
+    map.set(t.id, { interest: i, principal: p, balance: bal });
+  }
+  const made = T.paidBefore + pays.length, left = Math.max(0, T.n - made);
+  let b2 = bal, futureInt = 0; for (let k = 0; k < left && b2 > 0.005; k++) { const i = b2 * r; futureInt += i; b2 -= T.P - i; }
+  const last = pays.length ? pays[pays.length - 1].date : null;
+  return { T, map, intPaid, prinPaid, owed: bal, made, left, futureInt, lastPay: last, payoff: last ? addDays(last, Math.round(left * 365.25 / T.per)) : null };
+}
+
+/* Loan agreements like Scotiabank's: interest charged daily on the unpaid balance (annual rate ÷ 365, or 366 in a leap year),
+   each payment paying interest first and then principal. */
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const LOAN_DAYS = { weekly: 7, biweekly: 14 };
+const loanNext = (d, freq) => LOAN_DAYS[freq] ? addDays(d, LOAN_DAYS[freq]) : freq === 'semimonthly' ? addDays(d, 15) : addMonths(d, 1);
+function accrued(bal, d0, d1, R) {
+  if (!(d1 > d0) || !(bal > 0) || !(R > 0)) return 0;
+  let i = 0, a = d0;
+  while (a < d1) { const y = Number(a.slice(0, 4)), ye = `${y + 1}-01-01`, b = d1 < ye ? d1 : ye; i += bal * R * daysBetween(a, b) / (isLeap(y) ? 366 : 365); a = b; }
+  return i;
+}
+function loanPayments(a) { return S.txns.filter(t => t.type === 'transfer' && t.status !== 'review' && t.toAccountId === a.id).sort((x, y) => x.date.localeCompare(y.date) || (x.createdAt || 0) - (y.createdAt || 0)); }
+function loanRun(principal, P, freq, start, first, R) {
+  let bal = principal, prev = start, d = first, tot = 0; const rows = [];
+  while (bal > 0.005 && rows.length < 3000) {
+    const i = accrued(bal, prev, d, R), pay = Math.min(P, bal + i);
+    if (pay <= i + 1e-9 && rows.length > 2) return { rows, tot: Infinity };  // the payment never reduces the loan
+    bal = bal + i - pay; tot += i; rows.push({ d, pay, i, bal }); prev = d; d = loanNext(d, freq);
+  }
+  return { rows, tot };
+}
+const _loanCache = new Map();
+function loanTerms(a) {
+  const L = a && a.loan; if (!L) return null;
+  if (!(Number(L.principal) > 0)) return loanTermsByTerm(a);
+  const P = Number(L.payment), principal = Number(L.principal), freq = LOAN_FREQ[L.freq] ? L.freq : 'monthly';
+  const fp = loanPayments(a)[0];
+  const first = L.first || (fp ? fp.date : null); if (!(P > 0) || !first) return null;
+  const start = L.start || (LOAN_DAYS[freq] ? addDays(first, -LOAN_DAYS[freq]) : addMonths(first, -1));
+  const key = JSON.stringify([principal, P, freq, start, first, L.basis, L.rate, L.totalInterest]);
+  let run = _loanCache.get(key);
+  if (!run) {
+    let R;
+    if (L.basis === 'rate') { R = Number(L.rate) / 100; if (!(R >= 0)) return null; }
+    else {
+      const ti = Number(L.totalInterest); if (!(ti >= 0)) return null;
+      let lo = 0, hi = 1; if (loanRun(principal, P, freq, start, first, hi).tot < ti) return null;
+      for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (loanRun(principal, P, freq, start, first, m).tot < ti) lo = m; else hi = m; }
+      R = (lo + hi) / 2;
+    }
+    const r = loanRun(principal, P, freq, start, first, R); if (!isFinite(r.tot)) return null;
+    run = { R, rows: r.rows, tot: r.tot }; _loanCache.set(key, run);
+  }
+  const per = LOAN_FREQ[freq][0];
+  return { daily: true, P, principal, freq, per, start, first, R: run.R, annual: run.R * 100, effective: ((1 + run.R / 365) ** 365 - 1) * 100, rows: run.rows, n: run.rows.length, totalInterest: round2(run.tot), final: run.rows[run.rows.length - 1], paidBefore: Math.max(0, Math.round(Number(L.paidBefore) || 0)) };
+}
+function loanSplits(a) {
+  const T = loanTerms(a); if (!T) return null;
+  if (!T.daily) return loanSplitsByTerm(a);
+  let bal = T.principal, prev = T.start;
+  for (let k = 0; k < T.paidBefore && k < T.rows.length; k++) { bal = T.rows[k].bal; prev = T.rows[k].d; }
+  const pays = loanPayments(a), map = new Map(); let intPaid = 0, prinPaid = 0;
+  for (const t of pays) {
+    const amt = Number(t.toAmount ?? t.amount) || 0, i = t.date > prev ? accrued(bal, prev, t.date, T.R) : 0, p = amt - i;
+    bal = Math.max(0, bal - p); intPaid += i; prinPaid += p; if (t.date > prev) prev = t.date;
+    map.set(t.id, { interest: i, principal: p, balance: bal });
+  }
+  const made = T.paidBefore + pays.length, lastPay = pays.length ? pays[pays.length - 1].date : null;
+  let b2 = bal, last = prev, d = lastPay || T.paidBefore ? loanNext(prev, T.freq) : T.first, futureInt = 0, left = 0;
+  while (b2 > 0.005 && left < 3000) { const i = accrued(b2, last, d, T.R), pay = Math.min(T.P, b2 + i); if (pay <= i) break; b2 = b2 + i - pay; futureInt += i; left++; last = d; d = loanNext(d, T.freq); }
+  const expected = T.rows.filter(r => r.d <= today()).length;
+  return { T, map, intPaid, prinPaid, owed: bal, made, left, futureInt, lastPay, payoff: left ? last : lastPay, expected };
+}
+/* Loan payments are booked the way a lender books them: the interest part is spending (filed under the loan's
+   interest category), and only the principal part comes off the loan. Worked out from the loan details and kept until the data changes. */
+var _loanInt = null;
+function loanInterestMap() {
+  if (_loanInt) return _loanInt;
+  const m = new Map(); _loanInt = m;
+  for (const a of S.accounts) {
+    if (!['loan', 'mortgage'].includes(a.type) || !a.loan) continue;
+    let L = null; try { L = loanSplits(a); } catch (e) { console.error(e); }
+    if (L) for (const [id, x] of L.map) if (x.interest > 0) m.set(id, x.interest);
+  }
+  return m;
+}
+function loanInt(t) { return t && t.type === 'transfer' && t.status !== 'review' && S.accounts.length ? (loanInterestMap().get(t.id) || 0) : 0; }
+function loanIntCat(B) { const id = B && B.loan && B.loan.interestCat; return id && CAT.has(id) ? id : '_lint'; }
+/* The entry that set the loan up (Manager and similar apps record a loan as one transfer to the car or house) */
+function loanSetupFix(a, L) {
+  const pays = new Set(loanPayments(a).map(t => t.id));
+  const others = S.txns.filter(t => !pays.has(t.id) && (t.accountId === a.id || t.toAccountId === a.id));
+  const books = -(valuesAt(today()).get(a.id) || 0), gap = round2(books - L.owed);
+  if (Math.abs(gap) < 1) return null;
+  if (others.length === 1 && others[0].type === 'transfer' && others[0].accountId === a.id) {
+    const t = others[0], to = round2(Number(t.amount) - gap);
+    if (Math.abs(to - L.T.principal) <= 1) return { kind: 'txn', t, to: L.T.principal, gap };
+  }
+  if (!others.length && Math.abs(Math.abs(Number(a.opening) || 0) - gap - L.T.principal) <= 1) return { kind: 'opening', to: L.T.principal, gap };
+  return null;
+}
 /* =====================================================================
    SCREENS (part 1) · shell, home, transactions, accounts, review
    ===================================================================== */
@@ -1559,7 +1785,7 @@ function renderShell() {
 function renderBanner() {
   const el = $('#banner'); if (!el) return;
   const parts = [];
-  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">You’re exploring with sample data. Try anything: add, import, edit. ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
+  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">You’re exploring with sample data for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button>. Try anything: add, import, edit. ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
 }
@@ -1599,11 +1825,13 @@ function mkChart(id, cfgFn) {
     Chart.defaults.color = cssv('--ink3');
     Chart.defaults.borderColor = cssv('--hair2');
     if (charts[id]) charts[id].destroy();
-    const cfg = cfgFn();
-    cfg.options = cfg.options || {};
-    cfg.options.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 500 };
-    charts[id] = new Chart(el, cfg);
-  }).catch(() => { const el = document.getElementById(id); if (el && el.parentElement) el.parentElement.innerHTML = '<p class="faint small">Charts need an internet connection to load.</p>'; });
+    try {
+      const cfg = cfgFn();
+      cfg.options = cfg.options || {};
+      cfg.options.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 500 };
+      charts[id] = new Chart(el, cfg);
+    } catch (e) { console.error('Chart', id, e); if (el.parentElement) el.parentElement.innerHTML = '<p class="faint small">This chart couldn’t be drawn. Please let the person who runs Sika know.</p>'; }
+  }, () => { const el = document.getElementById(id); if (el && el.parentElement) el.parentElement.innerHTML = '<p class="faint small">Charts need an internet connection to load.</p>'; });
 }
 function countUp(el, target) {
   if (!el) return;
@@ -1618,8 +1846,10 @@ function countUp(el, target) {
 /* ---------- Shared pieces ---------- */
 function defaultAccount() {
   const usage = new Map(); for (const t of S.txns) if (t.source === 'manual') usage.set(t.accountId, (usage.get(t.accountId) || 0) + 1);
-  const act = S.accounts.filter(a => !a.archived);
-  return (act.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0] || act[0] || {}).id;
+  const act = S.accounts.filter(a => !a.archived), liquid = act.filter(isLiquid);
+  const used = new Map(); for (const t of S.txns) used.set(t.accountId, (used.get(t.accountId) || 0) + 1);
+  const pool = liquid.length ? liquid : act;  // with no manual entries yet, prefer the bank or cash account used most
+  return (pool.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0) || (used.get(b.id) || 0) - (used.get(a.id) || 0))[0] || act[0] || {}).id;
 }
 const catOptionsFor = (sel, dir) => {
   const main = dir === 'in' ? 'income' : 'expense', other = main === 'income' ? 'expense' : 'income';
@@ -1635,12 +1865,17 @@ function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = tr
   if (t.type === 'transfer') {
     icon = '⇄'; color = '#868E96'; title = t.payee && t.payee !== 'Transfer' ? t.payee : 'Transfer';
     sub = `${esc(A ? A.name : 'Unknown')} to ${esc(B ? B.name : 'Unknown')}`;
+    const li = loanInt(t); if (li && B) sub += `, of which ${money(li, B.currency)} interest`;
     if (forAcc && forAcc === t.toAccountId) amt = money(t.toAmount ?? t.amount, B && B.currency, { sign: true, cls: 'pos' });
     else if (forAcc) amt = money(-t.amount, A && A.currency);
     else amt = money(t.amount, A && A.currency);
   } else if (t.type === 'adjust') {
     icon = '⚖️'; color = '#B88A2E'; title = t.payee || (t.equity ? EQUITY[t.equity].label : 'Balance update'); sub = (t.equity && EQUITY[t.equity] ? EQUITY[t.equity].label + (showAcc && A ? ', ' : '') : '') + (showAcc || !t.equity ? esc(A ? A.name : '') : '');
     amt = money(t.amount, A && A.currency, { sign: true, cls: t.amount >= 0 ? 'pos' : '' });
+  } else if (isSplit(t)) {
+    icon = '✂️'; color = '#7048E8'; title = t.payee && t.payee !== 'Split' ? t.payee : 'Split transaction';
+    sub = `Split: ${esc(t.splits.map(splitName).join(' + '))}${showAcc && A ? ', ' + esc(A.name) : ''}`;
+    amt = t.type === 'income' ? money(t.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-t.amount, A && A.currency);
   } else {
     const c = catOf(t.categoryId || (t.type === 'income' ? '_uin' : '_uex'));
     icon = c.icon; color = c.color; title = t.payee || c.name;
@@ -1696,7 +1931,7 @@ VIEWS.home = () => {
   const fBud = flows(monthStart(t), monthEnd(t));
   const buds = S.budgets.filter(b => CAT.has(b.categoryId) && CAT.get(b.categoryId).kind === 'expense').map(b => ({ b, spent: fBud.byCat.get(b.categoryId) || 0 })).sort((x, y) => y.spent / y.b.amount - x.spent / x.b.amount).slice(0, 4);
   const up = upcoming(14).slice(0, 5);
-  const accRows = p.rows.filter(r => !r.a.archived).sort((a, b) => Math.abs(b.base) - Math.abs(a.base)).slice(0, 6);
+  const accRows = p.rows.filter(r => !r.a.archived).sort((a, b) => Math.abs(b.base) - Math.abs(a.base)).slice(0, 6).sort((x, y) => byName(x.a, y.a));
   const recent = S.txns.filter(x => x.date <= t).sort(byRecent).slice(0, 6);
   const ins = insights(p, m, hs);
 
@@ -1762,7 +1997,7 @@ function insights(p, m, hs) {
   if (hs.enough) out.push({ icon: '🛟', color: '#0C8599', text: `Your available cash covers about ${hs.runway >= 24 ? 'two years or more' : esc(hs.runway.toFixed(1)) + ' months'} of your usual spending.` });
   if (cur.inc > 0) out.push({ icon: cur.net >= 0 ? '🌱' : '⚠️', color: cur.net >= 0 ? '#1E7D57' : '#B3364D', text: cur.net >= 0 ? `You’ve kept ${pct(cur.rate)} of this month’s income so far.` : `You’ve spent ${money(-cur.net)} more than came in this month.` });
   const cards = S.accounts.filter(a => a.type === 'credit_card' && Number(a.limit) > 0 && !a.archived);
-  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits. ${high ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
+  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits, with ${money(Math.max(0, lim - owed))} still available to spend. ${high ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
   const st = streak(); if (st >= 2) out.push({ icon: '🔥', color: '#E8590C', text: `You’ve logged spending ${st} days in a row. Keep the streak going.` });
   if (missingFx.size) out.push({ icon: '💱', color: '#B88A2E', text: `Add an exchange rate for ${esc([...missingFx].join(', '))} in Settings so your totals include it.` });
   return out;
@@ -1778,59 +2013,155 @@ function upRow(r, d) {
   const amt = r.type === 'income' ? money(r.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-r.amount, A && A.currency);
   return `<button class="row" data-act="edit-rec" data-id="${r.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(r.name)}</span><span class="row-s">${fmtDay(d)}${r.auto ? '' : ', reminder only'}</span></span><span class="row-a">${amt}</span></button>`;
 }
+/* What you can still spend on a credit card: its limit minus what you owe (null when no limit is set) */
+function cardAvail(a, val = balanceOf(a)) { if (a.type !== 'credit_card' || !(Number(a.limit) > 0)) return null; const owed = Math.max(0, -val); return { limit: Number(a.limit), owed, avail: round2(Number(a.limit) - owed) }; }
 function accRow(a, r) {
   const m = acctMeta(a.type);
-  return `<a class="row" href="#account-${a.id}"><span class="bub" style="--c:${m.color}">${m.icon}</span><span class="row-m"><span class="row-t">${esc(a.name)}</span><span class="row-s">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}</span></span><span class="row-a">${money(owedOrHave(a, r.val), a.currency)}${a.currency !== base() ? `<small>${money(owedOrHave(a, r.base))}</small>` : ''}</span></a>`;
+  return `<a class="row" href="#account-${a.id}"><span class="bub" style="--c:${m.color}">${m.icon}</span><span class="row-m"><span class="row-t">${esc(a.name)}</span><span class="row-s">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}${(c => c ? ` · <b class="${c.avail < 0 ? 'neg' : 'pos'}">${c.avail < 0 ? money(-c.avail, a.currency) + ' over limit' : money(c.avail, a.currency) + ' available'}</b>` : '')(cardAvail(a, r.val))}</span></span><span class="row-a">${money(owedOrHave(a, r.val), a.currency)}${a.currency !== base() ? `<small>${money(owedOrHave(a, r.base))}</small>` : ''}</span></a>`;
 }
 
 /* ---------- Transactions ---------- */
 const F = { q: '', month: '', acc: '', cat: '', type: '', limit: 150 };
 function filteredTxns() {
+  if (F.acc && !ACC.has(F.acc)) F.acc = '';  // the filtered account was deleted: show all accounts again
+  if (F.cat && !CAT.has(F.cat)) F.cat = '';
   const q = F.q.trim().toLowerCase(), qn = parseAmount(F.q);
   return S.txns.filter(t => {
     if (F.month && monthKey(t.date) !== F.month) return false;
     if (F.acc && t.accountId !== F.acc && t.toAccountId !== F.acc) return false;
-    if (F.cat && t.categoryId !== F.cat) return false;
+    if (F.cat && t.categoryId !== F.cat && !(t.splits || []).some(p => p.categoryId === F.cat) && !(loanInt(t) && loanIntCat(ACC.get(t.toAccountId)) === F.cat)) return false;
     if (F.type === 'review') { if (t.status !== 'review') return false; } else if (F.type && t.type !== F.type) return false;
-    if (q) { const hay = [t.payee, t.note, t.raw, catOf(t.categoryId).name].join(' ').toLowerCase(); if (!hay.includes(q) && !(qn > 0 && Math.abs(t.amount - qn) < 0.01)) return false; }
+    if (q) { const hay = [t.payee, t.note, t.raw, isSplit(t) ? t.splits.map(splitName).join(' ') : catOf(t.categoryId).name].join(' ').toLowerCase(); const amts = [t.amount, t.toAmount, ...(t.splits || []).map(p => p.amount)].map(x => Math.abs(Number(x) || 0)); if (!hay.includes(q) && !(Math.abs(qn) > 0 && amts.some(x => Math.abs(x - Math.abs(qn)) < 0.01))) return false; }
     return true;
   }).sort(byRecent);
+}
+/* Selecting many transactions: change their account or category, or delete them, in one go */
+let TXSEL = null;
+const selRow = t => txRow(t, { showDate: false }).replace('<button class="row" data-act="edit-txn"', `<button class="row selmode${TXSEL.has(t.id) ? ' on' : ''}" data-act="sel-txn" aria-pressed="${TXSEL.has(t.id)}"`).replace('<span class="bub"', `<span class="ck" aria-hidden="true">${ic('check', 14)}</span><span class="bub"`);
+function drawSelBar(list = filteredTxns()) {
+  const bar = $('#tx-bar'); if (!bar) return;
+  if (!TXSEL) { bar.innerHTML = ''; return; }
+  const n = TXSEL.size, dis = n ? '' : 'disabled';
+  bar.innerHTML = `<div class="selbar" role="region" aria-label="Selected transactions"><b>${plural(n, 'transaction')} selected</b>
+    ${list.length ? `<button class="link small" data-act="sel-all">Select all ${list.length} that match the filters</button>` : ''}${n ? '<button class="link small" data-act="sel-none">Clear</button>' : ''}
+    <span class="grow"></span><button class="btn sm ghost" data-act="bulk-acc" ${dis}>${ic('wallet', 16)}Change account</button><button class="btn sm ghost" data-act="bulk-cat" ${dis}>${ic('tag', 16)}Change category</button><button class="btn sm ghost dl" data-act="bulk-del" ${dis}>${ic('trash', 16)}Delete</button></div>`;
+}
+function bulkAccount() {
+  const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
+  const used = new Map(); for (const t of list) for (const id of [t.accountId, t.toAccountId]) if (id && ACC.has(id)) used.set(id, (used.get(id) || 0) + 1);
+  const from0 = F.acc && used.has(F.acc) ? F.acc : [...used].sort((x, y) => y[1] - x[1])[0][0];
+  const opts = (ids, sel) => ids.map(id => { const a = ACC.get(id); return `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(a.name)}${used.has(id) ? ` (${used.get(id)})` : ''}</option>`; }).join('');
+  openModal(`${sheetHead(`Change account for ${plural(list.length, 'transaction')}`)}<div class="sheet-b">
+    <p class="small muted">Sika swaps one account for another on every selected transaction, on whichever side it appears. For a transfer, that’s the “from” or the “to” account.</p>
+    <label class="field"><span>Replace this account</span><select id="ba-from">${opts([...used.keys()], from0)}</select></label>
+    <label class="field"><span>With</span><select id="ba-to"><option value="">Choose an account</option>${opts(S.accounts.filter(a => !a.archived).map(a => a.id), '')}</select></label>
+    <div class="notice info small" id="ba-prev"></div><p class="err" id="ba-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-save>Change account</button></div>`, {
+    onMount: (s, close) => {
+      const plan = () => {
+        const from = s.querySelector('#ba-from').value, to = s.querySelector('#ba-to').value, out = []; let self = 0, cur = 0, none = 0;
+        for (const t of list) {
+          if (t.accountId !== from && t.toAccountId !== from) { none++; continue; }
+          if (!to) continue;
+          const c = { ...t }; if (c.accountId === from) c.accountId = to; if (c.toAccountId === from) c.toAccountId = to;
+          if (c.type === 'transfer' && c.accountId === c.toAccountId) { self++; continue; }
+          if (ACC.get(from).currency !== ACC.get(to).currency) { cur++; continue; }
+          out.push(c);
+        }
+        return { from, to, out, self, cur, none };
+      };
+      const prev = () => { const x = plan(), F2 = ACC.get(x.from), T2 = ACC.get(x.to);
+        s.querySelector('#ba-prev').innerHTML = `${ic('check', 18)}<span>${x.to ? `<b>${plural(x.out.length, 'transaction')}</b> will use <b>${esc(T2.name)}</b> instead of <b>${esc(F2.name)}</b>.` : 'Choose the account to use instead.'}${x.none ? ` ${plural(x.none, 'selected transaction')} ${x.none === 1 ? 'doesn’t' : 'don’t'} involve ${esc(F2.name)} and won’t change.` : ''}${x.self ? ` ${plural(x.self, 'transfer')} would go from an account to itself, so ${x.self === 1 ? 'it’s' : 'they’re'} skipped.` : ''}${x.cur ? ` ${x.cur} skipped because the accounts use different currencies.` : ''}</span>`; };
+      s.addEventListener('change', prev); prev();
+      s.querySelector('[data-save]').onclick = async () => {
+        const x = plan(); if (!x.to) { s.querySelector('#ba-err').textContent = 'Choose the account to use instead.'; return; }
+        if (!x.out.length) { s.querySelector('#ba-err').textContent = 'Nothing to change with these choices.'; return; }
+        close(); await save('txn', x.out); TXSEL.clear(); toast(`${plural(x.out.length, 'transaction')} moved to ${ACC.get(x.to).name}`); drawTxList();
+      };
+    },
+  });
+}
+function bulkCategory() {
+  const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
+  const ok = list.filter(t => (t.type === 'income' || t.type === 'expense' || t.type === 'adjust') && !isSplit(t) && Math.abs(moveOf(t)) >= 0.005), skip = list.length - ok.length;
+  if (!ok.length) { toast('Transfers and splits keep their own types. Open one to change it.', 'warn', 6000); return; }
+  const nIn = ok.filter(t => moveOf(t) > 0).length, nOut = ok.length - nIn;
+  // What each selected entry becomes. Money in stays money in and money out stays money out; only its label changes.
+  const retype = (t, choice) => {
+    const v = moveOf(t), base = { ...t, status: 'posted', flag: null, suggestion: null };
+    if (String(choice).startsWith('eq:')) {
+      const kind = choice === 'eq:auto' ? (v > 0 ? 'capital' : 'drawings') : choice.slice(3);
+      if ((kind === 'capital' && v < 0) || (kind === 'drawings' && v > 0)) return null;
+      return { ...base, type: 'adjust', amount: round2(v), equity: kind, categoryId: null };
+    }
+    const c = CAT.get(choice); if (!c) return null;
+    return c.kind === 'income' ? { ...base, type: 'income', amount: round2(v), categoryId: choice, equity: null } : { ...base, type: 'expense', amount: round2(-v), categoryId: choice, equity: null };
+  };
+  openModal(`${sheetHead(`Change category or type for ${plural(ok.length, 'transaction')}`)}<div class="sheet-b">
+    <p class="small muted">${plural(nIn, 'entry', 'entries')} brought money in and ${plural(nOut, 'entry', 'entries')} took money out. Each keeps its direction and amount, so no balance changes. Balance updates can be filed here too.</p>
+    <label class="field"><span>File them under</span><select id="bc-cat"><option value="">Choose</option>
+      <optgroup label="Equity (not income or spending)"><option value="eq:auto">⚖️ Capital introduced for money in, Drawings for money out</option><option value="eq:capital">⚖️ Capital introduced (money in only)</option><option value="eq:drawings">⚖️ Drawings (money out only)</option></optgroup>${catOptions()}</select></label>
+    <div class="notice info small" id="bc-prev"></div>
+    <p class="small muted">A spending category on money in records it as a refund that reduces that spending. A money-in category on money out reduces that income.${skip ? ` ${plural(skip, 'transfer or split', 'transfers or splits')} in your selection ${skip === 1 ? 'stays' : 'stay'} as ${skip === 1 ? 'it is' : 'they are'}.` : ''} Anything waiting in Review is posted.</p><p class="err" id="bc-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-save>Change</button></div>`, {
+    onMount: (s, close) => {
+      const plan = () => { const ch = s.querySelector('#bc-cat').value; if (!ch) return { ch, out: [], left: 0 }; const out = ok.map(t => retype(t, ch)).filter(Boolean); return { ch, out, left: ok.length - out.length }; };
+      const prev = () => { const x = plan(); s.querySelector('#bc-prev').innerHTML = `${ic('check', 18)}<span>${x.ch ? `<b>${plural(x.out.length, 'transaction')}</b> will change.${x.left ? ` ${plural(x.left, 'entry', 'entries')} going the other way ${x.left === 1 ? 'stays' : 'stay'} as ${x.left === 1 ? 'it is' : 'they are'}.` : ''}` : 'Choose where to file them.'}</span>`; };
+      s.querySelector('#bc-cat').addEventListener('change', prev); prev();
+      s.querySelector('[data-save]').onclick = async () => {
+        const x = plan(); if (!x.ch) { s.querySelector('#bc-err').textContent = 'Choose where to file them.'; return; }
+        if (!x.out.length) { s.querySelector('#bc-err').textContent = 'None of the selected entries go that way. Choose another option.'; return; }
+        const label = x.ch === 'eq:auto' ? 'capital and drawings' : x.ch === 'eq:capital' ? 'Capital introduced' : x.ch === 'eq:drawings' ? 'Drawings' : catOf(x.ch).name;
+        close(); await save('txn', x.out); TXSEL.clear(); toast(`${plural(x.out.length, 'transaction')} filed under ${label}`); drawTxList(); updatePending();
+      };
+    },
+  });
+}
+async function bulkDelete() {
+  const ids = [...TXSEL].filter(id => S.txns.some(t => t.id === id)); if (!ids.length) return;
+  if (!await ask(`Delete ${plural(ids.length, 'transaction')}?`, 'This can’t be undone. A transfer is one entry, so deleting it removes it from both accounts.', { ok: 'Delete', danger: true })) return;
+  await drop('txn', ids); TXSEL.clear(); toast(`${plural(ids.length, 'transaction')} deleted`); drawTxList(); updatePending();
 }
 function drawTxList() {
   const box = $('#txlist'); if (!box) return;
   const list = filteredTxns();
   let inc = 0, exp = 0;
-  for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'income') inc += toBase(t.amount, A.currency); if (t.type === 'expense') exp += toBase(t.amount, A.currency); }
+  for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) exp += toBase(li, B.currency); continue; } for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } }
+  drawSelBar(list);
   $('#tx-sum').innerHTML = list.length ? `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.` : '';
   if (!list.length) { box.innerHTML = emptyBox(S.txns.length ? 'Nothing matches' : 'No transactions yet', S.txns.length ? 'Try a different search or clear the filters.' : 'Add one with the plus button or import a statement.'); return; }
   let html = '', day = '';
-  for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += txRow(t, { showDate: false }); }
+  for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += TXSEL ? selRow(t) : txRow(t, { showDate: false }); }
   if (list.length > F.limit) html += `<div style="padding:14px 0;text-align:center"><button class="btn ghost" data-act="tx-more">Show more (${list.length - F.limit} left)</button></div>`;
   box.innerHTML = html;
 }
 VIEWS.activity = () => {
   const months = [...new Set(S.txns.map(t => monthKey(t.date)))].sort().reverse();
   after(() => {
+    if (F.acc && !ACC.has(F.acc)) F.acc = ''; if (F.cat && !CAT.has(F.cat)) F.cat = '';
     const bind = (id, k, ev = 'change') => { const el = $('#' + id); if (!el) return; el.value = F[k]; el.addEventListener(ev, () => { F[k] = el.value; F.limit = 150; drawTxList(); }); };
     bind('f-q', 'q', 'input'); bind('f-month', 'month'); bind('f-acc', 'acc'); bind('f-cat', 'cat'); bind('f-type', 'type');
     drawTxList();
   });
   return `<div class="page-h"><div><h1>Transactions</h1><p class="muted">Everything you’ve recorded or imported.</p></div>
-  <div class="hstack"><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
+  <div class="hstack"><button class="btn ghost" data-act="tx-select" aria-pressed="${TXSEL ? 'true' : 'false'}">${ic('check', 18)}${TXSEL ? 'Done selecting' : 'Select'}</button><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
   <div class="panel"><div class="ctl-row">
     <label class="field" style="flex:2;min-width:200px"><span>Search</span><input type="search" id="f-q" placeholder="Payee, note or amount"></label>
     <label class="field"><span>Month</span><select id="f-month"><option value="">All months</option>${months.map(k => `<option value="${k}">${fmtMonthLong(k)}</option>`).join('')}</select></label>
     <label class="field"><span>Account</span><select id="f-acc"><option value="">All accounts</option>${S.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Category</span><select id="f-cat"><option value="">All categories</option>${catOptions()}</select></label>
     <label class="field"><span>Show</span><select id="f-type"><option value="">Everything</option><option value="expense">Spending</option><option value="income">Money in</option><option value="transfer">Transfers</option><option value="adjust">Balance updates, capital and drawings</option><option value="review">Needs review</option></select></label>
-  </div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
+  </div><div id="tx-bar"></div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
 };
 
 /* ---------- Add / edit transaction ---------- */
 function txnForm(existing, preset = {}) {
   if (!S.accounts.some(a => !a.archived)) { toast('Add an account first, then record transactions in it.', 'warn'); accountForm(); return; }
   const isNew = !existing;
-  const t = existing ? { ...existing } : { id: uuid(), date: preset.date || today(), type: preset.type || 'expense', accountId: preset.accountId || S.ui.lastAcc || defaultAccount(), toAccountId: null, amount: '', toAmount: null, categoryId: null, payee: '', note: '', status: 'posted', source: 'manual', createdAt: Date.now() };
+  // Duplicating: start from a copy of another transaction, as a new entry you made yourself
+  const src = !existing && preset.copy ? preset.copy : null;
+  const fromCopy = src ? (({ id, raw, importId, cleared, flag, suggestion, why, status, source, createdAt, ...rest }) => ({ ...rest, splits: Array.isArray(rest.splits) ? rest.splits.map(p => ({ ...p })) : rest.splits }))(src) : null;
+  const t = existing ? { ...existing } : fromCopy ? { ...fromCopy, id: uuid(), status: 'posted', source: 'manual', createdAt: Date.now() } : { id: uuid(), date: preset.date || today(), type: preset.type || 'expense', accountId: preset.accountId || S.ui.lastAcc || defaultAccount(), toAccountId: null, amount: '', toAmount: null, categoryId: null, payee: '', note: '', status: 'posted', source: 'manual', createdAt: Date.now() };
   if (!ACC.has(t.accountId)) t.accountId = defaultAccount();
   if (t.type === 'adjust' && !t.equity) return adjustForm(t);
   if (t.type === 'adjust' && t.equity) { const v = Number(t.amount); t.type = v >= 0 ? 'income' : 'expense'; t.amount = round2(Math.abs(v)); t.categoryId = 'eq:' + t.equity; }
@@ -1842,7 +2173,8 @@ function txnForm(existing, preset = {}) {
   const review = t.status === 'review';
   const cameIn = !!existing && existing.type !== 'transfer' && signedOf(existing) > 0 && existing.type !== 'adjust';  // money that arrived in this account
   const homeAcc = t.accountId;
-  openModal(`${sheetHead(isNew ? 'Add transaction' : review ? 'Review transaction' : 'Edit transaction')}
+  openModal(`${sheetHead(src ? 'Duplicate transaction' : isNew ? 'Add transaction' : review ? 'Review transaction' : 'Edit transaction')}
+    ${src ? `<div class="notice info small" style="margin:0 0 4px">${ic('copy', 18)}<span>A copy of <b>${esc(src.payee || 'the transaction')}</b> (${fmtDate(src.date)}). Change anything you need, then add it. The original stays as it is.</span></div>` : ''}
   <form class="sheet-b" id="txf" novalidate>
     ${review && t.raw ? `<div class="notice info small">${ic('file', 18)}<span>From your statement: <b>${esc(t.raw)}</b></span></div>` : ''}
     <div class="seg" id="tf-type" role="group" aria-label="Type">${[['expense', 'Spent'], ['income', 'Money in'], ['transfer', 'Transfer']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>
@@ -1854,11 +2186,16 @@ function txnForm(existing, preset = {}) {
     </div>
     <label class="field" id="tf-toamt-w" hidden><span id="tf-toamt-l">Amount received</span><input id="tf-toamt" inputmode="decimal" value="${t.toAmount ?? ''}"><small>These accounts use different currencies. Enter what arrived.</small></label>
     <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small></div>
+    <button type="button" class="link small split-on" id="tf-split-on">${ic('split', 15)} Split across several categories</button>
+    <div class="field" id="tf-split-w" hidden><span>Split across categories</span><small>Share this amount between categories, for example part groceries and part phone bill. Each line can also be a “reduces” choice, drawings or capital.</small>
+      <div id="tf-split-rows" class="split-rows"></div>
+      <div class="split-foot"><button type="button" class="btn sm ghost" id="tf-split-add">${ic('plus', 15)}Add a line</button><span class="small" id="tf-split-left" aria-live="polite"></span></div>
+      <button type="button" class="link small" id="tf-split-off" style="align-self:flex-start">Use one category instead</button></div>
     <label class="field"><span id="tf-payee-l">Paid to</span><input id="tf-payee" list="tf-payees" autocomplete="off" value="${esc(t.payee || '')}" placeholder="Shop, person or source"><datalist id="tf-payees">${payees.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="field"><span>Note (optional)</span><input id="tf-note" value="${esc(t.note || '')}"></label>
     <p class="err" id="tf-err"></p>
   </form>
-  <div class="sheet-f">${!isNew ? `<button class="btn quiet left" type="button" data-del>${ic('trash', 18)}Delete</button>` : ''}${isNew ? `<button class="btn ghost" type="button" data-again>Save and add another</button>` : ''}<button class="btn" type="button" data-save>${review ? 'Post transaction' : isNew ? 'Add transaction' : 'Save changes'}</button></div>`, {
+  <div class="sheet-f">${!isNew ? `<button class="btn quiet left" type="button" data-del>${ic('trash', 18)}Delete</button>` : ''}${isNew ? `<button class="btn ghost" type="button" data-again>${src ? 'Save and duplicate again' : 'Save and add another'}</button>` : `<button class="btn ghost" type="button" data-dup>${ic('copy', 18)}Duplicate</button>`}<button class="btn" type="button" data-save>${review ? 'Post transaction' : isNew ? 'Add transaction' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
       let type = t.type, cat = t.categoryId, suggested = t.suggestion || null;
       const q = id => s.querySelector('#' + id);
@@ -1878,6 +2215,28 @@ function txnForm(existing, preset = {}) {
         if (note && cat && String(cat).startsWith('eq:')) note.textContent = cat === 'eq:capital' ? 'Recorded as capital introduced: it raises your capital in equity and is not counted as income.' : 'Recorded as drawings: it reduces your capital in equity and is not counted as spending.';
         else if (note) note.textContent = cat && CAT.has(cat) && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
       };
+      const splitSrc = isSplit(existing) ? existing : isSplit(src) ? src : null;
+      let splitMode = !!splitSrc || (!!preset.split && t.type !== 'transfer');
+      let parts = splitSrc ? splitSrc.splits.map(p => ({ cat: p.equity ? 'eq:' + p.equity : (p.categoryId || ''), amt: String(p.amount) })) : [];
+      if (splitMode && !parts.length) parts = [{ cat: cat || t.suggestion || '', amt: '' }, { cat: '', amt: '' }];
+      const curOf = () => { const A = ACC.get(q('tf-acc').value); return A ? A.currency : base(); };
+      const splitLeft = () => round2((parseAmount(q('tf-amt').value) || 0) - sum(parts.map(p => parseAmount(p.amt) || 0)));
+      const sumSplit = () => {
+        if (!splitMode) return;
+        const total = parseAmount(q('tf-amt').value) || 0, left = splitLeft(), cur = curOf();
+        q('tf-split-left').innerHTML = !(total > 0) ? 'Enter the total amount first'
+          : Math.abs(left) < 0.005 ? `<span class="pos">${ic('check', 14)} All ${money(total, cur)} assigned</span>`
+          : left > 0 ? `${money(left, cur)} left to assign · <button type="button" class="link small" id="tf-split-fill">Put it on the last line</button>`
+          : `<span class="neg">${money(-left, cur)} more than the total</span>`;
+      };
+      const drawSplit = () => {
+        const on = splitMode && type !== 'transfer';
+        q('tf-split-w').hidden = !on; q('tf-split-on').hidden = on || type === 'transfer'; q('tf-cat-w').hidden = on || type === 'transfer';
+        if (!on) return;
+        const dir = type === 'income' ? 'in' : 'out';
+        q('tf-split-rows').innerHTML = parts.map((p, i) => `<div class="split-row"><select data-sc="${i}" aria-label="Category for line ${i + 1}"><option value="">Choose a category</option>${catOptionsFor(p.cat, dir)}</select><input data-sa="${i}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(p.amt)}" aria-label="Amount for line ${i + 1}"><button type="button" class="dp-nav" data-sx="${i}" aria-label="Remove line ${i + 1}" ${parts.length <= 2 ? 'disabled' : ''}>×</button></div>`).join('');
+        sumSplit();
+      };
       const refresh = () => {
         q('tf-type').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === type));
         q('tf-type').className = 'seg ' + (type === 'expense' ? 'exp' : type === 'income' ? 'inc' : '');
@@ -1889,11 +2248,22 @@ function txnForm(existing, preset = {}) {
         q('tf-payee-l').textContent = type === 'income' ? 'Received from' : type === 'transfer' ? 'Description' : 'Paid to';
         const diff = type === 'transfer' && A && B && A.currency !== B.currency;
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
-        drawChips();
+        drawChips(); drawSplit();
       };
       q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense';
-        if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; refresh(); });
+        if (existing && existing.type === 'transfer' && type !== 'transfer') { const dest = type === 'income' ? existing.toAccountId : existing.accountId; if (dest && [...q('tf-acc').options].some(o => o.value === dest)) q('tf-acc').value = dest; }  // money in lands in the To account; money out leaves the From account
+        if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; parts.forEach(p => { if (String(p.cat).startsWith('eq:')) p.cat = ''; }); refresh(); });
       chips.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; drawChips(); });
+      q('tf-split-on').addEventListener('click', () => { splitMode = true; if (!parts.length) parts = [{ cat: cat || '', amt: q('tf-amt').value || '' }, { cat: '', amt: '' }]; drawSplit(); const f = q('tf-split-rows').querySelector('[data-sa="0"]'); if (f) f.focus(); });
+      q('tf-split-off').addEventListener('click', () => { splitMode = false; const first = parts.find(p => p.cat); if (first && !cat) cat = first.cat; drawChips(); drawSplit(); });
+      q('tf-split-add').addEventListener('click', () => { const left = splitLeft(); parts.push({ cat: '', amt: left > 0 ? String(left) : '' }); drawSplit(); const sl = q('tf-split-rows').querySelector(`[data-sc="${parts.length - 1}"]`); if (sl) sl.focus(); });
+      q('tf-split-w').addEventListener('input', e => { const i = e.target.dataset.sa; if (i != null) { parts[+i].amt = e.target.value; sumSplit(); } });
+      q('tf-split-w').addEventListener('change', e => { const i = e.target.dataset.sc; if (i != null) parts[+i].cat = e.target.value; });
+      q('tf-split-w').addEventListener('click', e => {
+        const x = e.target.closest('[data-sx]'); if (x && parts.length > 2) { parts.splice(+x.dataset.sx, 1); drawSplit(); return; }
+        if (e.target.closest('#tf-split-fill')) { const last = parts[parts.length - 1]; last.amt = String(round2((parseAmount(last.amt) || 0) + splitLeft())); drawSplit(); }
+      });
+      q('tf-amt').addEventListener('input', sumSplit);
       sel.addEventListener('change', () => { cat = sel.value || null; drawChips(); });
       q('tf-acc').addEventListener('change', refresh); q('tf-to').addEventListener('change', refresh);
       let tm; q('tf-payee').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => {
@@ -1908,21 +2278,36 @@ function txnForm(existing, preset = {}) {
         if (!(amt > 0)) { err.textContent = 'Enter an amount greater than zero.'; return; }
         const accountId = q('tf-acc').value, date = q('tf-date').value;
         // An imported line's direction is fixed by the bank: it can be re-filed, but not turned from money out into money in (or the reverse)
+        if (existing && existing.source === 'import' && existing.type === 'transfer' && type !== 'transfer') {
+          const now = type === 'income' ? 1 : -1, was = accountId === existing.toAccountId ? 1 : accountId === existing.accountId ? -1 : 0;
+          if (was && now !== was) { err.textContent = was < 0 ? `This money left ${ACC.get(accountId).name}, so it can't be money in there. Choose Spent, or keep it as a transfer.` : `This money came into ${ACC.get(accountId).name}, so it can't be spending there. Choose Money in, or keep it as a transfer.`; return; }
+        }
         if (existing && existing.source === 'import' && existing.type !== 'transfer' && type !== 'transfer' && accountId === homeAcc) {
           const was = existing.type === 'adjust' ? Math.sign(Number(existing.amount)) : Math.sign(signedOf(existing));
           const now = type === 'income' ? 1 : -1;
           if (was && now !== was) { err.textContent = was < 0 ? `Your bank shows this money going out of ${ACC.get(homeAcc).name}, so keep it as Spent. To reduce an income line, choose it under “Reduces money in from”.` : `Your bank shows this money coming into ${ACC.get(homeAcc).name}, so keep it as Money in. To reduce a spending line, choose it under “Reduces spending in”.`; return; }
         }
         if (!date) { err.textContent = 'Choose a date.'; return; }
-        const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null };
+        const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null, splits: null };
         if (type === 'transfer') {
           const to = q('tf-to').value;
           if (!to || to === accountId) { err.textContent = 'Choose a different account to move the money to.'; return; }
           if (cameIn && accountId === homeAcc) { err.textContent = `This money came into ${ACC.get(homeAcc).name}, so set it as the To account and choose where the money came from.`; return; }
           if (existing && existing.type !== 'transfer' && signedOf(existing) < 0 && to === homeAcc) { err.textContent = `This money left ${ACC.get(homeAcc).name}, so set it as the From account.`; return; }
           const A = ACC.get(accountId), B = ACC.get(to);
-          out.toAccountId = to; out.categoryId = null; out.toAmount = null;
+          out.toAccountId = to; out.categoryId = null; out.toAmount = null; out.equity = null;
           if (A.currency !== B.currency) { const ta = parseAmount(q('tf-toamt').value); if (!(ta > 0)) { err.textContent = `Enter the amount received in ${B.currency}.`; return; } out.toAmount = round2(ta); }
+        } else if (splitMode) {
+          const cur = ACC.get(accountId).currency;
+          const lines = parts.map(p => ({ cat: p.cat, amt: parseAmount(p.amt) })).filter(p => p.cat || p.amt > 0);
+          if (lines.length < 2) { err.textContent = 'A split needs at least two lines. Add another line, or use one category instead.'; return; }
+          if (lines.some(p => !p.cat)) { err.textContent = 'Choose a category for every line.'; return; }
+          if (lines.some(p => !(p.amt > 0))) { err.textContent = 'Enter an amount above zero on every line.'; return; }
+          const total = round2(sum(lines.map(p => p.amt))), diff = round2(amt - total);
+          if (Math.abs(diff) >= 0.005) { err.innerHTML = `The lines add up to ${money(total, cur)}, ${money(Math.abs(diff), cur)} ${diff > 0 ? 'less' : 'more'} than the total of ${money(amt, cur)}.`; return; }
+          Object.assign(out, { type, amount: round2(amt), categoryId: null, equity: null, toAccountId: null, toAmount: null,
+            splits: lines.map(p => String(p.cat).startsWith('eq:') ? { categoryId: null, equity: p.cat.slice(3), amount: round2(p.amt) } : { categoryId: p.cat, equity: null, amount: round2(p.amt) }) });
+          if (!out.payee) out.payee = 'Split';
         } else {
           if (!cat) { err.textContent = 'Pick a category.'; return; }
           out.toAccountId = null; out.toAmount = null; out.equity = null;
@@ -1947,10 +2332,11 @@ function txnForm(existing, preset = {}) {
         }
         toast(msg);
         renderView();
-        if (again) setTimeout(() => txnForm(null, { type, accountId, date }), 230);
+        if (again) setTimeout(() => (src ? txnForm(null, { copy: out }) : txnForm(null, { type, accountId, date })), 230);
       };
       s.querySelector('[data-save]').onclick = () => doSave(false);
       const ag = s.querySelector('[data-again]'); if (ag) ag.onclick = () => doSave(true);
+      const dup = s.querySelector('[data-dup]'); if (dup) dup.onclick = () => { close(); setTimeout(() => txnForm(null, { copy: existing }), 230); };
       q('txf').addEventListener('submit', e => { e.preventDefault(); doSave(false); });
       q('tf-amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSave(false); } });
       const del = s.querySelector('[data-del]');
@@ -1964,9 +2350,12 @@ function adjustForm(t) {
     <p class="muted small">This entry changes the balance of ${esc(A ? A.name : 'an account')} without counting as income or spending. Use a minus sign for a decrease.</p>
     <label class="amount-in"><b>${A ? A.currency : ''}</b><input id="aj-amt" inputmode="decimal" value="${esc(t.amount)}"></label>
     <div class="grid2"><label class="field"><span>Date</span><input type="date" id="aj-date" value="${t.date}"></label><label class="field"><span>Description</span><input id="aj-payee" value="${esc(t.payee || '')}"></label></div>
+    ${A && !['investment', 'property', 'vehicle', 'other_asset'].includes(A.type) ? `<div class="notice info small">${ic('tag', 18)}<span>Was this really money in, spending, capital, drawings or a transfer? <button class="link" data-retype>Change its type</button></span></div>` : ''}
     <p class="err" id="aj-err"></p></div>
     <div class="sheet-f"><button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button><button class="btn" data-save>Save changes</button></div>`, {
     onMount: (s, close) => {
+      const rt = s.querySelector('[data-retype]');
+      if (rt) rt.onclick = () => { const v = Number(t.amount) || 0; close(); setTimeout(() => txnForm({ ...t, type: v >= 0 ? 'income' : 'expense', amount: round2(Math.abs(v)), categoryId: null, equity: null }), 0); };
       s.querySelector('[data-save]').onclick = async () => {
         const v = parseAmount(s.querySelector('#aj-amt').value);
         if (isNaN(v) || !v) { s.querySelector('#aj-err').textContent = 'Enter the change, for example 150 or -150.'; return; }
@@ -1993,7 +2382,9 @@ VIEWS.accounts = () => {
     const list = active.filter(test); if (!list.length) return '';
     const rows = list.map(a => byId.get(a.id) || { a, val: 0, base: 0 });
     const tot = sum(rows.map(r => owedOrHave(r.a, r.base)));
-    return `<div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div><div class="rows">${rows.map(r => accRow(r.a, r)).join('')}</div>`;
+    const cs = rows.map(r => cardAvail(r.a, r.val) && { ...cardAvail(r.a, r.val), cur: r.a.currency }).filter(Boolean), noLim = rows.filter(r => r.a.type === 'credit_card' && !(Number(r.a.limit) > 0)).length;
+    const cardLine = cs.length ? `<div class="card-avail"><span>${ic('wallet', 16)} Available to spend on your cards: <b>${money(sum(cs.map(c => toBase(c.avail, c.cur))))}</b> of ${money(sum(cs.map(c => toBase(c.limit, c.cur))))} in limits</span>${noLim ? `<span class="tiny faint">${plural(noLim, 'card has', 'cards have')} no limit entered yet</span>` : ''}</div>` : '';
+    return `<div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => accRow(r.a, r)).join('')}</div>`;
   }).join('');
   return `<div class="page-h"><div><h1>Accounts</h1><p class="muted">You own ${money(p.assets)} and owe ${money(p.liab)}. Net worth ${money(p.net)}.</p></div><button class="btn" data-act="add-account">${ic('plus', 18)}Add account</button></div>
   ${active.length ? `<div class="panel">${groupHtml}</div>` : startPanel()}
@@ -2010,11 +2401,83 @@ function accountRunning(a) {
   return { list, run };
 }
 const ACCT_VIEW = {}; // per account: { limit, month }
+function loanPanel(a) {
+  if (!['loan', 'mortgage'].includes(a.type)) return '';
+  const L = loanSplits(a);
+  if (!L) return `<section class="panel s12"><div class="panel-h"><div><h3>Loan details</h3><p class="small muted">Copy a few figures from your loan agreement, and Sika splits every payment into interest and principal.</p></div><button class="btn sm" data-act="loan-details" data-id="${a.id}">${ic('plus', 16)}Set up loan details</button></div></section>`;
+  const T = L.T, books = -(valuesAt(today()).get(a.id) || 0), gap = books - L.owed;
+  const freq = (LOAN_FREQ[T.freq || a.loan.freq] || ['', ''])[1].toLowerCase();
+  const tile = (l, v, sub = '') => `<div class="ratio"><span class="small muted">${l}</span><b>${v}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
+  const missing = T.daily && L.expected > L.made + 1;
+  return `<section class="panel s12"><div class="panel-h"><div><h3>Loan details</h3><p class="small faint">${money(T.P, a.currency)} ${freq}${T.daily ? `, first paid ${fmtDate(T.first)}. ${T.n} payments, ${money(T.totalInterest, a.currency)} interest in total` : `, ${T.n} payments over ${a.loan.termMonths} months`}</p></div><button class="btn sm ghost" data-act="loan-details" data-id="${a.id}">${ic('edit', 16)}Edit</button></div>
+    <div class="ratio-strip" style="margin:4px 0 0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      ${tile('Amount borrowed', money(T.principal, a.currency), T.daily ? `${T.annual.toFixed(3)}% a year, charged daily` : `${T.annual.toFixed(2)}% a year (${T.effective.toFixed(2)}% effective)`)}
+      ${tile('Payments made', `${L.made} of ${T.n}`, L.lastPay ? `Latest in Sika ${fmtDate(L.lastPay)}` : '')}
+      ${tile('Interest paid so far', money(L.intPaid, a.currency), `Principal repaid ${money(L.prinPaid, a.currency)}`)}
+      ${tile('Principal still owed', money(L.owed, a.currency), `Interest still to come ${money(L.futureInt, a.currency)}`)}
+      ${tile('Last payment expected', L.payoff ? fmtDate(L.payoff) : 'After your first payment', `${plural(L.left, 'payment')} left${T.daily && T.final && T.final.pay < T.P - 0.005 ? `, the last about ${money(T.final.pay, a.currency)}` : ''}`)}
+    </div>
+    ${missing ? `<div class="notice info small" style="margin-top:14px">${ic('flag', 18)}<span>By today about <b>${L.expected}</b> payments would have been made, but Sika has <b>${L.made}</b>. The others are probably in an account you haven’t imported yet. Once they’re in, these figures update by themselves.</span></div>` : ''}
+    <p class="small muted" style="margin-top:12px">Each payment’s interest is counted as spending under <b>${esc(catOf(loanIntCat(a)).name)}</b>, and only the principal comes off the loan, so the balance above follows what the lender shows.</p>
+    ${(() => { const fx = !missing && loanSetupFix(a, L); return fx ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${fx.kind === 'txn' ? `The entry that set up the loan (${fmtDate(fx.t.date)}, ${money(fx.t.amount, a.currency)}) includes interest that wasn’t owed yet. It should be the amount borrowed, ${money(fx.to, a.currency)}.` : `The opening balance includes interest that wasn’t owed yet. It should be the amount borrowed, ${money(fx.to, a.currency)}.`}</span><button class="btn sm" data-act="loan-fix-setup" data-id="${a.id}" style="margin-left:auto">Fix it</button></div>` : ''; })()}
+    ${Math.abs(gap) > 1 && !(!missing && loanSetupFix(a, L)) ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but by Sika’s records the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${missing ? 'Part of the difference is the payments not yet in Sika. ' : ''}${gap > 0 ? 'The rest is most likely interest that wasn’t owed yet, recorded when the loan was set up.' : 'Check the loan details and your lender’s balance.'}</span></div>` : ''}</section>`;
+}
+function loanForm(a) {
+  const pays = loanPayments(a), fp = pays[0];
+  const L = { principal: '', payment: fp ? (fp.toAmount ?? fp.amount) : '', freq: 'biweekly', first: fp ? fp.date : '', start: '', basis: 'total', totalInterest: '', rate: '', paidBefore: 0, ...(a.loan || {}) };
+  openModal(`${sheetHead('Loan details')}<div class="sheet-b">
+    <p class="small muted">Copy these from your loan agreement. Sika charges interest daily on the unpaid balance, the way most car loans and lines of credit work, and splits every payment into interest and principal.</p>
+    <div class="grid2"><label class="field"><span>Amount borrowed</span><input id="ln-prin" inputmode="decimal" placeholder="The “Loan” amount, e.g. 54130.59" value="${esc(L.principal)}"></label>
+      <label class="field"><span>Regular payment</span><input id="ln-pay" inputmode="decimal" value="${esc(L.payment)}"></label></div>
+    <div class="grid2"><label class="field"><span>How often</span><select id="ln-freq">${Object.entries(LOAN_FREQ).map(([k, [, l]]) => `<option value="${k}" ${k === L.freq ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field"><span>First payment date</span><input id="ln-first" type="date" value="${esc(L.first)}"></label></div>
+    <label class="field"><span>Date interest started (optional)</span><input id="ln-start" type="date" value="${esc(L.start)}"><small>Usually the day you signed the agreement or got the car. If you leave it empty, Sika uses one payment period before the first payment.</small></label>
+    <div class="field"><span>What does your agreement say about interest?</span><div class="seg" id="ln-basis">${[['total', 'Total interest'], ['rate', 'Annual interest rate']].map(([v, l]) => `<button type="button" data-v="${v}" class="${L.basis === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <label class="field" id="ln-ti-w"><span>Total interest over the whole loan</span><input id="ln-ti" inputmode="decimal" placeholder="e.g. 16078.74" value="${esc(L.totalInterest)}"></label>
+    <label class="field" id="ln-rate-w"><span>Annual interest rate (%)</span><input id="ln-rate" inputmode="decimal" placeholder="e.g. 7.78" value="${esc(L.rate)}"></label>
+    <label class="field"><span>Payments made before your first one in Sika</span><input id="ln-before" inputmode="numeric" value="${esc(L.paidBefore)}"><small>${fp ? `Your first payment in Sika is on ${fmtDate(fp.date)}. If that was the loan’s first payment, leave 0.` : 'Leave 0 if Sika will have every payment.'}</small></label>
+    <label class="field"><span>Count the interest as spending under</span><select id="ln-cat">${(() => { const cur = L.interestCat && CAT.has(L.interestCat) ? L.interestCat : (S.categories.find(c => c.kind === 'expense' && !c.archived && /loan interest/i.test(c.name)) || {}).id; return `${cur ? '' : '<option value="_new" selected>Loan interest (a new category)</option>'}${catOptions(cur, 'expense')}`; })()}</select><small>Each payment is split: the interest goes here as spending, and the principal comes off the loan.</small></label>
+    <div class="notice small" id="ln-prev" style="display:none"></div><p class="err" id="ln-err"></p></div>
+    <div class="sheet-f">${a.loan ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Remove</button>` : ''}<button class="btn" data-save>Save loan details</button></div>`, {
+    onMount: (s, close) => {
+      let basis = L.basis === 'rate' ? 'rate' : 'total';
+      const v = id => s.querySelector('#' + id).value;
+      const read = () => ({ principal: parseAmount(v('ln-prin')), payment: parseAmount(v('ln-pay')), freq: v('ln-freq'), first: v('ln-first'), start: v('ln-start'), basis, totalInterest: parseAmount(v('ln-ti')), rate: parseAmount(v('ln-rate')), paidBefore: Number(v('ln-before')) || 0 });
+      const prev = () => {
+        s.querySelector('#ln-ti-w').style.display = basis === 'total' ? '' : 'none'; s.querySelector('#ln-rate-w').style.display = basis === 'rate' ? '' : 'none';
+        const box = s.querySelector('#ln-prev'), x = read(); if (!(x.principal > 0)) { box.style.display = 'none'; return; }
+        const T = loanTerms({ id: a.id, loan: x }); if (!T || !T.daily) { box.style.display = 'none'; return; }
+        const r1 = T.rows[0];
+        box.style.display = ''; box.innerHTML = `${ic('check', 18)}<span>Interest rate <b>${T.annual.toFixed(3)}%</b> a year, charged daily. Total interest <b>${money(T.totalInterest, a.currency)}</b>, total to pay ${money(T.principal + T.totalInterest, a.currency)}, over ${T.n} payments ending around ${fmtDate(T.final.d)}${T.final.pay < T.P - 0.005 ? ` (the last about ${money(T.final.pay, a.currency)})` : ''}. The first payment is ${money(r1.i, a.currency)} interest and ${money(r1.pay - r1.i, a.currency)} principal.</span>`;
+      };
+      s.querySelector('#ln-basis').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; basis = b.dataset.v; s.querySelectorAll('#ln-basis button').forEach(x => x.classList.toggle('on', x === b)); prev(); });
+      s.addEventListener('input', prev); s.addEventListener('change', prev); prev();
+      s.querySelector('[data-save]').onclick = async () => {
+        const x = read(), err = s.querySelector('#ln-err');
+        if (!(x.principal > 0)) { err.textContent = 'Enter the amount borrowed. On most agreements it’s called the “Loan” or “Amount financed”.'; return; }
+        if (!(x.payment > 0)) { err.textContent = 'Enter the regular payment.'; return; }
+        if (!x.first) { err.textContent = 'Enter the date of the first payment.'; return; }
+        if (x.start && x.start > x.first) { err.textContent = 'Interest can’t start after the first payment.'; return; }
+        if (!loanTerms({ id: a.id, loan: x })) { err.textContent = basis === 'total' ? 'These figures don’t fit together. Check the total interest and the payment amount.' : 'Enter the annual interest rate. The payment must be more than the interest charged each period.'; return; }
+        const { termMonths, ...clean } = x;
+        let cat = v('ln-cat');
+        if (cat === '_new' || !cat) { const c = { id: uuid(), key: null, name: 'Loan interest', kind: 'expense', icon: '🏦', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); cat = c.id; }
+        clean.interestCat = cat;
+        close(); await save('account', { ...a, loan: clean }); toast('Loan details saved'); renderView();
+      };
+      const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { const { loan, ...rest } = a; close(); await save('account', rest); toast('Loan details removed'); renderView(); };
+    },
+  });
+}
 function directionIssues(a) {
   const IN = /(e-?transfer from|deposit from|eft deposit|interest paid|refund|reversal)/i, OUT = /(e-?transfer to|withdrawal|purchase|bill payment|pre-?authorized debit)/i;
   const out = [], fromApp = new Set(S.imports.filter(i => i.source !== 'statement').map(i => i.id));  // only bank-statement wording is reliable; Manager and other-app notes are your own words
+  const stmtAcc = new Map(S.imports.filter(i => i.source === 'statement').map(i => [i.id, i.accountId]));
   for (const t of S.txns) {
     if (t.source !== 'import' || !t.raw || (t.accountId !== a.id && t.toAccountId !== a.id) || (t.importId && fromApp.has(t.importId))) continue;
+    // The bank's wording describes the account whose statement it came from, so judge it only from that account's side
+    const home = (t.importId && stmtAcc.get(t.importId)) || (t.type === 'transfer' ? null : t.accountId);
+    if (home !== a.id) continue;
     let eff = 0; for (const [id, d] of effects(t)) if (id === a.id) eff += d;
     const wantIn = IN.test(t.raw) && !OUT.test(t.raw), wantOut = OUT.test(t.raw) && !IN.test(t.raw);
     if ((wantIn && eff < 0) || (wantOut && eff > 0)) out.push(t);
@@ -2039,8 +2502,9 @@ VIEWS.account = id => {
   ${issues.length ? `<div class="notice bad" style="margin-bottom:14px;flex-direction:column;align-items:stretch"><span>${ic('flag', 18)} <b>${plural(issues.length, 'imported entry looks', 'imported entries look')} the wrong way round.</b> The bank’s wording says money came in but Sika records it going out, or the reverse. Each one throws the balance off by twice its amount. Tap one to fix the From and To accounts.</span><div class="rows" style="background:var(--paper);border-radius:12px;padding:0 10px">${issues.slice(0, 10).map(t => txRow(t, { showAcc: false, forAcc: a.id })).join('')}</div></div>` : ''}
   <div class="page-h"><div style="display:flex;gap:14px;align-items:center"><span class="bub" style="--c:${m.color};width:52px;height:52px;font-size:24px">${m.icon}</span><div><h1>${esc(a.name)}</h1><p class="muted">${esc([a.institution, m.short, a.currency].filter(Boolean).join(', '))}${a.archived ? ', archived' : ''}</p></div></div>
   <div class="hstack"><button class="btn ghost sm" data-act="edit-account" data-id="${a.id}">${ic('edit', 16)}Edit</button><button class="btn ghost sm" data-act="update-balance" data-id="${a.id}">${ic('scale', 16)}${isVal ? 'Update value' : 'Update balance'}</button>${!isVal ? `<button class="btn ghost sm" data-act="import-into" data-id="${a.id}">${ic('upload', 16)}Import statement</button>` : ''}<button class="btn sm" data-act="add-in" data-id="${a.id}">${ic('plus', 16)}Add</button></div></div>
-  <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${a.type === 'credit_card' && Number(a.limit) > 0 ? `<p class="small muted" style="margin-top:8px">${pct(-val / a.limit)} of your ${money(a.limit, a.currency)} limit</p><div class="bar ${-val / a.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(-val / a.limit * 100, 0, 100)}%"></i></div>` : ''}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
+  <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${(c => c ? `<div class="avail-box ${c.avail < 0 ? 'over' : ''}"><span class="small muted">${c.avail < 0 ? 'Over your limit by' : 'Available to spend'}</span><b>${money(Math.abs(c.avail), a.currency)}</b></div><p class="small muted" style="margin-top:8px">You’ve used ${pct(c.owed / c.limit)} of your ${money(c.limit, a.currency)} limit</p><div class="bar ${c.owed / c.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(c.owed / c.limit * 100, 0, 100)}%"></i></div>` : a.type === 'credit_card' ? `<p class="small muted" style="margin-top:8px">Add your credit limit with <b>Edit</b> to see how much you can still spend.</p>` : '')(cardAvail(a, val))}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
   <section class="panel s7"><div class="chartbox" style="height:180px"><canvas id="c-acc" aria-label="Balance over six months"></canvas></div></section>
+  ${loanPanel(a)}
   <section class="panel s12"><div class="panel-h" style="flex-wrap:wrap"><div><h3>Transactions</h3><p class="small faint">${plural(list.length, 'transaction')} in total. The right column shows the running balance.</p></div>
     <label class="field" style="min-width:210px"><span class="sr">Show</span><select data-acct-month="${a.id}"><option value="">Newest first</option>${monthList.map(k => `<option value="${k}" ${k === st.month ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select></label></div>
     ${shown.length ? `<div class="rows">${shown.map(t => txRow(t, { showAcc: false, running: run.get(t.id), forAcc: a.id })).join('')}</div>` : emptyBox('No transactions yet', 'Add one or import a statement for this account.')}
@@ -2121,7 +2585,7 @@ function guessTransferAcc(t) {
   const A = ACC.get(t.accountId), text = normText(t.raw || t.payee), others = S.accounts.filter(a => a.id !== t.accountId && !a.archived);
   const usage = new Map(); for (const x of S.txns) { usage.set(x.accountId, (usage.get(x.accountId) || 0) + 1); if (x.toAccountId) usage.set(x.toAccountId, (usage.get(x.toAccountId) || 0) + 1); }
   const pick = test => others.filter(test).sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0))[0];
-  const GENERIC = new Set(['account', 'card', 'credit', 'master', 'mastercard', 'bank', 'chequing', 'savings', 'high', 'interest', 'money', 'visa', 'investment', 'investments', 'portfolio', 'closed', 'payment', 'program']);
+  const GENERIC = new Set(['account', 'card', 'credit', 'master', 'mastercard', 'bank', 'chequing', 'savings', 'high', 'interest', 'money', 'visa', 'investment', 'investments', 'portfolio', 'closed', 'payment', 'program', 'transfer', 'transfers', 'etransfer', 'interac', 'app', 'send', 'tfr', 'from', 'to']);
   const words = new Set(text.trim().split(' '));
   let best = null, bestHits = 0;
   for (const a of others) {
@@ -2147,7 +2611,7 @@ function rvCard(t) {
     <div class="grid2"><select data-rv-cat aria-label="Category"><option value="">Choose a category</option>${catOptionsFor(t.flag === 'transfer' ? null : t.suggestion, s >= 0 ? 'in' : 'out')}</select>
     <select data-rv-acc aria-label="Transfer account"><option value="">Or a transfer ${s < 0 ? 'to' : 'from'}…</option>${S.accounts.filter(a => a.id !== t.accountId && !a.archived).map(a => `<option value="${a.id}" ${guess && guess.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
     ${key ? `<label class="check small"><input type="checkbox" data-rv-rule checked> Remember this for “${esc(key)}”</label>` : ''}
-    <div class="rv-actions"><button class="btn sm" data-act="rv-post" data-id="${t.id}">${ic('check', 16)}Post</button><button class="btn sm ghost" data-act="edit-txn" data-id="${t.id}">Edit details</button><button class="btn sm quiet" data-act="rv-del" data-id="${t.id}">Delete</button></div>
+    <div class="rv-actions"><button class="btn sm" data-act="rv-post" data-id="${t.id}">${ic('check', 16)}Post</button><button class="btn sm ghost" data-act="split-txn" data-id="${t.id}">${ic('split' in ICONS ? 'split' : 'plus', 16)}Split</button><button class="btn sm ghost" data-act="edit-txn" data-id="${t.id}">Edit details</button><button class="btn sm quiet" data-act="rv-del" data-id="${t.id}">Delete</button></div>
   </div>`;
 }
 VIEWS.review = () => {
@@ -2184,6 +2648,132 @@ async function reviewPost(el) {
   const n = remember ? await reclassifyReview() : 0;
   toast(n ? `${msg}. ${plural(n, 'similar transaction was', 'similar transactions were')} sorted too.` : msg);
   renderView();
+}
+
+
+/* ---------- Sika's own date picker (computers): month and year menus, a day grid, typing, Today ---------- */
+const DP_VALUE = typeof HTMLInputElement !== 'undefined' ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') : null;
+function parseTypedDate(txt) {
+  const t = (txt || '').trim(); if (!t) return '';
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);  // 07/15/2024 (month first, as in Canada and the US) or 15/07/2024 when the first number can't be a month
+  if (m) { let mo = Number(m[1]), d = Number(m[2]); if (mo > 12) [mo, d] = [d, mo]; return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  const d = new Date(t + (/\d{4}/.test(t) ? '' : ' ' + new Date().getFullYear()));
+  return isNaN(d) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const validISO = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T00:00:00'));
+function enhanceDate(inp) {
+  if (inp.dataset.dp) return; inp.dataset.dp = '1';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'dp-btn'; btn.setAttribute('aria-haspopup', 'dialog');
+  const lab = inp.getAttribute('aria-label') || (inp.closest('label') && (inp.closest('label').querySelector('span') || {}).textContent) || 'Date';
+  btn.setAttribute('aria-label', `${lab}: choose a date`);
+  inp.insertAdjacentElement('afterend', btn); inp.classList.add('dp-native'); inp.tabIndex = -1;
+  const show = () => {
+    const v = DP_VALUE.get.call(inp);
+    btn.innerHTML = `${ic('calendar', 17)}<span>${v ? fmtDate(v, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Choose a date'}</span>`;
+    btn.classList.toggle('empty', !v); btn.disabled = inp.disabled;
+  };
+  Object.defineProperty(inp, 'value', { configurable: true, get() { return DP_VALUE.get.call(inp); }, set(v) { DP_VALUE.set.call(inp, v); show(); } });
+  inp.addEventListener('input', show); inp.addEventListener('change', show);
+  btn.addEventListener('click', () => openDatePicker(inp, btn));
+  show();
+}
+function openDatePicker(inp, btn) {
+  document.querySelectorAll('.dp-pop').forEach(p => p.remove());
+  const cur = DP_VALUE.get.call(inp) || today(), min = inp.min || '', max = inp.max || '';
+  const thisYear = Number(today().slice(0, 4));
+  const y0 = min ? Number(min.slice(0, 4)) : Math.min(1950, Number(cur.slice(0, 4))), y1 = max ? Number(max.slice(0, 4)) : Math.max(thisYear + 15, Number(cur.slice(0, 4)));
+  let vy = Number(cur.slice(0, 4)), vm = Number(cur.slice(5, 7)) - 1;
+  const pop = document.createElement('div'); pop.className = 'dp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Choose a date');
+  const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en-CA', { month: 'long' }));
+  const pick = v => { DP_VALUE.set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); close(); btn.focus(); };
+  const out = v => (min && v < min) || (max && v > max);
+  const draw = () => {
+    const first = new Date(vy, vm, 1), startDow = first.getDay(), dim = new Date(vy, vm + 1, 0).getDate();
+    const sel = DP_VALUE.get.call(inp), t = today();
+    let cells = '';
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(vy, vm, 1 - startDow + i), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const other = d.getMonth() !== vm, dis = out(iso);
+      cells += `<button type="button" class="dp-d${other ? ' other' : ''}${iso === sel ? ' sel' : ''}${iso === t ? ' now' : ''}" data-d="${iso}" ${dis ? 'disabled' : ''} aria-label="${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}">${d.getDate()}</button>`;
+    }
+    pop.innerHTML = `<input class="dp-type" placeholder="Type a date, e.g. 2024-07-15" aria-label="Type a date">
+      <div class="dp-h"><button type="button" class="dp-nav" data-nav="-1" aria-label="Previous month">${ic('chevl', 16)}</button>
+        <select class="dp-m" aria-label="Month">${months.map((m, i) => `<option value="${i}" ${i === vm ? 'selected' : ''}>${m}</option>`).join('')}</select>
+        <select class="dp-y" aria-label="Year">${Array.from({ length: y1 - y0 + 1 }, (_, i) => y1 - i).map(y => `<option ${y === vy ? 'selected' : ''}>${y}</option>`).join('')}</select>
+        <button type="button" class="dp-nav fwd" data-nav="1" aria-label="Next month">${ic('chevl', 16)}</button></div>
+      <div class="dp-w">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="dp-g">${cells}</div>
+      <div class="dp-f"><button type="button" class="btn sm ghost" data-today ${out(today()) ? 'disabled' : ''}>Today</button>${!inp.required ? '<button type="button" class="btn sm quiet" data-clear>Clear</button>' : ''}</div>`;
+    pop.querySelector('.dp-m').onchange = e => { vm = Number(e.target.value); draw(); pop.querySelector('.dp-m').focus(); };
+    pop.querySelector('.dp-y').onchange = e => { vy = Number(e.target.value); draw(); pop.querySelector('.dp-y').focus(); };
+    const ty = pop.querySelector('.dp-type');
+    ty.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const v = parseTypedDate(ty.value);
+      if (v && validISO(v) && !out(v)) pick(v); else { ty.classList.add('bad'); ty.placeholder = 'Try 2024-07-15 or Jul 15 2024'; ty.value = ''; }
+    });
+  };
+  pop.addEventListener('click', e => {
+    const d = e.target.closest('[data-d]'); if (d && !d.disabled) return pick(d.dataset.d);
+    const n = e.target.closest('[data-nav]'); if (n) { vm += Number(n.dataset.nav); if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } vy = Math.min(y1, Math.max(y0, vy)); draw(); return; }
+    if (e.target.closest('[data-today]')) return pick(today());
+    if (e.target.closest('[data-clear]')) return pick('');
+  });
+  const place = () => {
+    const r = btn.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+    const below = window.innerHeight - r.bottom > h + 12 || r.top < h + 12;
+    pop.style.top = `${below ? r.bottom + 6 : r.top - h - 6}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } };
+  const onDown = e => { if (!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); };
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  draw(); document.body.appendChild(pop); place();
+  document.addEventListener('keydown', onKey, true); document.addEventListener('mousedown', onDown, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+  (pop.querySelector('.dp-d.sel') || pop.querySelector('.dp-d.now') || pop.querySelector('.dp-type')).focus();
+}
+// Month picker in the same style as the date picker: year at the top, then the 12 months
+function openMonthPicker(btn, curK, onPick, minK, maxK) {
+  document.querySelectorAll('.dp-pop').forEach(p => p.remove());
+  const nowK = monthKey(today()), prevK = monthKey(addMonths(monthStart(today()), -1));
+  const y0 = Number(minK.slice(0, 4)), y1 = Number(maxK.slice(0, 4));
+  let vy = Math.min(y1, Math.max(y0, Number(curK.slice(0, 4))));
+  const names = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en-CA', { month: 'short' }).replace('.', ''));
+  const pop = document.createElement('div'); pop.className = 'dp-pop mp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Choose a month');
+  const out = k => k < minK || k > maxK;
+  const draw = () => {
+    pop.innerHTML = `<div class="dp-h"><button type="button" class="dp-nav" data-ny="-1" aria-label="Previous year" ${vy <= y0 ? 'disabled' : ''}>${ic('chevl', 16)}</button>
+      <select class="dp-y" aria-label="Year">${Array.from({ length: y1 - y0 + 1 }, (_, i) => y1 - i).map(y => `<option ${y === vy ? 'selected' : ''}>${y}</option>`).join('')}</select>
+      <button type="button" class="dp-nav fwd" data-ny="1" aria-label="Next year" ${vy >= y1 ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>
+      <div class="mp-g">${names.map((n, i) => { const k = `${vy}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" class="dp-d mp-m${k === curK ? ' sel' : ''}${k === nowK ? ' now' : ''}" data-k="${k}" ${out(k) ? 'disabled' : ''} aria-label="${fmtMonthLong(k)}">${n}</button>`; }).join('')}</div>
+      <div class="dp-f"><button type="button" class="btn sm ghost" data-k="${prevK}" ${out(prevK) ? 'disabled' : ''}>Last month</button><button type="button" class="btn sm ghost" data-k="${nowK}">This month</button></div>`;
+    pop.querySelector('.dp-y').onchange = e => { vy = Number(e.target.value); draw(); pop.querySelector('.dp-y').focus(); };
+  };
+  pop.addEventListener('click', e => {
+    const m = e.target.closest('[data-k]'); if (m && !m.disabled) { close(); onPick(m.dataset.k); return; }
+    const n = e.target.closest('[data-ny]'); if (n && !n.disabled) { vy = Math.min(y1, Math.max(y0, vy + Number(n.dataset.ny))); draw(); const f = pop.querySelector(`[data-ny="${n.dataset.ny}"]`); if (f && !f.disabled) f.focus(); }
+  });
+  const place = () => {
+    const r = btn.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+    const below = window.innerHeight - r.bottom > h + 12 || r.top < h + 12;
+    pop.style.top = `${below ? r.bottom + 6 : r.top - h - 6}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } };
+  const onDown = e => { if (!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); };
+  const close = () => { pop.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  draw(); document.body.appendChild(pop); place(); btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('keydown', onKey, true); document.addEventListener('mousedown', onDown, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+  (pop.querySelector('.mp-m.sel') || pop.querySelector('.mp-m.now') || pop.querySelector('.mp-m:not(:disabled)')).focus();
+}
+// Use Sika's picker on computers; phones keep their own wheel pickers, which are already quick.
+if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && typeof MutationObserver !== 'undefined') {
+  const scan = root => { if (root.querySelectorAll) root.querySelectorAll('input[type="date"]:not([data-dp])').forEach(enhanceDate); };
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches('input[type="date"]')) enhanceDate(n); else scan(n); } }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', () => scan(document));
 }
 /* =====================================================================
    SCREENS (part 2) · import, reports, budgets, recurring, categories
@@ -2443,6 +3033,7 @@ function repNetworth() {
   const startNet = position(lastEnd).net, nowNet = s[s.length - 1].net;
   const f = flows(monthStart(t), t);
   let adj = 0, eqm = 0; for (const x of S.txns) if (x.type === 'adjust' && x.date >= monthStart(t) && x.date <= t) { const A = ACC.get(x.accountId); if (A) { if (x.equity) eqm += toBase(x.amount, A.currency); else adj += toBase(x.amount, A.currency); } }
+  for (const x of S.txns) if (isSplit(x) && x.date >= monthStart(t) && x.date <= t) { const A = ACC.get(x.accountId); if (A) for (const p of splitLines(x)) if (p.equity) eqm += toBase(p.v, A.currency); }
   const other = nowNet - startNet - f.net - adj - eqm;
   const csv = [['Month', 'Assets', 'Liabilities', 'Net worth']]; s.forEach(x => csv.push([x.k, round2(x.assets), round2(x.liab), round2(x.net)]));
   window._repCSV = { name: `net-worth-${t}.csv`, rows: csv };
@@ -2540,22 +3131,57 @@ function budgetForm(b) {
 }
 
 /* ---------- Businesses ---------- */
-let BIZ_PERIOD = 'this';
+let BIZ_PERIOD = 'this', BIZ_MONTH = '', BIZ_OPENPICK = false;
+const BIZ_PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['month', 'Pick a month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months']];
+// One month's result. The current month runs to today, like "This month" elsewhere in Sika.
+const bizMonth = (b, k) => { const e = monthEnd(k + '-01'), t = today(); return businessResult(b, k + '-01', e < t ? e : t); };
+function bizRange() {
+  const now = monthKey(today()), prev = monthKey(addMonths(monthStart(today()), -1));
+  const k = BIZ_PERIOD === 'this' ? now : BIZ_PERIOD === 'last' ? prev : BIZ_PERIOD === 'month' ? (BIZ_MONTH && BIZ_MONTH <= now ? BIZ_MONTH : prev) : null;
+  if (!k) { const [from, to] = periodRange(BIZ_PERIOD); return { from, to, k: null, label: `${(BIZ_PERIODS.find(x => x[0] === BIZ_PERIOD) || BIZ_PERIODS[1])[1]}, ${fmtDate(from)} to ${fmtDate(to)}` }; }
+  const from = k + '-01', e = monthEnd(from), to = e < today() ? e : today();
+  return { from, to, k, label: `${fmtMonthLong(k)}${k === now ? ' so far' : ''}, ${fmtDate(from)} to ${fmtDate(to)}` };
+}
+function bizMonthList() {
+  const now = monthKey(today()), first = monthKey(S.txns.reduce((m, x) => (x.date && x.date < m ? x.date : m), today()));
+  const out = []; for (let k = now; k >= first && out.length < 240; k = monthKey(addMonths(k + '-01', -1))) out.push(k);
+  return out;
+}
 VIEWS.businesses = () => {
   const list = businesses();
-  const [from, to, label] = periodRange(BIZ_PERIOD);
+  const { from, to, k: selK, label } = bizRange();
+  const nowK = monthKey(today()), endK = monthKey(to);
+  const pickMonth = k => { if (!k) return; BIZ_PERIOD = 'month'; BIZ_MONTH = k > nowK ? nowK : k; renderView(); };
+  // 13 months of results per business: 12 rows for the table, plus the month before the oldest for its change
+  const hist = new Map(list.map(b => { const ks = lastMonths(13, endK + '-01'); return [b.id, ks.map(k => ({ k, r: bizMonth(b, k) }))]; }));
   after(() => {
-    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; renderView(); });
+    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'month') { if (!BIZ_MONTH) BIZ_MONTH = monthKey(addMonths(monthStart(today()), -1)); BIZ_OPENPICK = true; } renderView(); });
+    const mb = $('#biz-m'), ml = bizMonthList();
+    if (mb) {
+      const openIt = () => openMonthPicker(mb, selK || endK, pickMonth, ml[ml.length - 1], nowK);
+      mb.addEventListener('click', openIt);
+      if (BIZ_OPENPICK) { BIZ_OPENPICK = false; setTimeout(openIt, 0); }
+    }
+    document.querySelectorAll('[data-bstep]').forEach(x => x.addEventListener('click', () => pickMonth(monthKey(addMonths((selK || endK) + '-01', Number(x.dataset.bstep))))));
+    document.querySelectorAll('[data-bm]').forEach(x => {
+      x.addEventListener('click', () => pickMonth(x.dataset.bm));
+      if (x.tagName === 'TR') x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickMonth(x.dataset.bm); } });
+    });
     for (const b of list) {
-      const months = lastMonths(6), rs = months.map(k => businessResult(b, k + '-01', monthEnd(k + '-01')));
+      const rows = hist.get(b.id).slice(-6), months = rows.map(x => x.k), rs = rows.map(x => x.r);
+      const hi = months.map(k => k === selK);
       mkChart('c-biz-' + b.id, () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [
-        { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: 3, order: 0 },
-        { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: cssv('--pos'), borderRadius: 5, maxBarThickness: 22, order: 1 },
-        { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: cssv('--neg'), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => moneyShort(v) } } } } }));
+        { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: hi.map(h => h ? 6 : 3), order: 0 },
+        { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: hi.map(h => selK && !h ? cssv('--pos-soft') : cssv('--pos')), borderRadius: 5, maxBarThickness: 22, order: 1 },
+        { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: hi.map(h => selK && !h ? cssv('--neg-soft') : cssv('--neg')), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
+        options: { maintainAspectRatio: false, onClick: (e, els) => { if (els && els.length) pickMonth(months[els[0].index]); },
+          onHover: (e, els) => { const c = e.native && e.native.target; if (c) c.style.cursor = els && els.length ? 'pointer' : 'default'; },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: axisMoney() } } }));
     }
   });
-  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `<select id="biz-p" aria-label="Period" style="width:auto;min-width:180px">${PERIODS.filter(([v]) => v !== 'custom').map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
+  const mlist = bizMonthList(), curK = selK || null;
+  const stepper = curK ? `<div class="bm-step" role="group" aria-label="Choose a month"><button type="button" class="dp-nav" data-bstep="-1" aria-label="Previous month" ${curK <= mlist[mlist.length - 1] ? 'disabled' : ''}>${ic('chevl', 16)}</button><button type="button" class="dp-btn bm-btn" id="biz-m" aria-haspopup="dialog" aria-expanded="false" aria-label="Month: ${fmtMonthLong(curK)}. Choose a month">${ic('calendar', 17)}<span>${fmtMonthLong(curK)}</span></button><button type="button" class="dp-nav fwd" data-bstep="1" aria-label="Next month" ${curK >= nowK ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>` : '';
+  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
   if (!list.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
   return head + list.map(b => {
     const r = businessResult(b, from, to);
@@ -2566,16 +3192,39 @@ VIEWS.businesses = () => {
         <tr class="sec"><td colspan="2">Income</td></tr>${r.inc.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No income lines chosen</td></tr>'}<tr class="tot"><td>Total income</td><td>${money(r.tInc)}</td></tr>
         <tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
         <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div></div>
-        <div class="s6"><p class="small muted" style="margin-bottom:6px">Last 6 months</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div></section>`;
-  }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Car loan payments, if you include them, show the cash you pay; accountants usually count only the interest part as a cost.</p>`;
+        <div class="s6"><p class="small muted" style="margin-bottom:6px">6 months to ${fmtMonthLong(endK)}. Tap a month to see it.</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div>
+      ${bizMonthTable(hist.get(b.id), selK)}</section>`;
+  }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Loan payments count either as interest only or as the full payment, as chosen for each business.</p>`;
 };
+function bizMonthTable(h, selK) {
+  // h holds 13 months, oldest first. Show the newest 12, dropping empty months before the business started.
+  let rows = h.slice(1).map((x, i) => ({ ...x, prev: h[i].r }));
+  const firstUsed = rows.findIndex(x => Math.abs(x.r.tInc) > 0.005 || Math.abs(x.r.tCost) > 0.005);
+  rows = firstUsed < 0 ? rows.slice(-1) : rows.slice(firstUsed);
+  const tInc = sum(rows.map(x => x.r.tInc)), tCost = sum(rows.map(x => x.r.tCost)), tP = tInc - tCost;
+  const pct = r => r.margin == null ? '<span class="faint">No income</span>' : Math.round(r.margin * 100) + '%';
+  const chg = x => { const d = x.r.profit - x.prev.profit; return Math.abs(d) < 0.005 ? '<td class="bm-x faint">No change</td>' : chgCell(d, true).replace('<td class="', '<td class="bm-x '); };
+  const nowK = monthKey(today());
+  return `<details class="bm-wrap" open><summary><b>Month by month</b><span class="small faint">${rows.length > 1 ? `${fmtMonthLong(rows[0].k)} to ${fmtMonthLong(rows[rows.length - 1].k)}` : fmtMonthLong(rows[0].k)}. Tap a month to see its details above.</span></summary>
+    <div class="tablewrap"><table class="ledger bm-t"><thead><tr><th>Month</th><th>Income</th><th>Costs</th><th>Profit or loss</th><th class="bm-x">Margin</th><th class="bm-x">Profit change from the month before</th></tr></thead><tbody>
+    ${rows.slice().reverse().map(x => `<tr data-bm="${x.k}" tabindex="0" class="${x.k === selK ? 'on' : ''}" ${x.k === selK ? 'aria-current="true"' : ''}><td><span class="ml">${fmtMonthLong(x.k)}</span><span class="ms">${fmtMonth(x.k)}</span>${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</td><td>${money(x.r.tInc)}</td><td>${money(x.r.tCost)}</td><td class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</td><td class="bm-x">${pct(x.r)}</td>${chg(x)}</tr>`).join('')}
+    <tr class="tot"><td><span class="ml">Total, ${plural(rows.length, 'month')}</span><span class="ms">Total</span></td><td>${money(tInc)}</td><td>${money(tCost)}</td><td class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</td><td class="bm-x">${tInc > 0.005 ? Math.round(tP / tInc * 100) + '%' : ''}</td><td class="bm-x faint">Average ${money(tP / rows.length, base(), { sign: true })} a month</td></tr>
+    </tbody></table></div>
+    <div class="bm-list">${rows.slice().reverse().map(x => { const d = x.r.profit - x.prev.profit, pk = fmtMonthLong(x.prev.k || monthKey(addMonths(x.k + '-01', -1))).split(' ')[0];
+      return `<button type="button" class="bm-item ${x.k === selK ? 'on' : ''}" data-bm="${x.k}" ${x.k === selK ? 'aria-current="true"' : ''}><span class="bm-l"><b>${fmtMonthLong(x.k)}${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</b><span class="tiny faint">Income ${money(x.r.tInc)}, costs ${money(x.r.tCost)}</span><span class="tiny ${Math.abs(d) < 0.005 ? 'faint' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? `Same profit as ${pk}` : `Profit ${d > 0 ? 'up' : 'down'} ${money(Math.abs(d))} on ${pk}`}</span></span><span class="bm-r"><b class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</b></span></button>`; }).join('')}
+      <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, costs ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
+}
 const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
 function bizForm(b) {
   const isNew = !b;
   b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '🚗', incomeCats: [], costCats: [], costAccounts: [] };
   const incs = S.categories.filter(c => c.kind === 'income' && (!c.archived || b.incomeCats.includes(c.id)));
   const exps = S.categories.filter(c => c.kind === 'expense' && (!c.archived || b.costCats.some(x => x.id === c.id)));
-  const accs = S.accounts.filter(a => !a.archived && (isLiab(a) || a.type === 'payable'));
+  // Loans and payment plans only: card payments would double count purchases that are already expenses
+  const accs = S.accounts.filter(a => (!a.archived && isLiab(a) && a.type !== 'credit_card' && a.type !== 'trust') || b.costAccounts.some(x => x.id === a.id))
+    .sort((x, y) => (x.type === 'loan' ? 0 : 1) - (y.type === 'loan' ? 0 : 1));
+  const payInfo = a => { const ps = S.txns.filter(t => t.type === 'transfer' && t.toAccountId === a.id).sort(byRecent); const last = ps[0];
+    return `${acctMeta(a.type).short}${ps.length ? `, ${plural(ps.length, 'payment')}, latest ${money(last.toAmount ?? last.amount, a.currency)}${last.payee || last.raw ? ` “${esc((last.raw || last.payee).slice(0, 34))}”` : ''}` : ', no payments yet'}`; };
   const shareOf = (arr, id) => (arr.find(x => x.id === id) || {}).share ?? 100;
   const pick = (name, id, on, label, share) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span>${share != null ? `<span class="biz-share" ${on ? '' : 'hidden'}><input inputmode="numeric" data-share-${name}="${id}" value="${share}" aria-label="Business share percent">%</span>` : ''}</label>`;
   openModal(`${sheetHead(isNew ? 'Add a business' : 'Edit business')}<div class="sheet-b">
@@ -2583,7 +3232,8 @@ function bizForm(b) {
     <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
     <div class="field"><span>Income from this business</span><div class="biz-picks">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
     <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share.</small><div class="biz-picks">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
-    ${accs.length ? `<div class="field"><span>Payments to count as costs (optional)</span><small>For example, your car loan’s regular payments. This shows the full cash cost; accountants count only the interest.</small><div class="biz-picks">${accs.map(a => pick('acc', a.id, b.costAccounts.some(x => x.id === a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`, shareOf(b.costAccounts, a.id))).join('')}</div></div>` : ''}
+    ${accs.length ? `<div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
+      return `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-acc="${a.id}" ${on ? 'checked' : ''}><span>${acctMeta(a.type).icon} <b>${esc(a.name)}</b><br><span class="tiny faint">${payInfo(a)}</span></span><span class="biz-share" ${on ? '' : 'hidden'}>${hasT ? `<select data-mode-acc="${a.id}" aria-label="What to count"><option value="interest" ${mode === 'interest' ? 'selected' : ''}>Interest only</option><option value="full" ${mode === 'full' ? 'selected' : ''}>Full payment</option></select>` : `<span class="tiny faint" style="max-width:150px">Full payment. Add loan details on the account page to count only interest.</span>`}<input inputmode="numeric" data-share-acc="${a.id}" value="${shareOf(b.costAccounts, a.id)}" aria-label="Business share percent">%</span></label>`; }).join('')}</div></div>` : ''}
     <p class="err" id="bz-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add business' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
@@ -2593,7 +3243,7 @@ function bizForm(b) {
       const share = (name, id) => { const v = Number((s.querySelector(`[data-share-${name}="${id}"]`) || {}).value); return v > 0 && v <= 100 ? Math.round(v) : 100; };
       s.querySelector('[data-save]').onclick = async () => {
         const name = s.querySelector('#bz-name').value.trim(), err = s.querySelector('#bz-err');
-        b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id) }));
+        b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id), mode: (s.querySelector(`[data-mode-acc="${id}"]`) || {}).value || 'full' }));
         if (!name) { err.textContent = 'Give the business a name.'; return; }
         if (!b.incomeCats.length) { err.textContent = 'Choose at least one income line.'; return; }
         b.name = name;
@@ -2672,6 +3322,14 @@ function recForm(r) {
 let CT = 'expense';
 const EMOJIS = ['🏠', '💡', '🛒', '🍽️', '⛽', '🚌', '📶', '🛡️', '🩺', '💈', '👕', '🛍️', '🧸', '🎓', '📺', '🎬', '✈️', '🤲', '⛪', '🏦', '🧾', '🔧', '🐾', '🏋️', '☕', '🍷', '🎁', '💼', '💻', '📈', '🏘️', '💵', '🚗', '📚', '💍', '🌍', '🏷️', '➕'];
 VIEWS.categories = () => {
+  after(() => {
+    const q = $('#rl-q'); if (!q) return;
+    q.addEventListener('input', () => {
+      const v = normText(q.value).trim(); let n = 0;
+      document.querySelectorAll('#rl-list .row').forEach(r => { const on = !v || normText(r.textContent).includes(v); r.hidden = !on; if (on) n++; });
+      const c = $('#rl-n'); c.hidden = !v; c.textContent = n ? `${plural(n, 'rule')} found` : 'No rules match. Try a shorter word.';
+    });
+  });
   const usage = new Map(); for (const t of S.txns) if (t.categoryId) usage.set(t.categoryId, (usage.get(t.categoryId) || 0) + 1);
   const list = S.categories.filter(c => c.kind === CT).sort((a, b) => (a.archived - b.archived) || a.name.localeCompare(b.name));
   const ruleTxt = r => { const tgt = r.equity ? (EQUITY[r.equity] || {}).label : r.transferTo ? `transfer ${r.dir === 'in' ? 'from' : 'to'} ${esc((ACC.get(r.transferTo) || {}).name || 'a deleted account')}` : esc((CAT.get(r.categoryId) || {}).name || 'a deleted category'); return `When the description ${r.match === 'starts' ? 'starts with' : r.match === 'equals' ? 'is' : 'contains'} “${esc(r.text)}”${r.dir === 'in' ? ' (money in)' : r.dir === 'out' ? ' (money out)' : ''}, file it as ${tgt}`; };
@@ -2681,12 +3339,12 @@ VIEWS.categories = () => {
     <div class="seg" id="ct-seg" style="margin-bottom:10px"><button type="button" data-v="expense" class="${CT === 'expense' ? 'on' : ''}">Spending</button><button type="button" data-v="income" class="${CT === 'income' ? 'on' : ''}">Money in</button></div>
     <div class="rows">${list.map(c => `<button class="row" data-act="edit-cat" data-id="${c.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(c.name)}</span><span class="row-s">${plural(usage.get(c.id) || 0, 'transaction')}${c.archived ? ', hidden' : ''}</span></span></button>`).join('')}</div></section>
   <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack"><button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
-    ${S.rules.length ? `<div class="rows">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
+    ${S.rules.length ? `<label class="field" style="margin:2px 0 8px"><span class="sr">Search rules</span><input id="rl-q" type="search" autocomplete="off" placeholder="Search rules, for example canadian, fuel or an account"></label><p class="small faint" id="rl-n" hidden></p><div class="rows" id="rl-list">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
 };
 function catForm(c) {
   const isNew = !c;
   c = c ? { ...c } : { id: uuid(), key: null, name: '', kind: CT, icon: CT === 'income' ? '➕' : '🏷️', color: PALETTE[S.categories.length % PALETTE.length], archived: false };
-  const used = S.txns.filter(t => t.categoryId === c.id).length;
+  const used = S.txns.filter(t => t.categoryId === c.id || (t.splits || []).some(p => p.categoryId === c.id)).length;
   const others = S.categories.filter(x => x.kind === c.kind && x.id !== c.id && !x.archived);
   openModal(`${sheetHead(isNew ? 'Add category' : 'Edit category')}<div class="sheet-b">
     <div class="grid2"><label class="field"><span>Name</span><input id="cf-name" value="${esc(c.name)}"></label>${isNew ? `<label class="field"><span>Type</span><select id="cf-kind"><option value="expense" ${c.kind === 'expense' ? 'selected' : ''}>Spending</option><option value="income" ${c.kind === 'income' ? 'selected' : ''}>Money in</option></select></label>` : '<span></span>'}</div>
@@ -2709,7 +3367,7 @@ function catForm(c) {
         const to = s.querySelector('#cf-merge').value; if (!to) return;
         if (!(await ask('Merge categories?', `Everything in <b>${esc(c.name)}</b> moves to <b>${esc(CAT.get(to).name)}</b>.`, { ok: 'Merge' }))) return;
         close();
-        await save('txn', S.txns.filter(t => t.categoryId === c.id || t.suggestion === c.id).map(t => ({ ...t, categoryId: t.categoryId === c.id ? to : t.categoryId, suggestion: t.suggestion === c.id ? to : t.suggestion })));
+        await save('txn', S.txns.filter(t => t.categoryId === c.id || t.suggestion === c.id || (t.splits || []).some(p => p.categoryId === c.id)).map(t => ({ ...t, categoryId: t.categoryId === c.id ? to : t.categoryId, suggestion: t.suggestion === c.id ? to : t.suggestion, ...(Array.isArray(t.splits) ? { splits: t.splits.map(p => p.categoryId === c.id ? { ...p, categoryId: to } : p) } : {}) })));
         await save('rule', S.rules.filter(r => r.categoryId === c.id).map(r => ({ ...r, categoryId: to })));
         await save('recurring', S.recurring.filter(r => r.categoryId === c.id).map(r => ({ ...r, categoryId: to })));
         const b = S.budgets.find(x => x.categoryId === c.id); if (b) { if (S.budgets.some(x => x.categoryId === to)) await drop('budget', b.id); else await save('budget', { ...b, categoryId: to }); }
@@ -2819,7 +3477,7 @@ VIEWS.prefs = () => {
       </div>
       <p class="tiny faint" style="margin-top:10px">Backups are not encrypted, so anyone who gets the file can read it. Keep it somewhere private.</p>
       <div class="hstack" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--hair2)">
-        ${S.mode === 'demo' ? `<button class="btn ghost" data-act="st-demo-reset">Reset the demo data</button>` : `<button class="btn ghost" data-act="st-wipe">Delete all my records</button><button class="btn danger" data-act="st-delete">Delete my account</button>`}
+        ${S.mode === 'demo' ? `<button class="btn ghost" data-act="demo-country">Change the demo country</button><button class="btn ghost" data-act="st-demo-reset">Reset the demo data</button>` : `<button class="btn ghost" data-act="st-wipe">Delete all my records</button><button class="btn danger" data-act="st-delete">Delete my account</button>`}
       </div></section>
   </div>`;
 };
@@ -2831,8 +3489,9 @@ function exportTxnsCSV(list) {
   const rows = [['Date', 'Type', 'Account', 'To account', 'Category', 'Payee', 'Amount', 'Currency', 'Amount received', 'Note', 'Status', 'Original description']];
   for (const t of list.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
+    if (isSplit(t)) { splitLines(t).forEach((p, i) => rows.push([t.date, p.equity ? (EQUITY[p.equity] || {}).label : p.type, A ? A.name : '', '', p.equity ? '' : catOf(p.categoryId).name, t.payee || '', round2(p.v), A ? A.currency : '', '', [`Split ${i + 1} of ${t.splits.length}`, t.note].filter(Boolean).join('. '), t.status, t.raw || ''])); continue; }
     const signed = t.type === 'expense' ? -t.amount : t.amount;
-    rows.push([t.date, t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
+    rows.push([t.date, t.type === 'adjust' && t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
   }
   downloadFile(`sika-transactions-${today()}.csv`, '\uFEFF' + toCSV(rows));
   Backend.log('export', list.length);
@@ -2855,7 +3514,7 @@ async function restoreBackup(file) {
     else if (!S.settings.onboarded && S.accounts.length) await save('settings', { ...S.settings, onboarded: true });
     if (tidy) {
       const keep = new Set((d.categories || []).map(c => c.id)), used = new Set();
-      S.txns.forEach(t => { if (t.categoryId) used.add(t.categoryId); if (t.suggestion) used.add(t.suggestion); });
+      S.txns.forEach(t => { if (t.categoryId) used.add(t.categoryId); if (t.suggestion) used.add(t.suggestion); (t.splits || []).forEach(p => { if (p.categoryId) used.add(p.categoryId); }); });
       [...S.budgets, ...S.rules, ...S.recurring].forEach(x => { if (x.categoryId) used.add(x.categoryId); });
       const hide = S.categories.filter(c => !keep.has(c.id) && !used.has(c.id) && !c.archived).map(c => ({ ...c, archived: true }));
       if (hide.length) await save('category', hide);
@@ -2955,7 +3614,12 @@ const SETTINGS_ACTS = {
   'st-global': async () => { if (!(await ask('Sign out everywhere?', 'Every device, including this one, will need your password again.', { ok: 'Sign out all' }))) return; try { await sb.auth.signOut({ scope: 'global' }); } catch { /* ignore */ } Vault.close(); clearState(); S.user = null; showAuth('signin', 'You’re signed out on every device.'); },
   'st-backup': () => { downloadFile(`sika-backup-${today()}.json`, backupJSON(), 'application/json'); Backend.log('export', S.txns.length); toast('Backup downloaded'); },
   'st-csv': () => exportTxnsCSV(S.txns),
-  'st-demo-reset': async () => { if (!(await ask('Reset the demo?', 'Your changes in the demo are replaced with fresh sample data.', { ok: 'Reset' }))) return; Demo.reset(); await enterDemo(); toast('Demo data reset'); },
+  'st-demo-reset': async () => { if (!(await ask('Reset the demo?', 'Your changes in the demo are replaced with fresh sample data.', { ok: 'Reset' }))) return; const c = (S.settings && S.settings.demoCountry) || 'CA'; Demo.reset(); await enterDemo(c); toast('Demo data reset'); },
+  'demo-country': async () => {
+    const cur = (S.settings && S.settings.demoCountry) || 'CA', code = await pickDemoCountry(cur);
+    if (!code || code === cur) return;
+    Demo.reset(); await enterDemo(code); toast(`Now showing sample data for ${demoCountry(code).name}`);
+  },
   'st-wipe': async () => {
     if (!(await ask('Delete all your records?', 'Every account, transaction, budget and rule is removed for good. Your sign-in stays, so you can start fresh. Download a backup first if you might want it.', { ok: 'Delete everything', danger: true }))) return;
     const done = busy('Deleting…');
@@ -3237,7 +3901,7 @@ function showAuth(view, msg = '') {
 }
 function bindAuth() {
   $$('[data-auth]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); showAuth(b.dataset.auth); }));
-  const demo = $('#a-demo'); if (demo) demo.onclick = () => enterDemo().catch(err => toast(err.message, 'err'));
+  const demo = $('#a-demo'); if (demo) demo.onclick = async () => { const st = ((Demo.read() || {}).records || []).find(r => r.kind === 'settings'); const code = await pickDemoCountry(st ? st.data.demoCountry || 'CA' : null, 'your last visit'); if (code) openDemoFor(code).catch(err => toast(err.message, 'err')); };
   const out = $('#a-out'); if (out) out.onclick = () => signOut();
   const cp = $('#a-copy'); if (cp) cp.onclick = () => copyText(PENDING.code);
   const dl = $('#a-dl'); if (dl) dl.onclick = () => downloadFile('sika-recovery-key.txt', recoveryFileText(PENDING.code), 'text/plain;charset=utf-8');
@@ -3365,10 +4029,10 @@ async function enterCloud(init) {
   Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
 }
-async function enterDemo() {
+async function enterDemo(code) {
   S.mode = 'demo'; Backend = Demo; S.user = { id: 'demo', email: 'demo' };
   let recs = await Demo.load();
-  if (!recs || !recs.length) { recs = buildDemo(); await Demo.put(recs); }
+  if (!recs || !recs.length) { recs = buildDemo(code || 'CA'); await Demo.put(recs); }
   applyRecords(recs);
   S.isAdmin = !CONFIG.TEASER;
   await enterApp();
@@ -3416,79 +4080,244 @@ function moreMenu() {
 }
 
 /* ---------- Demo data ---------- */
-function buildDemo() {
-  let seed = 20261204;
+/* Sample data for the demo, one set per country, so visitors see their own currency, banks, shops and bills.
+   Each country lists its accounts, pay, monthly bills (m), everyday spending (d), review items, recurring, budgets and a rule.
+   Monthly items: [day, account, amount or [min,max], category key, payee or [payees], options]. A `to` option makes it a transfer.
+   Everyday items: [weekday (0 Sunday … 6 Saturday) or null, chance, account, [min,max], category key, [payees]]. */
+const DEMO_COUNTRIES = [
+  { code: 'CA', flag: '🇨🇦', name: 'Canada', cur: 'CAD', person: 'Ama', order: 'MDY',
+    accounts: { chq: ['Everyday Chequing', 'bank', 2650, 'TD'], sav: ['High-Interest Savings', 'savings', 4800, 'EQ Bank'], cash: ['Cash wallet', 'cash', 140, ''], wallet: ['MTN MoMo', 'mobile', 1800, 'MTN Ghana', { cur: 'GHS' }],
+      card: ['Visa Infinite', 'credit_card', 520, 'TD', { limit: 6000 }], inv: ['TFSA', 'investment', 7600, 'Wealthsimple'], loan: ['Car loan', 'loan', 15400, 'RBC'] },
+    salary: { amt: 2385.4, freq: 'biweekly', payee: 'Payroll deposit' },
+    m: [[1, 'chq', 1650, 'housing', 'Rent'], [3, 'chq', 415, null, 'Car loan payment', { to: 'loan' }], [3, 'chq', 62.3, 'interest_out', 'Car loan interest'], [5, 'chq', 160, 'insurance', 'Intact Insurance'],
+      [6, 'chq', 400, null, 'Monthly savings', { to: 'sav' }], [7, 'chq', 250, null, 'TFSA contribution', { to: 'inv' }], [8, 'card', 75.14, 'phone', 'Rogers'], [9, 'chq', 100, null, 'ATM withdrawal', { to: 'cash' }],
+      [10, 'chq', 300, 'family', 'Remitly'], [11, 'card', [40, 160], 'kids', ['Swim lessons', 'Toys R Us', 'School supplies']], [12, 'card', 18.99, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'],
+      [15, 'chq', 200, null, 'Send to MoMo', { to: 'wallet', rate: 8.1 }], [16, 'chq', [70, 120], 'utilities', 'Enbridge Gas'], [18, 'chq', [85, 140], 'utilities', 'Waterloo North Hydro'],
+      [17, 'wallet', [250, 450], 'family', 'Family support'], [22, 'wallet', [60, 140], 'phone', 'MTN airtime and data'], [19, 'card', [60, 180], 'clothing', ['Old Navy', 'Winners', 'Sport Chek'], { every: 2 }],
+      [20, 'chq', 452.75, 'benefits', 'Canada Child Benefit', { type: 'income' }], [24, 'chq', 50, 'giving', 'Church offering'], [28, 'sav', [11, 16], 'interest_in', 'Interest earned', { type: 'income' }]],
+    reval: ['inv', -90, 220], cardPay: 'Visa payment',
+    d: [[6, 1, 'card', [85, 190], 'groceries', ['Costco', 'No Frills', 'Zehrs', 'Food Basics']], [3, 0.7, 'card', [15, 45], 'groceries', ['Sobeys', 'Nations Fresh Foods', 'Afro-Caribbean Market']],
+      [null, 0.32, 'card', [4, 38], 'dining', ['Tim Hortons', 'Starbucks', 'Uber Eats', 'Osmow’s', 'Swiss Chalet']], [1, 0.8, 'card', [48, 78], 'transport', ['Petro-Canada', 'Esso', 'Costco Gas']],
+      [null, 0.06, 'card', [15, 120], 'shopping', ['Amazon', 'Dollarama', 'Canadian Tire', 'Best Buy']], [null, 0.02, 'cash', [5, 30], 'dining', ['Market snacks']], [null, 0.02, 'cash', [3.35, 3.35], 'transit', ['Bus fare']], [null, 0.02, 'cash', [20, 30], 'personal', ['Barber']]],
+    review: [[1, 'card', 64.2, 'Amzn Mktp', 'AMZN MKTP CA*2K4L19 WWW.AMAZON.CA', 'shopping', 'amzn'], [2, 'card', 23.75, 'Kofi Cafe', 'SQ *KOFI CAFE WATERLOO ON'], [3, 'chq', 120, 'E Transfer Kwame', 'INTERAC E-TRANSFER TO KWAME A', 'transfer', 'e transfer']],
+    rec: [['Rent', 'chq', 1650, 'housing', 1], ['Car loan payment', 'chq', 415, null, 3, { to: 'loan' }], ['Rogers', 'card', 75.14, 'phone', 8], ['Netflix', 'card', 18.99, 'subscriptions', 12], ['Hydro bill', 'chq', 110, 'utilities', 18, { auto: false }]],
+    budgets: [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]], rule: ['remitly', 'family'] },
+
+  { code: 'US', flag: '🇺🇸', name: 'United States', cur: 'USD', person: 'Jasmine', order: 'MDY',
+    accounts: { chq: ['Chase Total Checking', 'bank', 2300, 'Chase'], sav: ['High-Yield Savings', 'savings', 5400, 'Ally Bank'], cash: ['Cash wallet', 'cash', 120, ''],
+      card: ['Discover it Card', 'credit_card', 640, 'Discover', { limit: 5000 }], inv: ['Roth IRA', 'investment', 9200, 'Fidelity'], loan: ['Car loan', 'loan', 14200, 'Capital One Auto'] },
+    salary: { amt: 2180, freq: 'biweekly', payee: 'Payroll direct deposit' },
+    m: [[1, 'chq', 1650, 'housing', 'Rent – Greystar Apartments'], [4, 'chq', 385, null, 'Car loan payment', { to: 'loan' }], [4, 'chq', 71.4, 'interest_out', 'Car loan interest'], [5, 'chq', 142, 'insurance', 'GEICO car insurance'],
+      [5, 'card', 15, 'insurance', 'Lemonade renters insurance'], [6, 'chq', 300, null, 'Savings transfer', { to: 'sav' }], [7, 'chq', 300, null, 'Roth IRA contribution', { to: 'inv' }], [8, 'card', 70, 'phone', 'Verizon Wireless'],
+      [9, 'card', 65, 'phone', 'Xfinity Internet'], [10, 'chq', 40, null, 'ATM withdrawal', { to: 'cash' }], [12, 'card', 15.49, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'], [15, 'card', 15, 'health', 'Planet Fitness'],
+      [16, 'chq', [95, 150], 'utilities', 'Duke Energy'], [18, 'chq', [45, 65], 'utilities', 'City Water & Sewer'], [11, 'card', [40, 140], 'kids', ['Target – kids', 'Daycare supplies', 'Soccer league']],
+      [21, 'chq', 200, 'family', 'Zelle to Mom'], [24, 'chq', 50, 'giving', 'Church giving'], [19, 'card', [50, 160], 'clothing', ['Old Navy', 'Target', 'Nike'], { every: 2 }], [28, 'sav', [14, 20], 'interest_in', 'Interest paid', { type: 'income' }]],
+    reval: ['inv', -150, 320], cardPay: 'Discover card payment',
+    d: [[6, 1, 'card', [70, 180], 'groceries', ['Kroger', 'Walmart', 'Trader Joe’s', 'Costco']], [3, 0.6, 'card', [10, 40], 'groceries', ['Target', 'Aldi', 'Whole Foods']],
+      [null, 0.32, 'card', [5, 35], 'dining', ['Starbucks', 'Chipotle', 'McDonald’s', 'DoorDash', 'Chick-fil-A']], [1, 0.8, 'card', [38, 60], 'transport', ['Shell', 'Chevron', 'ExxonMobil']],
+      [null, 0.07, 'card', [12, 90], 'shopping', ['Amazon', 'Target', 'Walgreens', 'Home Depot']], [null, 0.04, 'card', [9, 28], 'transit', ['Uber', 'Lyft']], [null, 0.02, 'cash', [20, 35], 'personal', ['Barbershop']], [null, 0.04, 'cash', [5, 20], 'dining', ['Food truck', 'Farmers market']]],
+    review: [[1, 'card', 42.18, 'Amzn Mktp', 'AMZN MKTP US*2K4L19 AMZN.COM/BILL WA', 'shopping', 'amzn'], [2, 'card', 6.75, 'Blue Bottle Coffee', 'SQ *BLUE BOTTLE COFFEE'], [3, 'chq', 60, 'Zelle Marcus', 'ZELLE PAYMENT TO MARCUS J', 'transfer', 'zelle']],
+    rec: [['Rent', 'chq', 1650, 'housing', 1], ['Car loan payment', 'chq', 385, null, 4, { to: 'loan' }], ['Verizon', 'card', 70, 'phone', 8], ['Netflix', 'card', 15.49, 'subscriptions', 12], ['Electric bill', 'chq', 120, 'utilities', 16, { auto: false }]],
+    budgets: [['groceries', 650], ['dining', 250], ['transport', 240], ['shopping', 200], ['subscriptions', 45], ['kids', 150]], rule: ['zelle to mom', 'family'] },
+
+  { code: 'GB', flag: '🇬🇧', name: 'United Kingdom', cur: 'GBP', person: 'Amelia', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 3000, 'Barclays'], sav: ['Easy-Access Saver', 'savings', 4200, 'Chase UK'], cash: ['Cash', 'cash', 100, ''],
+      card: ['Barclaycard', 'credit_card', 380, 'Barclays', { limit: 4000 }], inv: ['Stocks & Shares ISA', 'investment', 6800, 'Vanguard'], loan: ['Car finance', 'loan', 7900, 'Black Horse'] },
+    salary: { amt: 3250, freq: 'monthly', day: 28, payee: 'Salary' },
+    m: [[1, 'chq', 1100, 'housing', 'Rent – Foxtons'], [1, 'chq', 165, 'taxes', 'Council Tax'], [3, 'chq', 245, null, 'Car finance payment', { to: 'loan' }], [3, 'chq', 38, 'interest_out', 'Car finance interest'],
+      [5, 'chq', 58, 'insurance', 'Admiral car insurance'], [6, 'chq', 250, null, 'Monthly saving', { to: 'sav' }], [7, 'chq', 200, null, 'ISA contribution', { to: 'inv' }], [8, 'chq', 25, 'phone', 'EE'], [9, 'chq', 32, 'phone', 'BT Broadband'],
+      [10, 'chq', 30, null, 'Cash machine', { to: 'cash' }], [11, 'chq', 14.54, 'subscriptions', 'TV Licence'], [12, 'card', 10.99, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'], [15, 'chq', 25, 'health', 'PureGym'],
+      [16, 'chq', [110, 160], 'utilities', 'Octopus Energy'], [18, 'chq', 38, 'utilities', 'Thames Water'], [20, 'chq', 112, 'benefits', 'Child Benefit', { type: 'income' }], [22, 'chq', 10, 'giving', 'Oxfam'],
+      [11, 'card', [20, 70], 'kids', ['Smyths Toys', 'Swimming lessons', 'School trip']], [19, 'card', [30, 90], 'clothing', ['Primark', 'Next', 'M&S'], { every: 2 }], [28, 'sav', [9, 13], 'interest_in', 'Interest', { type: 'income' }], [9, 'chq', [120, 300], 'side', 'Vinted sales', { type: 'income' }]],
+    reval: ['inv', -70, 160], cardPay: 'Barclaycard payment',
+    d: [[6, 1, 'card', [45, 110], 'groceries', ['Tesco', 'Sainsbury’s', 'Aldi', 'Lidl']], [3, 0.7, 'card', [5, 20], 'groceries', ['Co-op', 'Tesco Express', 'M&S Food']],
+      [null, 0.3, 'card', [3.5, 28], 'dining', ['Pret A Manger', 'Greggs', 'Costa Coffee', 'Nando’s', 'Deliveroo']], [1, 0.6, 'card', [45, 70], 'transport', ['BP', 'Shell', 'Esso']],
+      [null, 0.25, 'chq', [2.8, 12], 'transit', ['TfL', 'National Rail', 'Uber']], [null, 0.06, 'card', [8, 60], 'shopping', ['Amazon', 'Boots', 'Argos', 'Primark']], [null, 0.02, 'cash', [15, 25], 'personal', ['Barber']], [null, 0.04, 'cash', [3, 12], 'dining', ['Market stall', 'Corner shop']]],
+    review: [[1, 'card', 24.99, 'Amazon Marketplace', 'AMZNMKTPLACE AMAZON.CO.UK', 'shopping', 'amazon'], [2, 'card', 38.5, 'Dishoom', 'SQ *DISHOOM KINGS CROSS'], [3, 'chq', 50, 'J Smith', 'FASTER PAYMENT TO J SMITH', 'transfer', 'faster payment']],
+    rec: [['Rent', 'chq', 1100, 'housing', 1], ['Council Tax', 'chq', 165, 'taxes', 1], ['Car finance', 'chq', 245, null, 3, { to: 'loan' }], ['EE', 'chq', 25, 'phone', 8], ['Energy bill', 'chq', 135, 'utilities', 16, { auto: false }]],
+    budgets: [['groceries', 380], ['dining', 120], ['transport', 220], ['shopping', 100], ['subscriptions', 40], ['utilities', 200]], rule: ['octopus energy', 'utilities'] },
+
+  { code: 'GH', flag: '🇬🇭', name: 'Ghana', cur: 'GHS', person: 'Kofi', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 16000, 'GCB Bank'], sav: ['Savings Account', 'savings', 12000, 'Fidelity Bank'], cash: ['Cash', 'cash', 600, ''], wallet: ['MTN MoMo', 'mobile', 1450, 'MTN Ghana'],
+      inv: ['Treasury bills', 'investment', 15000, 'Databank'], loan: ['Salary loan', 'loan', 18000, 'Ecobank'] },
+    salary: { amt: 12000, freq: 'monthly', day: 25, payee: 'Salary' },
+    m: [[1, 'chq', 1500, null, 'Rent savings (next year’s rent)', { to: 'sav' }], [2, 'chq', 950, null, 'Salary loan repayment', { to: 'loan' }], [2, 'chq', 185, 'interest_out', 'Salary loan interest'],
+      [3, 'chq', 500, null, 'T-bill rollover', { to: 'inv' }], [4, 'chq', 2000, null, 'Transfer to MoMo', { to: 'wallet' }], [5, 'chq', 700, null, 'Cash withdrawal', { to: 'cash' }], [6, 'chq', 250, 'insurance', 'Enterprise Life'],
+      [7, 'wallet', [250, 400], 'utilities', 'ECG prepaid'], [9, 'wallet', [60, 90], 'utilities', 'Ghana Water'], [8, 'wallet', [150, 250], 'phone', 'MTN data bundle'], [10, 'chq', 365, 'subscriptions', 'DStv Compact'],
+      [12, 'wallet', [600, 1000], 'family', 'Mum – upkeep'], [14, 'chq', 850, 'giving', 'Church tithe'], [20, 'chq', 4500, 'education', 'School fees', { months: [1, 5, 9] }],
+      [19, 'chq', [200, 600], 'clothing', ['Melcom', 'Woodin', 'Kantamanto'], { every: 2 }], [28, 'sav', [90, 130], 'interest_in', 'Interest', { type: 'income' }], [9, 'wallet', [600, 1200], 'side', 'Weekend catering sales', { type: 'income' }]],
+    reval: ['inv', 120, 260],
+    d: [[6, 1, 'chq', [250, 550], 'groceries', ['Shoprite', 'Melcom', 'Palace Hypermarket', 'MaxMart']], [3, 0.8, 'cash', [50, 200], 'groceries', ['Makola Market', 'Madina Market', 'Kaneshie Market']],
+      [null, 0.3, 'wallet', [40, 150], 'dining', ['KFC', 'Papaye', 'Bolt Food', 'Chop bar']], [1, 0.8, 'chq', [250, 450], 'transport', ['Goil', 'Star Oil', 'TotalEnergies', 'Shell']],
+      [null, 0.15, 'cash', [8, 40], 'transit', ['Trotro fare', 'Taxi']], [null, 0.08, 'wallet', [30, 120], 'transit', ['Bolt', 'Uber', 'Yango']], [null, 0.05, 'chq', [80, 450], 'shopping', ['Jumia', 'Melcom', 'Game']], [null, 0.03, 'cash', [30, 60], 'personal', ['Barber']]],
+    review: [[1, 'chq', 420, 'Jumia', 'JUMIA GH ONLINE PAYMENT', 'shopping', 'jumia'], [2, 'wallet', 45, 'Auntie Muni Waakye', 'MOMO PAY AUNTIE MUNI WAAKYE'], [3, 'wallet', 300, 'MoMo to Kwame', 'MOMO TRANSFER TO KWAME MENSAH', 'transfer', 'momo transfer']],
+    rec: [['Salary loan repayment', 'chq', 950, null, 2, { to: 'loan' }], ['DStv Compact', 'chq', 365, 'subscriptions', 10], ['Church tithe', 'chq', 850, 'giving', 14], ['Mum – upkeep', 'wallet', 800, 'family', 12], ['ECG prepaid', 'wallet', 320, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 2400], ['dining', 600], ['transport', 1600], ['family', 1000], ['phone', 300], ['utilities', 500]], rule: ['ecg', 'utilities'] },
+
+  { code: 'NG', flag: '🇳🇬', name: 'Nigeria', cur: 'NGN', person: 'Chidi', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 1100000, 'GTBank'], sav: ['Savings', 'savings', 650000, 'PiggyVest'], cash: ['Cash', 'cash', 60000, ''], wallet: ['OPay wallet', 'mobile', 60000, 'OPay'],
+      inv: ['Money market fund', 'investment', 900000, 'Stanbic IBTC'] },
+    salary: { amt: 950000, freq: 'monthly', day: 25, payee: 'Salary' },
+    m: [[1, 'chq', 150000, null, 'Rent savings (next year’s rent)', { to: 'sav' }], [3, 'chq', 30000, null, 'Money market top-up', { to: 'inv' }], [4, 'chq', 150000, null, 'Transfer to OPay', { to: 'wallet' }],
+      [5, 'chq', 90000, null, 'ATM withdrawal', { to: 'cash' }], [6, 'chq', 15000, 'insurance', 'Hygeia HMO'], [7, 'wallet', [25000, 45000], 'utilities', 'Ikeja Electric prepaid'], [9, 'cash', [20000, 40000], 'utilities', 'Diesel for generator'],
+      [8, 'wallet', [15000, 25000], 'phone', 'MTN data'], [10, 'chq', 19000, 'subscriptions', 'DStv Compact'], [11, 'chq', 7000, 'subscriptions', 'Netflix'], [12, 'wallet', [50000, 80000], 'family', 'Parents – upkeep'],
+      [14, 'chq', 20000, 'giving', 'Church offering'], [20, 'chq', 350000, 'education', 'School fees', { months: [1, 5, 9] }], [19, 'chq', [25000, 80000], 'clothing', ['Balogun Market', 'Jumia Fashion', 'Mr Price'], { every: 2 }],
+      [28, 'sav', [6000, 9000], 'interest_in', 'PiggyVest interest', { type: 'income' }], [9, 'wallet', [60000, 120000], 'side', 'POS agent business', { type: 'income' }]],
+    reval: ['inv', 12000, 18000],
+    d: [[6, 1, 'chq', [25000, 60000], 'groceries', ['Shoprite', 'Spar', 'Ebeano Supermarket', 'Justrite']], [3, 0.8, 'cash', [5000, 20000], 'groceries', ['Mile 12 Market', 'Oyingbo Market', 'Wuse Market']],
+      [null, 0.25, 'wallet', [3000, 12000], 'dining', ['Chicken Republic', 'Kilimanjaro', 'Domino’s', 'Chowdeck', 'Mama Put']], [1, 0.8, 'chq', [20000, 40000], 'transport', ['TotalEnergies', 'NNPC', 'Mobil', 'Conoil']],
+      [null, 0.12, 'cash', [500, 3000], 'transit', ['Danfo bus', 'Keke']], [null, 0.08, 'wallet', [3000, 15000], 'transit', ['Bolt', 'Uber', 'inDrive']], [null, 0.04, 'chq', [5000, 40000], 'shopping', ['Jumia', 'Konga', 'Slot']], [null, 0.03, 'cash', [3000, 6000], 'personal', ['Barber']]],
+    review: [[1, 'chq', 38500, 'Jumia', 'JUMIA NG PAYMENT LAGOS', 'shopping', 'jumia'], [2, 'wallet', 3500, 'Buka Hut', 'OPAY POS BUKA HUT YABA'], [3, 'chq', 50000, 'Transfer to Emeka', 'NIP TRF TO EMEKA OKAFOR', 'transfer', 'nip trf']],
+    rec: [['DStv Compact', 'chq', 19000, 'subscriptions', 10], ['Netflix', 'chq', 7000, 'subscriptions', 11], ['Parents – upkeep', 'wallet', 65000, 'family', 12], ['Church offering', 'chq', 20000, 'giving', 14], ['Ikeja Electric', 'wallet', 35000, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 250000], ['dining', 60000], ['transport', 130000], ['family', 80000], ['phone', 25000], ['utilities', 80000]], rule: ['ikeja electric', 'utilities'] },
+
+  { code: 'KE', flag: '🇰🇪', name: 'Kenya', cur: 'KES', person: 'Wanjiru', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 210000, 'Equity Bank'], sav: ['SACCO savings', 'savings', 210000, 'Stima SACCO'], cash: ['Cash', 'cash', 2500, ''], wallet: ['M-Pesa', 'mobile', 15000, 'Safaricom'],
+      inv: ['Money market fund', 'investment', 180000, 'CIC Asset Management'], loan: ['Car loan', 'loan', 640000, 'NCBA'] },
+    salary: { amt: 185000, freq: 'monthly', day: 28, payee: 'Salary' },
+    m: [[1, 'chq', 35000, 'housing', 'Rent'], [3, 'chq', 24500, null, 'Car loan repayment', { to: 'loan' }], [3, 'chq', 6200, 'interest_out', 'Car loan interest'], [4, 'chq', 10000, null, 'SACCO contribution', { to: 'sav' }],
+      [5, 'chq', 10000, null, 'MMF top-up', { to: 'inv' }], [6, 'chq', 25000, null, 'Send to M-Pesa', { to: 'wallet' }], [6, 'chq', 3500, 'insurance', 'Jubilee Health'], [7, 'wallet', [2500, 4000], 'utilities', 'KPLC tokens'],
+      [9, 'wallet', [900, 1500], 'utilities', 'Nairobi Water'], [8, 'wallet', 2000, 'phone', 'Safaricom data'], [10, 'chq', 2999, 'phone', 'Safaricom Home Fibre'], [11, 'chq', 1100, 'subscriptions', 'Netflix'],
+      [12, 'wallet', [8000, 12000], 'family', 'Mum – upkeep'], [14, 'wallet', 2000, 'giving', 'Church offering'], [15, 'chq', 2000, null, 'ATM withdrawal', { to: 'cash' }], [20, 'chq', 45000, 'education', 'School fees', { months: [1, 5, 9] }],
+      [19, 'chq', [2000, 6000], 'clothing', ['Gikomba Market', 'Mr Price', 'LC Waikiki'], { every: 2 }], [28, 'sav', [900, 1300], 'interest_in', 'SACCO dividend', { type: 'income' }], [9, 'wallet', [6000, 12000], 'side', 'Weekend baking orders', { type: 'income' }]],
+    reval: ['inv', 1200, 1900],
+    d: [[6, 1, 'chq', [3500, 8000], 'groceries', ['Naivas', 'Carrefour', 'Quickmart']], [3, 0.8, 'wallet', [200, 800], 'groceries', ['Mama mboga', 'Marikiti Market']],
+      [null, 0.3, 'wallet', [400, 1800], 'dining', ['Java House', 'Artcaffe', 'KFC', 'Glovo', 'Kibanda']], [1, 0.8, 'chq', [3000, 6000], 'transport', ['Rubis', 'Shell', 'TotalEnergies']],
+      [null, 0.15, 'cash', [100, 300], 'transit', ['Matatu fare']], [null, 0.08, 'wallet', [400, 1200], 'transit', ['Uber', 'Bolt', 'Little Cab']], [null, 0.05, 'chq', [800, 6000], 'shopping', ['Jumia', 'Kilimall', 'Carrefour']], [null, 0.03, 'cash', [300, 600], 'personal', ['Kinyozi']]],
+    review: [[1, 'chq', 4350, 'Jumia', 'JUMIA KE NAIROBI', 'shopping', 'jumia'], [2, 'wallet', 1200, 'Mama Oliech', 'MPESA PAYBILL MAMA OLIECH RESTAURANT'], [3, 'wallet', 3000, 'Send to John', 'MPESA SEND TO JOHN KAMAU', 'transfer', 'mpesa send']],
+    rec: [['Rent', 'chq', 35000, 'housing', 1], ['Car loan repayment', 'chq', 24500, null, 3, { to: 'loan' }], ['Safaricom Home Fibre', 'chq', 2999, 'phone', 10], ['Netflix', 'chq', 1100, 'subscriptions', 11], ['KPLC tokens', 'wallet', 3200, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 28000], ['dining', 8000], ['transport', 22000], ['family', 12000], ['phone', 6500], ['utilities', 5500]], rule: ['kplc', 'utilities'] },
+
+  { code: 'ZA', flag: '🇿🇦', name: 'South Africa', cur: 'ZAR', person: 'Thandi', order: 'DMY',
+    accounts: { chq: ['Global One account', 'bank', 34000, 'Capitec'], sav: ['GoalSave', 'savings', 15000, 'TymeBank'], cash: ['Cash', 'cash', 400, ''],
+      card: ['Credit card', 'credit_card', 2100, 'FNB', { limit: 25000 }], inv: ['Tax-free savings', 'investment', 42000, 'Satrix'], loan: ['Vehicle finance', 'loan', 185000, 'WesBank'] },
+    salary: { amt: 41500, freq: 'monthly', day: 25, payee: 'Salary' },
+    m: [[1, 'chq', 9500, 'housing', 'Rent'], [2, 'chq', 5450, null, 'Vehicle finance', { to: 'loan' }], [2, 'chq', 1580, 'interest_out', 'Vehicle finance interest'], [3, 'chq', 2650, 'health', 'Discovery Health medical aid'],
+      [3, 'chq', 1150, 'insurance', 'OUTsurance car insurance'], [5, 'chq', 1000, null, 'GoalSave', { to: 'sav' }], [6, 'chq', 1500, null, 'TFSA contribution', { to: 'inv' }], [7, 'chq', [900, 1400], 'utilities', 'City Power prepaid electricity'],
+      [9, 'chq', [650, 950], 'utilities', 'City of Johannesburg rates and water'], [8, 'card', 549, 'phone', 'Vodacom contract'], [10, 'card', 799, 'phone', 'Vumatel fibre'], [11, 'card', 549, 'subscriptions', 'DStv Compact'],
+      [12, 'card', 119, 'subscriptions', 'Netflix'], [13, 'chq', 1500, 'family', 'Mom – groceries'], [14, 'chq', 300, 'giving', 'Church offering'], [15, 'chq', 300, null, 'ATM withdrawal', { to: 'cash' }], [16, 'chq', 2800, 'education', 'School fees'],
+      [19, 'card', [300, 900], 'clothing', ['Mr Price', 'Woolworths', 'Edgars'], { every: 2 }], [28, 'sav', [70, 95], 'interest_in', 'Interest', { type: 'income' }], [9, 'chq', [1500, 3000], 'side', 'Freelance bookkeeping', { type: 'income' }]],
+    reval: ['inv', -300, 900], cardPay: 'FNB credit card payment',
+    d: [[6, 1, 'card', [300, 800], 'groceries', ['Checkers', 'Pick n Pay', 'Woolworths Food', 'Shoprite']], [3, 0.7, 'card', [80, 250], 'groceries', ['Spar', 'Checkers Sixty60']],
+      [null, 0.25, 'card', [50, 250], 'dining', ['Nando’s', 'Steers', 'KFC', 'Mr D Food', 'Uber Eats']], [1, 0.7, 'card', [600, 950], 'transport', ['Engen', 'Shell', 'Sasol']],
+      [null, 0.1, 'cash', [18, 40], 'transit', ['Minibus taxi']], [null, 0.06, 'card', [70, 180], 'transit', ['Uber', 'Bolt']], [null, 0.04, 'card', [100, 700], 'shopping', ['Takealot', 'Clicks', 'Dis-Chem', 'Makro']], [null, 0.03, 'cash', [80, 150], 'personal', ['Barber']], [null, 0.05, 'cash', [20, 80], 'dining', ['Kota stand', 'Shisanyama']]],
+    review: [[1, 'card', 789, 'Takealot', 'TAKEALOT.COM CAPE TOWN', 'shopping', 'takealot'], [2, 'card', 65, 'Kota King', 'YOCO *KOTA KING SOWETO'], [3, 'chq', 500, 'Payment to Sipho', 'PAYSHAP PAYMENT TO SIPHO N', 'transfer', 'payshap']],
+    rec: [['Rent', 'chq', 9500, 'housing', 1], ['Vehicle finance', 'chq', 5450, null, 2, { to: 'loan' }], ['Discovery Health', 'chq', 2650, 'health', 3], ['Vodacom', 'card', 549, 'phone', 8], ['Electricity', 'chq', 1150, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 4200], ['dining', 1200], ['transport', 3800], ['family', 1500], ['phone', 1400], ['shopping', 900]], rule: ['city power', 'utilities'] },
+
+  { code: 'IN', flag: '🇮🇳', name: 'India', cur: 'INR', person: 'Priya', order: 'DMY',
+    accounts: { chq: ['Savings Account', 'bank', 85000, 'HDFC Bank'], sav: ['Fixed Deposit', 'savings', 200000, 'SBI'], cash: ['Cash', 'cash', 3000, ''],
+      card: ['Amazon Pay Credit Card', 'credit_card', 8500, 'ICICI Bank', { limit: 150000 }], inv: ['Mutual fund SIP', 'investment', 320000, 'Groww'], loan: ['Car loan', 'loan', 420000, 'SBI'] },
+    salary: { amt: 110000, freq: 'monthly', day: 1, payee: 'Salary credit' },
+    m: [[3, 'chq', 28000, 'housing', 'Rent'], [5, 'chq', 14500, null, 'Car loan EMI', { to: 'loan' }], [5, 'chq', 4100, 'interest_out', 'Car loan interest'], [5, 'chq', 10000, null, 'Mutual fund SIP', { to: 'inv' }],
+      [6, 'chq', 2500, 'insurance', 'LIC premium'], [7, 'chq', 5000, null, 'Recurring deposit', { to: 'sav' }], [7, 'chq', 4000, 'home', 'House help salary'], [8, 'chq', [1800, 3200], 'utilities', 'BESCOM electricity'],
+      [9, 'chq', [400, 700], 'utilities', 'BWSSB water'], [10, 'card', 399, 'phone', 'Jio postpaid'], [10, 'card', 999, 'phone', 'Airtel Xstream Fiber'], [12, 'card', 499, 'subscriptions', 'Netflix'], [13, 'card', 299, 'subscriptions', 'JioHotstar'],
+      [14, 'chq', 15000, 'family', 'Parents – UPI transfer'], [15, 'chq', 500, 'giving', 'Temple donation'], [15, 'chq', 2000, null, 'ATM withdrawal', { to: 'cash' }], [16, 'card', 1500, 'health', 'Cult.fit'],
+      [19, 'card', [1500, 5000], 'clothing', ['Myntra', 'Westside', 'Max Fashion'], { every: 2 }], [28, 'sav', [1200, 1500], 'interest_in', 'FD interest', { type: 'income' }]],
+    reval: ['inv', -4000, 9000], cardPay: 'Credit card bill payment',
+    d: [[6, 1, 'card', [600, 2200], 'groceries', ['DMart', 'BigBasket', 'Reliance Fresh']], [3, 0.8, 'chq', [150, 600], 'groceries', ['Blinkit', 'Zepto', 'Kirana store']], [null, 0.15, 'cash', [80, 400], 'groceries', ['Vegetable vendor']],
+      [null, 0.3, 'card', [180, 900], 'dining', ['Swiggy', 'Zomato', 'Starbucks', 'Chai Point']], [1, 0.8, 'card', [1500, 2800], 'transport', ['Indian Oil', 'HP Petrol', 'Bharat Petroleum']],
+      [null, 0.12, 'chq', [90, 350], 'transit', ['Ola', 'Uber', 'Rapido', 'Auto rickshaw']], [null, 0.06, 'card', [400, 3000], 'shopping', ['Amazon', 'Flipkart', 'Croma']], [null, 0.03, 'cash', [150, 300], 'personal', ['Salon']]],
+    review: [[1, 'card', 1299, 'Amazon', 'AMAZON PAY INDIA PVT LTD', 'shopping', 'amazon'], [2, 'chq', 120, 'Chai Point', 'UPI/CHAI POINT/BENGALURU'], [3, 'chq', 2000, 'Rahul Kumar', 'UPI/RAHUL KUMAR/TRANSFER', 'transfer', 'upi']],
+    rec: [['Rent', 'chq', 28000, 'housing', 3], ['Car loan EMI', 'chq', 14500, null, 5, { to: 'loan' }], ['Mutual fund SIP', 'chq', 10000, null, 5, { to: 'inv' }], ['Netflix', 'card', 499, 'subscriptions', 12], ['Electricity bill', 'chq', 2500, 'utilities', 8, { auto: false }]],
+    budgets: [['groceries', 12000], ['dining', 6000], ['transport', 8000], ['shopping', 5000], ['family', 15000], ['utilities', 3500]], rule: ['bescom', 'utilities'] },
+];
+const demoCountry = code => DEMO_COUNTRIES.find(c => c.code === code) || DEMO_COUNTRIES[0];
+// A best guess at the visitor’s country, from the device’s time zone, then its language setting. Only used to highlight a suggestion.
+function guessDemoCountry() {
+  const has = c => DEMO_COUNTRIES.some(x => x.code === c);
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const byTz = { 'Africa/Accra': 'GH', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Europe/London': 'GB', 'Europe/Belfast': 'GB',
+      'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Edmonton': 'CA', 'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/St_Johns': 'CA', 'America/Regina': 'CA', 'America/Moncton': 'CA',
+      'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US', 'America/Detroit': 'US' };
+    if (byTz[tz]) return byTz[tz];
+  } catch { /* fall back to the language setting */ }
+  let region = '';
+  try { region = new Intl.Locale(navigator.language).maximize().region || ''; } catch { region = (navigator.language.split('-')[1] || '').toUpperCase(); }
+  return has(region) ? region : '';
+}
+// Ask where the visitor is exploring from. Resolves to a country code, or null if they close the window.
+function pickDemoCountry(current, note = 'showing now') {
+  const sel = current || guessDemoCountry();
+  return new Promise(resolve => {
+    let picked = null;
+    const m = openModal(`${sheetHead('Where are you exploring from?')}<div class="sheet-b">
+      <p class="muted">Pick a country and the sample data will use its currency, banks, shops and everyday bills, so it feels like real money where you live.</p>
+      <div class="cty-g">${DEMO_COUNTRIES.map(c => `<button type="button" class="cty${c.code === sel ? ' on' : ''}" data-cty="${c.code}"><span class="cty-f" aria-hidden="true">${c.flag}</span><span class="cty-n">${esc(c.name)}</span><span class="cty-c">${c.cur}${c.code === sel ? ' · ' + (current ? note : 'suggested') : ''}</span></button>`).join('')}</div>
+      <p class="small faint" style="margin-top:12px">Somewhere else? Pick the closest match. You can switch country at any time from the demo banner. All amounts are made up and stay on this device.</p></div>`, {
+      onMount: (s, close) => s.querySelectorAll('[data-cty]').forEach(b => b.onclick = () => { picked = b.dataset.cty; close(); }),
+    });
+    m.onClose(() => resolve(picked));
+  });
+}
+// Open the demo for a country, keeping the visitor’s own changes if they return to the same country
+async function openDemoFor(code) {
+  const d = Demo.read(), had = d && d.records && d.records.find(r => r.kind === 'settings');
+  const was = had ? (had.data.demoCountry || 'CA') : null;
+  if (was && was !== code) Demo.reset();
+  await enterDemo(code);
+}
+function buildDemo(code = 'CA') {
+  const P = demoCountry(code);
+  let seed = 20261204 + P.code.charCodeAt(0) * 31 + P.code.charCodeAt(1);
   const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const pick = arr => arr[Math.floor(rnd() * arr.length)];
   const amt = (a, b) => round2(a + rnd() * (b - a));
+  const val = v => Array.isArray(v) ? amt(v[0], v[1]) : v;
   const cats = makeDefaultCategories(), ck = k => cats.find(c => c.key === k).id;
   const t = today(), start = monthStart(addMonths(t, -5));
   const acc = (name, type, currency, opening, institution, extra = {}) => ({ id: uuid(), name, type, currency, opening, openedOn: start, institution, liquid: null, limit: '', note: '', archived: false, createdAt: Date.now(), ...extra });
-  const chq = acc('Everyday Chequing', 'bank', 'CAD', 2650, 'TD'), sav = acc('High-Interest Savings', 'savings', 'CAD', 4800, 'EQ Bank');
-  const cash = acc('Cash wallet', 'cash', 'CAD', 140, ''), momo = acc('MTN MoMo', 'mobile', 'GHS', 1800, 'MTN Ghana');
-  const visa = acc('Visa Infinite', 'credit_card', 'CAD', 520, 'TD', { limit: 6000 }), tfsa = acc('TFSA', 'investment', 'CAD', 7600, 'Wealthsimple');
-  const car = acc('Car loan', 'loan', 'CAD', 15400, 'RBC');
-  const accounts = [chq, sav, cash, momo, visa, tfsa, car];
+  const A = {};
+  for (const [k, [name, type, open, inst, x = {}]] of Object.entries(P.accounts)) A[k] = acc(name, type, x.cur || P.cur, open, inst, x.limit ? { limit: x.limit } : {});
+  const accounts = Object.values(A);
   const txns = [];
   const ts = d => dOf(d).getTime() + 12 * 3600e3;
-  const T = (date, type, a, amount, key, payee, extra = {}) => { if (date > t) return; txns.push({ id: uuid(), date, type, accountId: a.id, toAccountId: null, amount: round2(amount), toAmount: null, categoryId: key ? ck(key) : null, payee, raw: null, note: '', status: 'posted', source: 'manual', createdAt: ts(date), ...extra }); };
-  const X = (date, from, to, amount, payee, toAmount = null) => { if (date > t) return; txns.push({ id: uuid(), date, type: 'transfer', accountId: from.id, toAccountId: to.id, amount: round2(amount), toAmount, categoryId: null, payee, note: '', status: 'posted', source: 'manual', createdAt: ts(date) }); };
-  for (let d = addDays(start, 4); d <= t; d = addDays(d, 14)) T(d, 'income', chq, 2385.4, 'salary', 'Payroll deposit');
+  const T = (date, type, a, amount, key, payee, extra = {}) => { if (date > t || date < start) return; txns.push({ id: uuid(), date, type, accountId: a.id, toAccountId: null, amount: round2(amount), toAmount: null, categoryId: key ? ck(key) : null, payee, raw: null, note: '', status: 'posted', source: 'manual', createdAt: ts(date), ...extra }); };
+  const X = (date, from, to, amount, payee, toAmount = null) => { if (date > t || date < start) return; txns.push({ id: uuid(), date, type: 'transfer', accountId: from.id, toAccountId: to.id, amount: round2(amount), toAmount, categoryId: null, payee, note: '', status: 'posted', source: 'manual', createdAt: ts(date) }); };
+  const pay = P.salary;
+  if (pay.freq === 'biweekly') for (let d = addDays(start, 4); d <= t; d = addDays(d, 14)) T(d, 'income', A.chq, pay.amt, 'salary', pay.payee);
   for (let i = 0; i < 6; i++) {
-    const ms = monthStart(addMonths(start, i)), day = n => addDays(ms, n - 1);
-    T(day(1), 'expense', chq, 1650, 'housing', 'Rent');
-    X(day(3), chq, car, 415, 'Car loan payment'); T(day(3), 'expense', chq, 62.3, 'interest_out', 'Car loan interest');
-    T(day(5), 'expense', chq, 160, 'insurance', 'Intact Insurance');
-    X(day(6), chq, sav, 400, 'Monthly savings'); X(day(7), chq, tfsa, 250, 'TFSA contribution');
-    T(day(8), 'expense', visa, 75.14, 'phone', 'Rogers'); X(day(9), chq, cash, 100, 'ATM withdrawal');
-    T(day(10), 'expense', chq, 300, 'family', 'Remitly');
-    T(day(11), 'expense', visa, amt(40, 160), 'kids', pick(['Swim lessons', 'Toys R Us', 'School supplies']));
-    T(day(12), 'expense', visa, 18.99, 'subscriptions', 'Netflix'); T(day(14), 'expense', visa, 11.99, 'subscriptions', 'Spotify');
-    X(day(15), chq, momo, 200, 'Send to MoMo', round2(200 * 8.1));
-    T(day(16), 'expense', chq, amt(70, 120), 'utilities', 'Enbridge Gas'); T(day(18), 'expense', chq, amt(85, 140), 'utilities', 'Waterloo North Hydro');
-    T(day(17), 'expense', momo, amt(250, 450), 'family', 'Family support'); T(day(22), 'expense', momo, amt(60, 140), 'phone', 'MTN airtime and data');
-    if (i % 2 === 0) T(day(19), 'expense', visa, amt(60, 180), 'clothing', pick(['Old Navy', 'Winners', 'Sport Chek']));
-    T(day(20), 'income', chq, 452.75, 'benefits', 'Canada Child Benefit');
-    T(day(24), 'expense', chq, 50, 'giving', 'Church offering');
-    if (day(27) <= t) txns.push({ id: uuid(), date: day(27), type: 'adjust', accountId: tfsa.id, amount: amt(-90, 220), payee: 'Revaluation', note: '', status: 'posted', source: 'manual', createdAt: ts(day(27)) });
-    T(day(28), 'income', sav, amt(11, 16), 'interest_in', 'Interest earned');
+    const ms = monthStart(addMonths(start, i)), day = n => addDays(ms, n - 1), mon = Number(ms.slice(5, 7));
+    if (pay.freq === 'monthly') T(day(pay.day), 'income', A.chq, pay.amt, 'salary', pay.payee);
+    for (const [dd, a, v, key, payee, o = {}] of P.m) {
+      if (o.months && !o.months.includes(mon)) continue;
+      if (o.every && i % o.every) continue;
+      if (!A[a] || (o.to && !A[o.to])) continue;
+      const x = val(v), who = Array.isArray(payee) ? pick(payee) : payee;
+      if (o.to) X(day(dd), A[a], A[o.to], x, who, o.rate ? round2(x * o.rate) : null);
+      else T(day(dd), o.type || 'expense', A[a], x, key, who);
+    }
+    if (P.reval && A[P.reval[0]] && day(27) <= t) txns.push({ id: uuid(), date: day(27), type: 'adjust', accountId: A[P.reval[0]].id, amount: amt(P.reval[1], P.reval[2]), payee: 'Revaluation', note: '', status: 'posted', source: 'manual', createdAt: ts(day(27)) });
   }
   for (let d = start; d <= t; d = addDays(d, 1)) {
     const wd = dOf(d).getDay();
-    if (wd === 6) T(d, 'expense', visa, amt(85, 190), 'groceries', pick(['Costco', 'No Frills', 'Zehrs', 'Food Basics']));
-    if (wd === 3 && rnd() < 0.7) T(d, 'expense', visa, amt(15, 45), 'groceries', pick(['Sobeys', 'Nations Fresh Foods', 'Afro-Caribbean Market']));
-    if (rnd() < 0.32) T(d, 'expense', visa, amt(4, 38), 'dining', pick(['Tim Hortons', 'Starbucks', 'Uber Eats', 'Osmow’s', 'Swiss Chalet']));
-    if (wd === 1 && rnd() < 0.8) T(d, 'expense', visa, amt(48, 78), 'transport', pick(['Petro-Canada', 'Esso', 'Costco Gas']));
-    if (rnd() < 0.06) T(d, 'expense', visa, amt(15, 120), 'shopping', pick(['Amazon', 'Dollarama', 'Canadian Tire', 'Best Buy']));
-    if (rnd() < 0.06) { const [k, p] = pick([['dining', 'Market snacks'], ['transit', 'Bus fare'], ['personal', 'Barber']]); T(d, 'expense', cash, amt(5, 30), k, p); }
+    for (const [w, p, a, range, key, payees] of P.d) if (A[a] && (w === null || w === wd) && rnd() < p) T(d, 'expense', A[a], amt(range[0], range[1]), key, pick(payees));
   }
   // Pay the card each month for the previous month’s spending
-  let owed = 520;
-  for (let i = 0; i < 6; i++) {
-    const ms = monthStart(addMonths(start, i)), pay = addDays(ms, 20);
-    if (pay > t) break;
-    X(pay, chq, visa, round2(owed), 'Visa payment');
-    owed = sum(txns.filter(x => x.accountId === visa.id && x.type === 'expense' && monthKey(x.date) === monthKey(ms)).map(x => x.amount));
+  if (A.card) {
+    let owed = A.card.opening;
+    for (let i = 0; i < 6; i++) {
+      const ms = monthStart(addMonths(start, i)), when = addDays(ms, 20);
+      if (when > t) break;
+      X(when, A.chq, A.card, round2(owed), P.cardPay || 'Card payment');
+      owed = sum(txns.filter(x => x.accountId === A.card.id && x.type === 'expense' && monthKey(x.date) === monthKey(ms)).map(x => x.amount));
+    }
   }
   // A few imported items still waiting for review
-  const R = (d, a, amount, payee, raw, flag, suggestion, why) => txns.push({ id: uuid(), date: addDays(t, -d), type: 'expense', accountId: a.id, toAccountId: null, amount, toAmount: null, categoryId: null, payee, raw, note: '', status: 'review', flag, suggestion, why, source: 'import', createdAt: Date.now() });
-  R(1, visa, 64.2, 'Amzn Mktp', 'AMZN MKTP CA*2K4L19 WWW.AMAZON.CA', 'uncategorized', ck('shopping'), 'Recognized “amzn”');
-  R(2, visa, 23.75, 'Kofi Cafe', 'SQ *KOFI CAFE WATERLOO ON', 'uncategorized', null, 'New to Sika. Choose once and it will remember.');
-  R(3, chq, 120, 'E Transfer Kwame', 'INTERAC E-TRANSFER TO KWAME A', 'transfer', null, 'Looks like a move between your own accounts (“e transfer”)');
+  for (const [dAgo, a, amount, payee, raw, kind, word] of P.review) {
+    const isT = kind === 'transfer', cat = kind && !isT ? ck(kind) : null;
+    txns.push({ id: uuid(), date: addDays(t, -dAgo), type: 'expense', accountId: A[a].id, toAccountId: null, amount, toAmount: null, categoryId: null, payee, raw, note: '', status: 'review',
+      flag: isT ? 'transfer' : 'uncategorized', suggestion: cat, why: isT ? `Looks like a move between your own accounts (“${word}”)` : cat ? `Recognized “${word}”` : 'New to Sika. Choose once and it will remember.', source: 'import', createdAt: Date.now() });
+  }
   const nextDay = n => { const c = addDays(monthStart(t), n - 1); return c > t ? c : addDays(monthStart(addMonths(t, 1)), n - 1); };
-  let pay = addDays(start, 4); while (pay <= t) pay = addDays(pay, 14);
+  let nextPay = addDays(start, 4); while (nextPay <= t) nextPay = addDays(nextPay, 14);
   const rec = (name, type, a, amount, key, freq, next, extra = {}) => ({ id: uuid(), name, type, accountId: a.id, toAccountId: null, categoryId: key ? ck(key) : null, amount, toAmount: null, freq, next, day: Number(next.slice(8)), until: '', auto: true, active: true, ...extra });
-  const recurring = [
-    rec('Rent', 'expense', chq, 1650, 'housing', 'monthly', nextDay(1)),
-    rec('Salary', 'income', chq, 2385.4, 'salary', 'biweekly', pay),
-    rec('Car loan payment', 'transfer', chq, 415, null, 'monthly', nextDay(3), { toAccountId: car.id }),
-    rec('Rogers', 'expense', visa, 75.14, 'phone', 'monthly', nextDay(8)),
-    rec('Netflix', 'expense', visa, 18.99, 'subscriptions', 'monthly', nextDay(12)),
-    rec('Hydro bill', 'expense', chq, 110, 'utilities', 'monthly', nextDay(18), { auto: false }),
-  ];
-  const budgets = [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]].map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
-  const rules = [{ id: uuid(), text: 'remitly', match: 'contains', dir: 'out', categoryId: ck('family'), transferTo: null, createdAt: Date.now() }];
-  const settings = { id: uuid(), name: 'Ama', base: 'CAD', dateOrder: 'MDY', theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
+  const recurring = [rec('Salary', 'income', A.chq, pay.amt, 'salary', pay.freq, pay.freq === 'biweekly' ? nextPay : nextDay(pay.day))];
+  for (const [name, a, amount, key, dd, o = {}] of P.rec) if (A[a] && (!o.to || A[o.to])) recurring.push(rec(name, o.to ? 'transfer' : 'expense', A[a], amount, key, 'monthly', nextDay(dd), { ...(o.to ? { toAccountId: A[o.to].id } : {}), ...(o.auto === false ? { auto: false } : {}) }));
+  const budgets = P.budgets.map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
+  const rules = [{ id: uuid(), text: P.rule[0], match: 'contains', dir: 'out', categoryId: ck(P.rule[1]), transferTo: null, createdAt: Date.now() }];
+  const settings = { id: uuid(), name: P.person, base: P.cur, dateOrder: P.order, theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, demoCountry: P.code, createdAt: Date.now() };
   const R2 = (kind, list) => list.map(o => ({ id: o.id, kind, data: o }));
   return [...R2('settings', [settings]), ...R2('account', accounts), ...R2('category', cats), ...R2('txn', txns), ...R2('recurring', recurring), ...R2('budget', budgets), ...R2('rule', rules)];
 }
@@ -3498,11 +4327,27 @@ const ACT = {
   add: () => txnForm(),
   'add-in': el => txnForm(null, { accountId: el.dataset.id }),
   'edit-txn': el => { const t = S.txns.find(x => x.id === el.dataset.id); if (t) txnForm(t); },
+  'split-txn': el => { const t = S.txns.find(x => x.id === el.dataset.id); if (t) txnForm(t, { split: true }); },
   privacy: () => { document.body.classList.toggle('privacy'); $$('.top [data-act="privacy"]').forEach(b => { b.innerHTML = ic(privacyOn() ? 'eyeoff' : 'eye', 19); }); renderView(); },
   lock: () => lockNow(),
   signout: () => signOut(),
   menu: () => moreMenu(),
   'tx-more': () => { F.limit += 150; drawTxList(); },
+  'tx-select': () => { TXSEL = TXSEL ? null : new Set(); renderView(); },
+  'sel-txn': el => { const id = el.dataset.id; if (TXSEL.has(id)) TXSEL.delete(id); else TXSEL.add(id); el.classList.toggle('on', TXSEL.has(id)); el.setAttribute('aria-pressed', TXSEL.has(id)); drawSelBar(); },
+  'sel-all': () => { for (const t of filteredTxns()) TXSEL.add(t.id); drawTxList(); },
+  'sel-none': () => { TXSEL.clear(); drawTxList(); },
+  'bulk-acc': () => bulkAccount(),
+  'bulk-cat': () => bulkCategory(),
+  'bulk-del': () => bulkDelete(),
+  'loan-fix-setup': async el => {
+    const a = ACC.get(el.dataset.id), L = a && loanSplits(a), fx = L && loanSetupFix(a, L); if (!fx) return;
+    const B = fx.kind === 'txn' ? ACC.get(fx.t.toAccountId) : null;
+    if (!await ask('Fix how the loan was set up?', fx.kind === 'txn' ? `The entry on ${fmtDate(fx.t.date)} becomes <b>${money(fx.to, a.currency)}</b>, the amount you borrowed, instead of ${money(fx.t.amount, a.currency)}.${B ? ` It also lowers <b>${esc(B.name)}</b> by ${money(Number(fx.t.amount) - fx.to, a.currency)}, the interest that had been added to it.` : ''}` : `The opening balance becomes <b>${money(fx.to, a.currency)}</b>, the amount you borrowed.`, { ok: 'Fix it' })) return;
+    if (fx.kind === 'txn') await save('txn', { ...fx.t, amount: fx.to, toAmount: fx.t.toAmount != null ? fx.to : fx.t.toAmount });
+    else await save('account', { ...a, opening: fx.to, openedOn: (a.loan && a.loan.start) || a.openedOn });
+    toast('Loan set up with the amount borrowed'); renderView();
+  },
   'export-txns': () => exportTxnsCSV(filteredTxns()),
   'add-account': () => accountForm(),
   'edit-account': el => accountForm(ACC.get(el.dataset.id)),
@@ -3524,6 +4369,7 @@ const ACT = {
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
   'ob-add': el => accountForm(null, { type: el.dataset.type }),
   'add-biz': () => bizForm(),
+  'loan-details': el => loanForm(ACC.get(el.dataset.id)),
   'edit-biz': el => bizForm(businesses().find(b => b.id === el.dataset.id)),
   'acct-more': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit += 200; renderView(); window.scrollTo(0, y); },
   'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
