@@ -412,6 +412,13 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .tile:hover{border-color:var(--brass)}
 .tile span:first-child{font-size:22px}
 .tile b{font-size:14px}
+.cty-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.cty{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--hair);background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+.cty:hover,.cty:focus-visible{border-color:var(--brass)}
+.cty.on{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass-soft)}
+.cty-f{grid-row:span 2;font-size:26px;line-height:1}
+.cty-n{font-weight:650;font-size:14px}
+.cty-c{font-size:12px;color:var(--ink3)}
 
 /* ===== Responsive ===== */
 @media (max-width:1080px){.s3{grid-column:span 6}.s4,.s5,.s7,.s8{grid-column:span 12}.s6{grid-column:span 12}}
@@ -459,7 +466,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -1778,7 +1785,7 @@ function renderShell() {
 function renderBanner() {
   const el = $('#banner'); if (!el) return;
   const parts = [];
-  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">You’re exploring with sample data. Try anything: add, import, edit. ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
+  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">You’re exploring with sample data for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button>. Try anything: add, import, edit. ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
 }
@@ -3470,7 +3477,7 @@ VIEWS.prefs = () => {
       </div>
       <p class="tiny faint" style="margin-top:10px">Backups are not encrypted, so anyone who gets the file can read it. Keep it somewhere private.</p>
       <div class="hstack" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--hair2)">
-        ${S.mode === 'demo' ? `<button class="btn ghost" data-act="st-demo-reset">Reset the demo data</button>` : `<button class="btn ghost" data-act="st-wipe">Delete all my records</button><button class="btn danger" data-act="st-delete">Delete my account</button>`}
+        ${S.mode === 'demo' ? `<button class="btn ghost" data-act="demo-country">Change the demo country</button><button class="btn ghost" data-act="st-demo-reset">Reset the demo data</button>` : `<button class="btn ghost" data-act="st-wipe">Delete all my records</button><button class="btn danger" data-act="st-delete">Delete my account</button>`}
       </div></section>
   </div>`;
 };
@@ -3607,7 +3614,12 @@ const SETTINGS_ACTS = {
   'st-global': async () => { if (!(await ask('Sign out everywhere?', 'Every device, including this one, will need your password again.', { ok: 'Sign out all' }))) return; try { await sb.auth.signOut({ scope: 'global' }); } catch { /* ignore */ } Vault.close(); clearState(); S.user = null; showAuth('signin', 'You’re signed out on every device.'); },
   'st-backup': () => { downloadFile(`sika-backup-${today()}.json`, backupJSON(), 'application/json'); Backend.log('export', S.txns.length); toast('Backup downloaded'); },
   'st-csv': () => exportTxnsCSV(S.txns),
-  'st-demo-reset': async () => { if (!(await ask('Reset the demo?', 'Your changes in the demo are replaced with fresh sample data.', { ok: 'Reset' }))) return; Demo.reset(); await enterDemo(); toast('Demo data reset'); },
+  'st-demo-reset': async () => { if (!(await ask('Reset the demo?', 'Your changes in the demo are replaced with fresh sample data.', { ok: 'Reset' }))) return; const c = (S.settings && S.settings.demoCountry) || 'CA'; Demo.reset(); await enterDemo(c); toast('Demo data reset'); },
+  'demo-country': async () => {
+    const cur = (S.settings && S.settings.demoCountry) || 'CA', code = await pickDemoCountry(cur);
+    if (!code || code === cur) return;
+    Demo.reset(); await enterDemo(code); toast(`Now showing sample data for ${demoCountry(code).name}`);
+  },
   'st-wipe': async () => {
     if (!(await ask('Delete all your records?', 'Every account, transaction, budget and rule is removed for good. Your sign-in stays, so you can start fresh. Download a backup first if you might want it.', { ok: 'Delete everything', danger: true }))) return;
     const done = busy('Deleting…');
@@ -3889,7 +3901,7 @@ function showAuth(view, msg = '') {
 }
 function bindAuth() {
   $$('[data-auth]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); showAuth(b.dataset.auth); }));
-  const demo = $('#a-demo'); if (demo) demo.onclick = () => enterDemo().catch(err => toast(err.message, 'err'));
+  const demo = $('#a-demo'); if (demo) demo.onclick = async () => { const st = ((Demo.read() || {}).records || []).find(r => r.kind === 'settings'); const code = await pickDemoCountry(st ? st.data.demoCountry || 'CA' : null, 'your last visit'); if (code) openDemoFor(code).catch(err => toast(err.message, 'err')); };
   const out = $('#a-out'); if (out) out.onclick = () => signOut();
   const cp = $('#a-copy'); if (cp) cp.onclick = () => copyText(PENDING.code);
   const dl = $('#a-dl'); if (dl) dl.onclick = () => downloadFile('sika-recovery-key.txt', recoveryFileText(PENDING.code), 'text/plain;charset=utf-8');
@@ -4017,10 +4029,10 @@ async function enterCloud(init) {
   Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
 }
-async function enterDemo() {
+async function enterDemo(code) {
   S.mode = 'demo'; Backend = Demo; S.user = { id: 'demo', email: 'demo' };
   let recs = await Demo.load();
-  if (!recs || !recs.length) { recs = buildDemo(); await Demo.put(recs); }
+  if (!recs || !recs.length) { recs = buildDemo(code || 'CA'); await Demo.put(recs); }
   applyRecords(recs);
   S.isAdmin = !CONFIG.TEASER;
   await enterApp();
@@ -4068,79 +4080,244 @@ function moreMenu() {
 }
 
 /* ---------- Demo data ---------- */
-function buildDemo() {
-  let seed = 20261204;
+/* Sample data for the demo, one set per country, so visitors see their own currency, banks, shops and bills.
+   Each country lists its accounts, pay, monthly bills (m), everyday spending (d), review items, recurring, budgets and a rule.
+   Monthly items: [day, account, amount or [min,max], category key, payee or [payees], options]. A `to` option makes it a transfer.
+   Everyday items: [weekday (0 Sunday … 6 Saturday) or null, chance, account, [min,max], category key, [payees]]. */
+const DEMO_COUNTRIES = [
+  { code: 'CA', flag: '🇨🇦', name: 'Canada', cur: 'CAD', person: 'Ama', order: 'MDY',
+    accounts: { chq: ['Everyday Chequing', 'bank', 2650, 'TD'], sav: ['High-Interest Savings', 'savings', 4800, 'EQ Bank'], cash: ['Cash wallet', 'cash', 140, ''], wallet: ['MTN MoMo', 'mobile', 1800, 'MTN Ghana', { cur: 'GHS' }],
+      card: ['Visa Infinite', 'credit_card', 520, 'TD', { limit: 6000 }], inv: ['TFSA', 'investment', 7600, 'Wealthsimple'], loan: ['Car loan', 'loan', 15400, 'RBC'] },
+    salary: { amt: 2385.4, freq: 'biweekly', payee: 'Payroll deposit' },
+    m: [[1, 'chq', 1650, 'housing', 'Rent'], [3, 'chq', 415, null, 'Car loan payment', { to: 'loan' }], [3, 'chq', 62.3, 'interest_out', 'Car loan interest'], [5, 'chq', 160, 'insurance', 'Intact Insurance'],
+      [6, 'chq', 400, null, 'Monthly savings', { to: 'sav' }], [7, 'chq', 250, null, 'TFSA contribution', { to: 'inv' }], [8, 'card', 75.14, 'phone', 'Rogers'], [9, 'chq', 100, null, 'ATM withdrawal', { to: 'cash' }],
+      [10, 'chq', 300, 'family', 'Remitly'], [11, 'card', [40, 160], 'kids', ['Swim lessons', 'Toys R Us', 'School supplies']], [12, 'card', 18.99, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'],
+      [15, 'chq', 200, null, 'Send to MoMo', { to: 'wallet', rate: 8.1 }], [16, 'chq', [70, 120], 'utilities', 'Enbridge Gas'], [18, 'chq', [85, 140], 'utilities', 'Waterloo North Hydro'],
+      [17, 'wallet', [250, 450], 'family', 'Family support'], [22, 'wallet', [60, 140], 'phone', 'MTN airtime and data'], [19, 'card', [60, 180], 'clothing', ['Old Navy', 'Winners', 'Sport Chek'], { every: 2 }],
+      [20, 'chq', 452.75, 'benefits', 'Canada Child Benefit', { type: 'income' }], [24, 'chq', 50, 'giving', 'Church offering'], [28, 'sav', [11, 16], 'interest_in', 'Interest earned', { type: 'income' }]],
+    reval: ['inv', -90, 220], cardPay: 'Visa payment',
+    d: [[6, 1, 'card', [85, 190], 'groceries', ['Costco', 'No Frills', 'Zehrs', 'Food Basics']], [3, 0.7, 'card', [15, 45], 'groceries', ['Sobeys', 'Nations Fresh Foods', 'Afro-Caribbean Market']],
+      [null, 0.32, 'card', [4, 38], 'dining', ['Tim Hortons', 'Starbucks', 'Uber Eats', 'Osmow’s', 'Swiss Chalet']], [1, 0.8, 'card', [48, 78], 'transport', ['Petro-Canada', 'Esso', 'Costco Gas']],
+      [null, 0.06, 'card', [15, 120], 'shopping', ['Amazon', 'Dollarama', 'Canadian Tire', 'Best Buy']], [null, 0.02, 'cash', [5, 30], 'dining', ['Market snacks']], [null, 0.02, 'cash', [3.35, 3.35], 'transit', ['Bus fare']], [null, 0.02, 'cash', [20, 30], 'personal', ['Barber']]],
+    review: [[1, 'card', 64.2, 'Amzn Mktp', 'AMZN MKTP CA*2K4L19 WWW.AMAZON.CA', 'shopping', 'amzn'], [2, 'card', 23.75, 'Kofi Cafe', 'SQ *KOFI CAFE WATERLOO ON'], [3, 'chq', 120, 'E Transfer Kwame', 'INTERAC E-TRANSFER TO KWAME A', 'transfer', 'e transfer']],
+    rec: [['Rent', 'chq', 1650, 'housing', 1], ['Car loan payment', 'chq', 415, null, 3, { to: 'loan' }], ['Rogers', 'card', 75.14, 'phone', 8], ['Netflix', 'card', 18.99, 'subscriptions', 12], ['Hydro bill', 'chq', 110, 'utilities', 18, { auto: false }]],
+    budgets: [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]], rule: ['remitly', 'family'] },
+
+  { code: 'US', flag: '🇺🇸', name: 'United States', cur: 'USD', person: 'Jasmine', order: 'MDY',
+    accounts: { chq: ['Chase Total Checking', 'bank', 2300, 'Chase'], sav: ['High-Yield Savings', 'savings', 5400, 'Ally Bank'], cash: ['Cash wallet', 'cash', 120, ''],
+      card: ['Discover it Card', 'credit_card', 640, 'Discover', { limit: 5000 }], inv: ['Roth IRA', 'investment', 9200, 'Fidelity'], loan: ['Car loan', 'loan', 14200, 'Capital One Auto'] },
+    salary: { amt: 2180, freq: 'biweekly', payee: 'Payroll direct deposit' },
+    m: [[1, 'chq', 1650, 'housing', 'Rent – Greystar Apartments'], [4, 'chq', 385, null, 'Car loan payment', { to: 'loan' }], [4, 'chq', 71.4, 'interest_out', 'Car loan interest'], [5, 'chq', 142, 'insurance', 'GEICO car insurance'],
+      [5, 'card', 15, 'insurance', 'Lemonade renters insurance'], [6, 'chq', 300, null, 'Savings transfer', { to: 'sav' }], [7, 'chq', 300, null, 'Roth IRA contribution', { to: 'inv' }], [8, 'card', 70, 'phone', 'Verizon Wireless'],
+      [9, 'card', 65, 'phone', 'Xfinity Internet'], [10, 'chq', 40, null, 'ATM withdrawal', { to: 'cash' }], [12, 'card', 15.49, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'], [15, 'card', 15, 'health', 'Planet Fitness'],
+      [16, 'chq', [95, 150], 'utilities', 'Duke Energy'], [18, 'chq', [45, 65], 'utilities', 'City Water & Sewer'], [11, 'card', [40, 140], 'kids', ['Target – kids', 'Daycare supplies', 'Soccer league']],
+      [21, 'chq', 200, 'family', 'Zelle to Mom'], [24, 'chq', 50, 'giving', 'Church giving'], [19, 'card', [50, 160], 'clothing', ['Old Navy', 'Target', 'Nike'], { every: 2 }], [28, 'sav', [14, 20], 'interest_in', 'Interest paid', { type: 'income' }]],
+    reval: ['inv', -150, 320], cardPay: 'Discover card payment',
+    d: [[6, 1, 'card', [70, 180], 'groceries', ['Kroger', 'Walmart', 'Trader Joe’s', 'Costco']], [3, 0.6, 'card', [10, 40], 'groceries', ['Target', 'Aldi', 'Whole Foods']],
+      [null, 0.32, 'card', [5, 35], 'dining', ['Starbucks', 'Chipotle', 'McDonald’s', 'DoorDash', 'Chick-fil-A']], [1, 0.8, 'card', [38, 60], 'transport', ['Shell', 'Chevron', 'ExxonMobil']],
+      [null, 0.07, 'card', [12, 90], 'shopping', ['Amazon', 'Target', 'Walgreens', 'Home Depot']], [null, 0.04, 'card', [9, 28], 'transit', ['Uber', 'Lyft']], [null, 0.02, 'cash', [20, 35], 'personal', ['Barbershop']], [null, 0.04, 'cash', [5, 20], 'dining', ['Food truck', 'Farmers market']]],
+    review: [[1, 'card', 42.18, 'Amzn Mktp', 'AMZN MKTP US*2K4L19 AMZN.COM/BILL WA', 'shopping', 'amzn'], [2, 'card', 6.75, 'Blue Bottle Coffee', 'SQ *BLUE BOTTLE COFFEE'], [3, 'chq', 60, 'Zelle Marcus', 'ZELLE PAYMENT TO MARCUS J', 'transfer', 'zelle']],
+    rec: [['Rent', 'chq', 1650, 'housing', 1], ['Car loan payment', 'chq', 385, null, 4, { to: 'loan' }], ['Verizon', 'card', 70, 'phone', 8], ['Netflix', 'card', 15.49, 'subscriptions', 12], ['Electric bill', 'chq', 120, 'utilities', 16, { auto: false }]],
+    budgets: [['groceries', 650], ['dining', 250], ['transport', 240], ['shopping', 200], ['subscriptions', 45], ['kids', 150]], rule: ['zelle to mom', 'family'] },
+
+  { code: 'GB', flag: '🇬🇧', name: 'United Kingdom', cur: 'GBP', person: 'Amelia', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 3000, 'Barclays'], sav: ['Easy-Access Saver', 'savings', 4200, 'Chase UK'], cash: ['Cash', 'cash', 100, ''],
+      card: ['Barclaycard', 'credit_card', 380, 'Barclays', { limit: 4000 }], inv: ['Stocks & Shares ISA', 'investment', 6800, 'Vanguard'], loan: ['Car finance', 'loan', 7900, 'Black Horse'] },
+    salary: { amt: 3250, freq: 'monthly', day: 28, payee: 'Salary' },
+    m: [[1, 'chq', 1100, 'housing', 'Rent – Foxtons'], [1, 'chq', 165, 'taxes', 'Council Tax'], [3, 'chq', 245, null, 'Car finance payment', { to: 'loan' }], [3, 'chq', 38, 'interest_out', 'Car finance interest'],
+      [5, 'chq', 58, 'insurance', 'Admiral car insurance'], [6, 'chq', 250, null, 'Monthly saving', { to: 'sav' }], [7, 'chq', 200, null, 'ISA contribution', { to: 'inv' }], [8, 'chq', 25, 'phone', 'EE'], [9, 'chq', 32, 'phone', 'BT Broadband'],
+      [10, 'chq', 30, null, 'Cash machine', { to: 'cash' }], [11, 'chq', 14.54, 'subscriptions', 'TV Licence'], [12, 'card', 10.99, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'], [15, 'chq', 25, 'health', 'PureGym'],
+      [16, 'chq', [110, 160], 'utilities', 'Octopus Energy'], [18, 'chq', 38, 'utilities', 'Thames Water'], [20, 'chq', 112, 'benefits', 'Child Benefit', { type: 'income' }], [22, 'chq', 10, 'giving', 'Oxfam'],
+      [11, 'card', [20, 70], 'kids', ['Smyths Toys', 'Swimming lessons', 'School trip']], [19, 'card', [30, 90], 'clothing', ['Primark', 'Next', 'M&S'], { every: 2 }], [28, 'sav', [9, 13], 'interest_in', 'Interest', { type: 'income' }], [9, 'chq', [120, 300], 'side', 'Vinted sales', { type: 'income' }]],
+    reval: ['inv', -70, 160], cardPay: 'Barclaycard payment',
+    d: [[6, 1, 'card', [45, 110], 'groceries', ['Tesco', 'Sainsbury’s', 'Aldi', 'Lidl']], [3, 0.7, 'card', [5, 20], 'groceries', ['Co-op', 'Tesco Express', 'M&S Food']],
+      [null, 0.3, 'card', [3.5, 28], 'dining', ['Pret A Manger', 'Greggs', 'Costa Coffee', 'Nando’s', 'Deliveroo']], [1, 0.6, 'card', [45, 70], 'transport', ['BP', 'Shell', 'Esso']],
+      [null, 0.25, 'chq', [2.8, 12], 'transit', ['TfL', 'National Rail', 'Uber']], [null, 0.06, 'card', [8, 60], 'shopping', ['Amazon', 'Boots', 'Argos', 'Primark']], [null, 0.02, 'cash', [15, 25], 'personal', ['Barber']], [null, 0.04, 'cash', [3, 12], 'dining', ['Market stall', 'Corner shop']]],
+    review: [[1, 'card', 24.99, 'Amazon Marketplace', 'AMZNMKTPLACE AMAZON.CO.UK', 'shopping', 'amazon'], [2, 'card', 38.5, 'Dishoom', 'SQ *DISHOOM KINGS CROSS'], [3, 'chq', 50, 'J Smith', 'FASTER PAYMENT TO J SMITH', 'transfer', 'faster payment']],
+    rec: [['Rent', 'chq', 1100, 'housing', 1], ['Council Tax', 'chq', 165, 'taxes', 1], ['Car finance', 'chq', 245, null, 3, { to: 'loan' }], ['EE', 'chq', 25, 'phone', 8], ['Energy bill', 'chq', 135, 'utilities', 16, { auto: false }]],
+    budgets: [['groceries', 380], ['dining', 120], ['transport', 220], ['shopping', 100], ['subscriptions', 40], ['utilities', 200]], rule: ['octopus energy', 'utilities'] },
+
+  { code: 'GH', flag: '🇬🇭', name: 'Ghana', cur: 'GHS', person: 'Kofi', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 16000, 'GCB Bank'], sav: ['Savings Account', 'savings', 12000, 'Fidelity Bank'], cash: ['Cash', 'cash', 600, ''], wallet: ['MTN MoMo', 'mobile', 1450, 'MTN Ghana'],
+      inv: ['Treasury bills', 'investment', 15000, 'Databank'], loan: ['Salary loan', 'loan', 18000, 'Ecobank'] },
+    salary: { amt: 12000, freq: 'monthly', day: 25, payee: 'Salary' },
+    m: [[1, 'chq', 1500, null, 'Rent savings (next year’s rent)', { to: 'sav' }], [2, 'chq', 950, null, 'Salary loan repayment', { to: 'loan' }], [2, 'chq', 185, 'interest_out', 'Salary loan interest'],
+      [3, 'chq', 500, null, 'T-bill rollover', { to: 'inv' }], [4, 'chq', 2000, null, 'Transfer to MoMo', { to: 'wallet' }], [5, 'chq', 700, null, 'Cash withdrawal', { to: 'cash' }], [6, 'chq', 250, 'insurance', 'Enterprise Life'],
+      [7, 'wallet', [250, 400], 'utilities', 'ECG prepaid'], [9, 'wallet', [60, 90], 'utilities', 'Ghana Water'], [8, 'wallet', [150, 250], 'phone', 'MTN data bundle'], [10, 'chq', 365, 'subscriptions', 'DStv Compact'],
+      [12, 'wallet', [600, 1000], 'family', 'Mum – upkeep'], [14, 'chq', 850, 'giving', 'Church tithe'], [20, 'chq', 4500, 'education', 'School fees', { months: [1, 5, 9] }],
+      [19, 'chq', [200, 600], 'clothing', ['Melcom', 'Woodin', 'Kantamanto'], { every: 2 }], [28, 'sav', [90, 130], 'interest_in', 'Interest', { type: 'income' }], [9, 'wallet', [600, 1200], 'side', 'Weekend catering sales', { type: 'income' }]],
+    reval: ['inv', 120, 260],
+    d: [[6, 1, 'chq', [250, 550], 'groceries', ['Shoprite', 'Melcom', 'Palace Hypermarket', 'MaxMart']], [3, 0.8, 'cash', [50, 200], 'groceries', ['Makola Market', 'Madina Market', 'Kaneshie Market']],
+      [null, 0.3, 'wallet', [40, 150], 'dining', ['KFC', 'Papaye', 'Bolt Food', 'Chop bar']], [1, 0.8, 'chq', [250, 450], 'transport', ['Goil', 'Star Oil', 'TotalEnergies', 'Shell']],
+      [null, 0.15, 'cash', [8, 40], 'transit', ['Trotro fare', 'Taxi']], [null, 0.08, 'wallet', [30, 120], 'transit', ['Bolt', 'Uber', 'Yango']], [null, 0.05, 'chq', [80, 450], 'shopping', ['Jumia', 'Melcom', 'Game']], [null, 0.03, 'cash', [30, 60], 'personal', ['Barber']]],
+    review: [[1, 'chq', 420, 'Jumia', 'JUMIA GH ONLINE PAYMENT', 'shopping', 'jumia'], [2, 'wallet', 45, 'Auntie Muni Waakye', 'MOMO PAY AUNTIE MUNI WAAKYE'], [3, 'wallet', 300, 'MoMo to Kwame', 'MOMO TRANSFER TO KWAME MENSAH', 'transfer', 'momo transfer']],
+    rec: [['Salary loan repayment', 'chq', 950, null, 2, { to: 'loan' }], ['DStv Compact', 'chq', 365, 'subscriptions', 10], ['Church tithe', 'chq', 850, 'giving', 14], ['Mum – upkeep', 'wallet', 800, 'family', 12], ['ECG prepaid', 'wallet', 320, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 2400], ['dining', 600], ['transport', 1600], ['family', 1000], ['phone', 300], ['utilities', 500]], rule: ['ecg', 'utilities'] },
+
+  { code: 'NG', flag: '🇳🇬', name: 'Nigeria', cur: 'NGN', person: 'Chidi', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 1100000, 'GTBank'], sav: ['Savings', 'savings', 650000, 'PiggyVest'], cash: ['Cash', 'cash', 60000, ''], wallet: ['OPay wallet', 'mobile', 60000, 'OPay'],
+      inv: ['Money market fund', 'investment', 900000, 'Stanbic IBTC'] },
+    salary: { amt: 950000, freq: 'monthly', day: 25, payee: 'Salary' },
+    m: [[1, 'chq', 150000, null, 'Rent savings (next year’s rent)', { to: 'sav' }], [3, 'chq', 30000, null, 'Money market top-up', { to: 'inv' }], [4, 'chq', 150000, null, 'Transfer to OPay', { to: 'wallet' }],
+      [5, 'chq', 90000, null, 'ATM withdrawal', { to: 'cash' }], [6, 'chq', 15000, 'insurance', 'Hygeia HMO'], [7, 'wallet', [25000, 45000], 'utilities', 'Ikeja Electric prepaid'], [9, 'cash', [20000, 40000], 'utilities', 'Diesel for generator'],
+      [8, 'wallet', [15000, 25000], 'phone', 'MTN data'], [10, 'chq', 19000, 'subscriptions', 'DStv Compact'], [11, 'chq', 7000, 'subscriptions', 'Netflix'], [12, 'wallet', [50000, 80000], 'family', 'Parents – upkeep'],
+      [14, 'chq', 20000, 'giving', 'Church offering'], [20, 'chq', 350000, 'education', 'School fees', { months: [1, 5, 9] }], [19, 'chq', [25000, 80000], 'clothing', ['Balogun Market', 'Jumia Fashion', 'Mr Price'], { every: 2 }],
+      [28, 'sav', [6000, 9000], 'interest_in', 'PiggyVest interest', { type: 'income' }], [9, 'wallet', [60000, 120000], 'side', 'POS agent business', { type: 'income' }]],
+    reval: ['inv', 12000, 18000],
+    d: [[6, 1, 'chq', [25000, 60000], 'groceries', ['Shoprite', 'Spar', 'Ebeano Supermarket', 'Justrite']], [3, 0.8, 'cash', [5000, 20000], 'groceries', ['Mile 12 Market', 'Oyingbo Market', 'Wuse Market']],
+      [null, 0.25, 'wallet', [3000, 12000], 'dining', ['Chicken Republic', 'Kilimanjaro', 'Domino’s', 'Chowdeck', 'Mama Put']], [1, 0.8, 'chq', [20000, 40000], 'transport', ['TotalEnergies', 'NNPC', 'Mobil', 'Conoil']],
+      [null, 0.12, 'cash', [500, 3000], 'transit', ['Danfo bus', 'Keke']], [null, 0.08, 'wallet', [3000, 15000], 'transit', ['Bolt', 'Uber', 'inDrive']], [null, 0.04, 'chq', [5000, 40000], 'shopping', ['Jumia', 'Konga', 'Slot']], [null, 0.03, 'cash', [3000, 6000], 'personal', ['Barber']]],
+    review: [[1, 'chq', 38500, 'Jumia', 'JUMIA NG PAYMENT LAGOS', 'shopping', 'jumia'], [2, 'wallet', 3500, 'Buka Hut', 'OPAY POS BUKA HUT YABA'], [3, 'chq', 50000, 'Transfer to Emeka', 'NIP TRF TO EMEKA OKAFOR', 'transfer', 'nip trf']],
+    rec: [['DStv Compact', 'chq', 19000, 'subscriptions', 10], ['Netflix', 'chq', 7000, 'subscriptions', 11], ['Parents – upkeep', 'wallet', 65000, 'family', 12], ['Church offering', 'chq', 20000, 'giving', 14], ['Ikeja Electric', 'wallet', 35000, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 250000], ['dining', 60000], ['transport', 130000], ['family', 80000], ['phone', 25000], ['utilities', 80000]], rule: ['ikeja electric', 'utilities'] },
+
+  { code: 'KE', flag: '🇰🇪', name: 'Kenya', cur: 'KES', person: 'Wanjiru', order: 'DMY',
+    accounts: { chq: ['Current Account', 'bank', 210000, 'Equity Bank'], sav: ['SACCO savings', 'savings', 210000, 'Stima SACCO'], cash: ['Cash', 'cash', 2500, ''], wallet: ['M-Pesa', 'mobile', 15000, 'Safaricom'],
+      inv: ['Money market fund', 'investment', 180000, 'CIC Asset Management'], loan: ['Car loan', 'loan', 640000, 'NCBA'] },
+    salary: { amt: 185000, freq: 'monthly', day: 28, payee: 'Salary' },
+    m: [[1, 'chq', 35000, 'housing', 'Rent'], [3, 'chq', 24500, null, 'Car loan repayment', { to: 'loan' }], [3, 'chq', 6200, 'interest_out', 'Car loan interest'], [4, 'chq', 10000, null, 'SACCO contribution', { to: 'sav' }],
+      [5, 'chq', 10000, null, 'MMF top-up', { to: 'inv' }], [6, 'chq', 25000, null, 'Send to M-Pesa', { to: 'wallet' }], [6, 'chq', 3500, 'insurance', 'Jubilee Health'], [7, 'wallet', [2500, 4000], 'utilities', 'KPLC tokens'],
+      [9, 'wallet', [900, 1500], 'utilities', 'Nairobi Water'], [8, 'wallet', 2000, 'phone', 'Safaricom data'], [10, 'chq', 2999, 'phone', 'Safaricom Home Fibre'], [11, 'chq', 1100, 'subscriptions', 'Netflix'],
+      [12, 'wallet', [8000, 12000], 'family', 'Mum – upkeep'], [14, 'wallet', 2000, 'giving', 'Church offering'], [15, 'chq', 2000, null, 'ATM withdrawal', { to: 'cash' }], [20, 'chq', 45000, 'education', 'School fees', { months: [1, 5, 9] }],
+      [19, 'chq', [2000, 6000], 'clothing', ['Gikomba Market', 'Mr Price', 'LC Waikiki'], { every: 2 }], [28, 'sav', [900, 1300], 'interest_in', 'SACCO dividend', { type: 'income' }], [9, 'wallet', [6000, 12000], 'side', 'Weekend baking orders', { type: 'income' }]],
+    reval: ['inv', 1200, 1900],
+    d: [[6, 1, 'chq', [3500, 8000], 'groceries', ['Naivas', 'Carrefour', 'Quickmart']], [3, 0.8, 'wallet', [200, 800], 'groceries', ['Mama mboga', 'Marikiti Market']],
+      [null, 0.3, 'wallet', [400, 1800], 'dining', ['Java House', 'Artcaffe', 'KFC', 'Glovo', 'Kibanda']], [1, 0.8, 'chq', [3000, 6000], 'transport', ['Rubis', 'Shell', 'TotalEnergies']],
+      [null, 0.15, 'cash', [100, 300], 'transit', ['Matatu fare']], [null, 0.08, 'wallet', [400, 1200], 'transit', ['Uber', 'Bolt', 'Little Cab']], [null, 0.05, 'chq', [800, 6000], 'shopping', ['Jumia', 'Kilimall', 'Carrefour']], [null, 0.03, 'cash', [300, 600], 'personal', ['Kinyozi']]],
+    review: [[1, 'chq', 4350, 'Jumia', 'JUMIA KE NAIROBI', 'shopping', 'jumia'], [2, 'wallet', 1200, 'Mama Oliech', 'MPESA PAYBILL MAMA OLIECH RESTAURANT'], [3, 'wallet', 3000, 'Send to John', 'MPESA SEND TO JOHN KAMAU', 'transfer', 'mpesa send']],
+    rec: [['Rent', 'chq', 35000, 'housing', 1], ['Car loan repayment', 'chq', 24500, null, 3, { to: 'loan' }], ['Safaricom Home Fibre', 'chq', 2999, 'phone', 10], ['Netflix', 'chq', 1100, 'subscriptions', 11], ['KPLC tokens', 'wallet', 3200, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 28000], ['dining', 8000], ['transport', 22000], ['family', 12000], ['phone', 6500], ['utilities', 5500]], rule: ['kplc', 'utilities'] },
+
+  { code: 'ZA', flag: '🇿🇦', name: 'South Africa', cur: 'ZAR', person: 'Thandi', order: 'DMY',
+    accounts: { chq: ['Global One account', 'bank', 34000, 'Capitec'], sav: ['GoalSave', 'savings', 15000, 'TymeBank'], cash: ['Cash', 'cash', 400, ''],
+      card: ['Credit card', 'credit_card', 2100, 'FNB', { limit: 25000 }], inv: ['Tax-free savings', 'investment', 42000, 'Satrix'], loan: ['Vehicle finance', 'loan', 185000, 'WesBank'] },
+    salary: { amt: 41500, freq: 'monthly', day: 25, payee: 'Salary' },
+    m: [[1, 'chq', 9500, 'housing', 'Rent'], [2, 'chq', 5450, null, 'Vehicle finance', { to: 'loan' }], [2, 'chq', 1580, 'interest_out', 'Vehicle finance interest'], [3, 'chq', 2650, 'health', 'Discovery Health medical aid'],
+      [3, 'chq', 1150, 'insurance', 'OUTsurance car insurance'], [5, 'chq', 1000, null, 'GoalSave', { to: 'sav' }], [6, 'chq', 1500, null, 'TFSA contribution', { to: 'inv' }], [7, 'chq', [900, 1400], 'utilities', 'City Power prepaid electricity'],
+      [9, 'chq', [650, 950], 'utilities', 'City of Johannesburg rates and water'], [8, 'card', 549, 'phone', 'Vodacom contract'], [10, 'card', 799, 'phone', 'Vumatel fibre'], [11, 'card', 549, 'subscriptions', 'DStv Compact'],
+      [12, 'card', 119, 'subscriptions', 'Netflix'], [13, 'chq', 1500, 'family', 'Mom – groceries'], [14, 'chq', 300, 'giving', 'Church offering'], [15, 'chq', 300, null, 'ATM withdrawal', { to: 'cash' }], [16, 'chq', 2800, 'education', 'School fees'],
+      [19, 'card', [300, 900], 'clothing', ['Mr Price', 'Woolworths', 'Edgars'], { every: 2 }], [28, 'sav', [70, 95], 'interest_in', 'Interest', { type: 'income' }], [9, 'chq', [1500, 3000], 'side', 'Freelance bookkeeping', { type: 'income' }]],
+    reval: ['inv', -300, 900], cardPay: 'FNB credit card payment',
+    d: [[6, 1, 'card', [300, 800], 'groceries', ['Checkers', 'Pick n Pay', 'Woolworths Food', 'Shoprite']], [3, 0.7, 'card', [80, 250], 'groceries', ['Spar', 'Checkers Sixty60']],
+      [null, 0.25, 'card', [50, 250], 'dining', ['Nando’s', 'Steers', 'KFC', 'Mr D Food', 'Uber Eats']], [1, 0.7, 'card', [600, 950], 'transport', ['Engen', 'Shell', 'Sasol']],
+      [null, 0.1, 'cash', [18, 40], 'transit', ['Minibus taxi']], [null, 0.06, 'card', [70, 180], 'transit', ['Uber', 'Bolt']], [null, 0.04, 'card', [100, 700], 'shopping', ['Takealot', 'Clicks', 'Dis-Chem', 'Makro']], [null, 0.03, 'cash', [80, 150], 'personal', ['Barber']], [null, 0.05, 'cash', [20, 80], 'dining', ['Kota stand', 'Shisanyama']]],
+    review: [[1, 'card', 789, 'Takealot', 'TAKEALOT.COM CAPE TOWN', 'shopping', 'takealot'], [2, 'card', 65, 'Kota King', 'YOCO *KOTA KING SOWETO'], [3, 'chq', 500, 'Payment to Sipho', 'PAYSHAP PAYMENT TO SIPHO N', 'transfer', 'payshap']],
+    rec: [['Rent', 'chq', 9500, 'housing', 1], ['Vehicle finance', 'chq', 5450, null, 2, { to: 'loan' }], ['Discovery Health', 'chq', 2650, 'health', 3], ['Vodacom', 'card', 549, 'phone', 8], ['Electricity', 'chq', 1150, 'utilities', 7, { auto: false }]],
+    budgets: [['groceries', 4200], ['dining', 1200], ['transport', 3800], ['family', 1500], ['phone', 1400], ['shopping', 900]], rule: ['city power', 'utilities'] },
+
+  { code: 'IN', flag: '🇮🇳', name: 'India', cur: 'INR', person: 'Priya', order: 'DMY',
+    accounts: { chq: ['Savings Account', 'bank', 85000, 'HDFC Bank'], sav: ['Fixed Deposit', 'savings', 200000, 'SBI'], cash: ['Cash', 'cash', 3000, ''],
+      card: ['Amazon Pay Credit Card', 'credit_card', 8500, 'ICICI Bank', { limit: 150000 }], inv: ['Mutual fund SIP', 'investment', 320000, 'Groww'], loan: ['Car loan', 'loan', 420000, 'SBI'] },
+    salary: { amt: 110000, freq: 'monthly', day: 1, payee: 'Salary credit' },
+    m: [[3, 'chq', 28000, 'housing', 'Rent'], [5, 'chq', 14500, null, 'Car loan EMI', { to: 'loan' }], [5, 'chq', 4100, 'interest_out', 'Car loan interest'], [5, 'chq', 10000, null, 'Mutual fund SIP', { to: 'inv' }],
+      [6, 'chq', 2500, 'insurance', 'LIC premium'], [7, 'chq', 5000, null, 'Recurring deposit', { to: 'sav' }], [7, 'chq', 4000, 'home', 'House help salary'], [8, 'chq', [1800, 3200], 'utilities', 'BESCOM electricity'],
+      [9, 'chq', [400, 700], 'utilities', 'BWSSB water'], [10, 'card', 399, 'phone', 'Jio postpaid'], [10, 'card', 999, 'phone', 'Airtel Xstream Fiber'], [12, 'card', 499, 'subscriptions', 'Netflix'], [13, 'card', 299, 'subscriptions', 'JioHotstar'],
+      [14, 'chq', 15000, 'family', 'Parents – UPI transfer'], [15, 'chq', 500, 'giving', 'Temple donation'], [15, 'chq', 2000, null, 'ATM withdrawal', { to: 'cash' }], [16, 'card', 1500, 'health', 'Cult.fit'],
+      [19, 'card', [1500, 5000], 'clothing', ['Myntra', 'Westside', 'Max Fashion'], { every: 2 }], [28, 'sav', [1200, 1500], 'interest_in', 'FD interest', { type: 'income' }]],
+    reval: ['inv', -4000, 9000], cardPay: 'Credit card bill payment',
+    d: [[6, 1, 'card', [600, 2200], 'groceries', ['DMart', 'BigBasket', 'Reliance Fresh']], [3, 0.8, 'chq', [150, 600], 'groceries', ['Blinkit', 'Zepto', 'Kirana store']], [null, 0.15, 'cash', [80, 400], 'groceries', ['Vegetable vendor']],
+      [null, 0.3, 'card', [180, 900], 'dining', ['Swiggy', 'Zomato', 'Starbucks', 'Chai Point']], [1, 0.8, 'card', [1500, 2800], 'transport', ['Indian Oil', 'HP Petrol', 'Bharat Petroleum']],
+      [null, 0.12, 'chq', [90, 350], 'transit', ['Ola', 'Uber', 'Rapido', 'Auto rickshaw']], [null, 0.06, 'card', [400, 3000], 'shopping', ['Amazon', 'Flipkart', 'Croma']], [null, 0.03, 'cash', [150, 300], 'personal', ['Salon']]],
+    review: [[1, 'card', 1299, 'Amazon', 'AMAZON PAY INDIA PVT LTD', 'shopping', 'amazon'], [2, 'chq', 120, 'Chai Point', 'UPI/CHAI POINT/BENGALURU'], [3, 'chq', 2000, 'Rahul Kumar', 'UPI/RAHUL KUMAR/TRANSFER', 'transfer', 'upi']],
+    rec: [['Rent', 'chq', 28000, 'housing', 3], ['Car loan EMI', 'chq', 14500, null, 5, { to: 'loan' }], ['Mutual fund SIP', 'chq', 10000, null, 5, { to: 'inv' }], ['Netflix', 'card', 499, 'subscriptions', 12], ['Electricity bill', 'chq', 2500, 'utilities', 8, { auto: false }]],
+    budgets: [['groceries', 12000], ['dining', 6000], ['transport', 8000], ['shopping', 5000], ['family', 15000], ['utilities', 3500]], rule: ['bescom', 'utilities'] },
+];
+const demoCountry = code => DEMO_COUNTRIES.find(c => c.code === code) || DEMO_COUNTRIES[0];
+// A best guess at the visitor’s country, from the device’s time zone, then its language setting. Only used to highlight a suggestion.
+function guessDemoCountry() {
+  const has = c => DEMO_COUNTRIES.some(x => x.code === c);
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const byTz = { 'Africa/Accra': 'GH', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Europe/London': 'GB', 'Europe/Belfast': 'GB',
+      'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Edmonton': 'CA', 'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/St_Johns': 'CA', 'America/Regina': 'CA', 'America/Moncton': 'CA',
+      'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US', 'America/Detroit': 'US' };
+    if (byTz[tz]) return byTz[tz];
+  } catch { /* fall back to the language setting */ }
+  let region = '';
+  try { region = new Intl.Locale(navigator.language).maximize().region || ''; } catch { region = (navigator.language.split('-')[1] || '').toUpperCase(); }
+  return has(region) ? region : '';
+}
+// Ask where the visitor is exploring from. Resolves to a country code, or null if they close the window.
+function pickDemoCountry(current, note = 'showing now') {
+  const sel = current || guessDemoCountry();
+  return new Promise(resolve => {
+    let picked = null;
+    const m = openModal(`${sheetHead('Where are you exploring from?')}<div class="sheet-b">
+      <p class="muted">Pick a country and the sample data will use its currency, banks, shops and everyday bills, so it feels like real money where you live.</p>
+      <div class="cty-g">${DEMO_COUNTRIES.map(c => `<button type="button" class="cty${c.code === sel ? ' on' : ''}" data-cty="${c.code}"><span class="cty-f" aria-hidden="true">${c.flag}</span><span class="cty-n">${esc(c.name)}</span><span class="cty-c">${c.cur}${c.code === sel ? ' · ' + (current ? note : 'suggested') : ''}</span></button>`).join('')}</div>
+      <p class="small faint" style="margin-top:12px">Somewhere else? Pick the closest match. You can switch country at any time from the demo banner. All amounts are made up and stay on this device.</p></div>`, {
+      onMount: (s, close) => s.querySelectorAll('[data-cty]').forEach(b => b.onclick = () => { picked = b.dataset.cty; close(); }),
+    });
+    m.onClose(() => resolve(picked));
+  });
+}
+// Open the demo for a country, keeping the visitor’s own changes if they return to the same country
+async function openDemoFor(code) {
+  const d = Demo.read(), had = d && d.records && d.records.find(r => r.kind === 'settings');
+  const was = had ? (had.data.demoCountry || 'CA') : null;
+  if (was && was !== code) Demo.reset();
+  await enterDemo(code);
+}
+function buildDemo(code = 'CA') {
+  const P = demoCountry(code);
+  let seed = 20261204 + P.code.charCodeAt(0) * 31 + P.code.charCodeAt(1);
   const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const pick = arr => arr[Math.floor(rnd() * arr.length)];
   const amt = (a, b) => round2(a + rnd() * (b - a));
+  const val = v => Array.isArray(v) ? amt(v[0], v[1]) : v;
   const cats = makeDefaultCategories(), ck = k => cats.find(c => c.key === k).id;
   const t = today(), start = monthStart(addMonths(t, -5));
   const acc = (name, type, currency, opening, institution, extra = {}) => ({ id: uuid(), name, type, currency, opening, openedOn: start, institution, liquid: null, limit: '', note: '', archived: false, createdAt: Date.now(), ...extra });
-  const chq = acc('Everyday Chequing', 'bank', 'CAD', 2650, 'TD'), sav = acc('High-Interest Savings', 'savings', 'CAD', 4800, 'EQ Bank');
-  const cash = acc('Cash wallet', 'cash', 'CAD', 140, ''), momo = acc('MTN MoMo', 'mobile', 'GHS', 1800, 'MTN Ghana');
-  const visa = acc('Visa Infinite', 'credit_card', 'CAD', 520, 'TD', { limit: 6000 }), tfsa = acc('TFSA', 'investment', 'CAD', 7600, 'Wealthsimple');
-  const car = acc('Car loan', 'loan', 'CAD', 15400, 'RBC');
-  const accounts = [chq, sav, cash, momo, visa, tfsa, car];
+  const A = {};
+  for (const [k, [name, type, open, inst, x = {}]] of Object.entries(P.accounts)) A[k] = acc(name, type, x.cur || P.cur, open, inst, x.limit ? { limit: x.limit } : {});
+  const accounts = Object.values(A);
   const txns = [];
   const ts = d => dOf(d).getTime() + 12 * 3600e3;
-  const T = (date, type, a, amount, key, payee, extra = {}) => { if (date > t) return; txns.push({ id: uuid(), date, type, accountId: a.id, toAccountId: null, amount: round2(amount), toAmount: null, categoryId: key ? ck(key) : null, payee, raw: null, note: '', status: 'posted', source: 'manual', createdAt: ts(date), ...extra }); };
-  const X = (date, from, to, amount, payee, toAmount = null) => { if (date > t) return; txns.push({ id: uuid(), date, type: 'transfer', accountId: from.id, toAccountId: to.id, amount: round2(amount), toAmount, categoryId: null, payee, note: '', status: 'posted', source: 'manual', createdAt: ts(date) }); };
-  for (let d = addDays(start, 4); d <= t; d = addDays(d, 14)) T(d, 'income', chq, 2385.4, 'salary', 'Payroll deposit');
+  const T = (date, type, a, amount, key, payee, extra = {}) => { if (date > t || date < start) return; txns.push({ id: uuid(), date, type, accountId: a.id, toAccountId: null, amount: round2(amount), toAmount: null, categoryId: key ? ck(key) : null, payee, raw: null, note: '', status: 'posted', source: 'manual', createdAt: ts(date), ...extra }); };
+  const X = (date, from, to, amount, payee, toAmount = null) => { if (date > t || date < start) return; txns.push({ id: uuid(), date, type: 'transfer', accountId: from.id, toAccountId: to.id, amount: round2(amount), toAmount, categoryId: null, payee, note: '', status: 'posted', source: 'manual', createdAt: ts(date) }); };
+  const pay = P.salary;
+  if (pay.freq === 'biweekly') for (let d = addDays(start, 4); d <= t; d = addDays(d, 14)) T(d, 'income', A.chq, pay.amt, 'salary', pay.payee);
   for (let i = 0; i < 6; i++) {
-    const ms = monthStart(addMonths(start, i)), day = n => addDays(ms, n - 1);
-    T(day(1), 'expense', chq, 1650, 'housing', 'Rent');
-    X(day(3), chq, car, 415, 'Car loan payment'); T(day(3), 'expense', chq, 62.3, 'interest_out', 'Car loan interest');
-    T(day(5), 'expense', chq, 160, 'insurance', 'Intact Insurance');
-    X(day(6), chq, sav, 400, 'Monthly savings'); X(day(7), chq, tfsa, 250, 'TFSA contribution');
-    T(day(8), 'expense', visa, 75.14, 'phone', 'Rogers'); X(day(9), chq, cash, 100, 'ATM withdrawal');
-    T(day(10), 'expense', chq, 300, 'family', 'Remitly');
-    T(day(11), 'expense', visa, amt(40, 160), 'kids', pick(['Swim lessons', 'Toys R Us', 'School supplies']));
-    T(day(12), 'expense', visa, 18.99, 'subscriptions', 'Netflix'); T(day(14), 'expense', visa, 11.99, 'subscriptions', 'Spotify');
-    X(day(15), chq, momo, 200, 'Send to MoMo', round2(200 * 8.1));
-    T(day(16), 'expense', chq, amt(70, 120), 'utilities', 'Enbridge Gas'); T(day(18), 'expense', chq, amt(85, 140), 'utilities', 'Waterloo North Hydro');
-    T(day(17), 'expense', momo, amt(250, 450), 'family', 'Family support'); T(day(22), 'expense', momo, amt(60, 140), 'phone', 'MTN airtime and data');
-    if (i % 2 === 0) T(day(19), 'expense', visa, amt(60, 180), 'clothing', pick(['Old Navy', 'Winners', 'Sport Chek']));
-    T(day(20), 'income', chq, 452.75, 'benefits', 'Canada Child Benefit');
-    T(day(24), 'expense', chq, 50, 'giving', 'Church offering');
-    if (day(27) <= t) txns.push({ id: uuid(), date: day(27), type: 'adjust', accountId: tfsa.id, amount: amt(-90, 220), payee: 'Revaluation', note: '', status: 'posted', source: 'manual', createdAt: ts(day(27)) });
-    T(day(28), 'income', sav, amt(11, 16), 'interest_in', 'Interest earned');
+    const ms = monthStart(addMonths(start, i)), day = n => addDays(ms, n - 1), mon = Number(ms.slice(5, 7));
+    if (pay.freq === 'monthly') T(day(pay.day), 'income', A.chq, pay.amt, 'salary', pay.payee);
+    for (const [dd, a, v, key, payee, o = {}] of P.m) {
+      if (o.months && !o.months.includes(mon)) continue;
+      if (o.every && i % o.every) continue;
+      if (!A[a] || (o.to && !A[o.to])) continue;
+      const x = val(v), who = Array.isArray(payee) ? pick(payee) : payee;
+      if (o.to) X(day(dd), A[a], A[o.to], x, who, o.rate ? round2(x * o.rate) : null);
+      else T(day(dd), o.type || 'expense', A[a], x, key, who);
+    }
+    if (P.reval && A[P.reval[0]] && day(27) <= t) txns.push({ id: uuid(), date: day(27), type: 'adjust', accountId: A[P.reval[0]].id, amount: amt(P.reval[1], P.reval[2]), payee: 'Revaluation', note: '', status: 'posted', source: 'manual', createdAt: ts(day(27)) });
   }
   for (let d = start; d <= t; d = addDays(d, 1)) {
     const wd = dOf(d).getDay();
-    if (wd === 6) T(d, 'expense', visa, amt(85, 190), 'groceries', pick(['Costco', 'No Frills', 'Zehrs', 'Food Basics']));
-    if (wd === 3 && rnd() < 0.7) T(d, 'expense', visa, amt(15, 45), 'groceries', pick(['Sobeys', 'Nations Fresh Foods', 'Afro-Caribbean Market']));
-    if (rnd() < 0.32) T(d, 'expense', visa, amt(4, 38), 'dining', pick(['Tim Hortons', 'Starbucks', 'Uber Eats', 'Osmow’s', 'Swiss Chalet']));
-    if (wd === 1 && rnd() < 0.8) T(d, 'expense', visa, amt(48, 78), 'transport', pick(['Petro-Canada', 'Esso', 'Costco Gas']));
-    if (rnd() < 0.06) T(d, 'expense', visa, amt(15, 120), 'shopping', pick(['Amazon', 'Dollarama', 'Canadian Tire', 'Best Buy']));
-    if (rnd() < 0.06) { const [k, p] = pick([['dining', 'Market snacks'], ['transit', 'Bus fare'], ['personal', 'Barber']]); T(d, 'expense', cash, amt(5, 30), k, p); }
+    for (const [w, p, a, range, key, payees] of P.d) if (A[a] && (w === null || w === wd) && rnd() < p) T(d, 'expense', A[a], amt(range[0], range[1]), key, pick(payees));
   }
   // Pay the card each month for the previous month’s spending
-  let owed = 520;
-  for (let i = 0; i < 6; i++) {
-    const ms = monthStart(addMonths(start, i)), pay = addDays(ms, 20);
-    if (pay > t) break;
-    X(pay, chq, visa, round2(owed), 'Visa payment');
-    owed = sum(txns.filter(x => x.accountId === visa.id && x.type === 'expense' && monthKey(x.date) === monthKey(ms)).map(x => x.amount));
+  if (A.card) {
+    let owed = A.card.opening;
+    for (let i = 0; i < 6; i++) {
+      const ms = monthStart(addMonths(start, i)), when = addDays(ms, 20);
+      if (when > t) break;
+      X(when, A.chq, A.card, round2(owed), P.cardPay || 'Card payment');
+      owed = sum(txns.filter(x => x.accountId === A.card.id && x.type === 'expense' && monthKey(x.date) === monthKey(ms)).map(x => x.amount));
+    }
   }
   // A few imported items still waiting for review
-  const R = (d, a, amount, payee, raw, flag, suggestion, why) => txns.push({ id: uuid(), date: addDays(t, -d), type: 'expense', accountId: a.id, toAccountId: null, amount, toAmount: null, categoryId: null, payee, raw, note: '', status: 'review', flag, suggestion, why, source: 'import', createdAt: Date.now() });
-  R(1, visa, 64.2, 'Amzn Mktp', 'AMZN MKTP CA*2K4L19 WWW.AMAZON.CA', 'uncategorized', ck('shopping'), 'Recognized “amzn”');
-  R(2, visa, 23.75, 'Kofi Cafe', 'SQ *KOFI CAFE WATERLOO ON', 'uncategorized', null, 'New to Sika. Choose once and it will remember.');
-  R(3, chq, 120, 'E Transfer Kwame', 'INTERAC E-TRANSFER TO KWAME A', 'transfer', null, 'Looks like a move between your own accounts (“e transfer”)');
+  for (const [dAgo, a, amount, payee, raw, kind, word] of P.review) {
+    const isT = kind === 'transfer', cat = kind && !isT ? ck(kind) : null;
+    txns.push({ id: uuid(), date: addDays(t, -dAgo), type: 'expense', accountId: A[a].id, toAccountId: null, amount, toAmount: null, categoryId: null, payee, raw, note: '', status: 'review',
+      flag: isT ? 'transfer' : 'uncategorized', suggestion: cat, why: isT ? `Looks like a move between your own accounts (“${word}”)` : cat ? `Recognized “${word}”` : 'New to Sika. Choose once and it will remember.', source: 'import', createdAt: Date.now() });
+  }
   const nextDay = n => { const c = addDays(monthStart(t), n - 1); return c > t ? c : addDays(monthStart(addMonths(t, 1)), n - 1); };
-  let pay = addDays(start, 4); while (pay <= t) pay = addDays(pay, 14);
+  let nextPay = addDays(start, 4); while (nextPay <= t) nextPay = addDays(nextPay, 14);
   const rec = (name, type, a, amount, key, freq, next, extra = {}) => ({ id: uuid(), name, type, accountId: a.id, toAccountId: null, categoryId: key ? ck(key) : null, amount, toAmount: null, freq, next, day: Number(next.slice(8)), until: '', auto: true, active: true, ...extra });
-  const recurring = [
-    rec('Rent', 'expense', chq, 1650, 'housing', 'monthly', nextDay(1)),
-    rec('Salary', 'income', chq, 2385.4, 'salary', 'biweekly', pay),
-    rec('Car loan payment', 'transfer', chq, 415, null, 'monthly', nextDay(3), { toAccountId: car.id }),
-    rec('Rogers', 'expense', visa, 75.14, 'phone', 'monthly', nextDay(8)),
-    rec('Netflix', 'expense', visa, 18.99, 'subscriptions', 'monthly', nextDay(12)),
-    rec('Hydro bill', 'expense', chq, 110, 'utilities', 'monthly', nextDay(18), { auto: false }),
-  ];
-  const budgets = [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]].map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
-  const rules = [{ id: uuid(), text: 'remitly', match: 'contains', dir: 'out', categoryId: ck('family'), transferTo: null, createdAt: Date.now() }];
-  const settings = { id: uuid(), name: 'Ama', base: 'CAD', dateOrder: 'MDY', theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
+  const recurring = [rec('Salary', 'income', A.chq, pay.amt, 'salary', pay.freq, pay.freq === 'biweekly' ? nextPay : nextDay(pay.day))];
+  for (const [name, a, amount, key, dd, o = {}] of P.rec) if (A[a] && (!o.to || A[o.to])) recurring.push(rec(name, o.to ? 'transfer' : 'expense', A[a], amount, key, 'monthly', nextDay(dd), { ...(o.to ? { toAccountId: A[o.to].id } : {}), ...(o.auto === false ? { auto: false } : {}) }));
+  const budgets = P.budgets.map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
+  const rules = [{ id: uuid(), text: P.rule[0], match: 'contains', dir: 'out', categoryId: ck(P.rule[1]), transferTo: null, createdAt: Date.now() }];
+  const settings = { id: uuid(), name: P.person, base: P.cur, dateOrder: P.order, theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, demoCountry: P.code, createdAt: Date.now() };
   const R2 = (kind, list) => list.map(o => ({ id: o.id, kind, data: o }));
   return [...R2('settings', [settings]), ...R2('account', accounts), ...R2('category', cats), ...R2('txn', txns), ...R2('recurring', recurring), ...R2('budget', budgets), ...R2('rule', rules)];
 }
