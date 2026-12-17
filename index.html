@@ -303,6 +303,8 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .legend div{display:flex;align-items:center;gap:8px;font-size:13.5px}
 .legend span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chartbox{position:relative;height:230px}
+.panel.fill{display:flex;flex-direction:column}
+.panel.fill>.chartbox{flex:1 1 auto;height:auto;min-height:260px}
 .chartbox.tall{height:300px}
 .chartbox.round{height:190px}
 
@@ -413,6 +415,9 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .tile span:first-child{font-size:22px}
 .tile b{font-size:14px}
 .pay-panel .panel-h{flex-wrap:wrap;gap:10px 16px}
+.pj-tx{display:flex;align-items:center;gap:10px}
+.pj-tx>.row{flex:1;min-width:0}
+.pj-tx>.link{flex:none;padding:6px 4px}
 .pay-panel:not(.all) .pay-row.more{display:none}
 .pay-row .row-s{white-space:normal}
 .pay-amt{margin:0;min-width:180px;max-width:220px}
@@ -475,7 +480,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -1636,6 +1641,49 @@ function businessResult(b, from, to) {
   return { inc, costs: all, tInc, tCost, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
 }
 
+/* ---------- Projects: money in and out of one project, such as a renovation, a build, an event or a farm season ----------
+   A transaction belongs to a project when it was added to it, or when it falls within the project's dates and either
+   its category is one the project counts or it's in one of the project's own accounts. A transaction added to one project
+   never counts in another, and one removed from a project stays out. Transfers count only when the project has its own
+   accounts: money moved in from your other accounts is what you put in, and money moved back out is what you took out. */
+const projects = () => (S.settings.projects || []);
+const projectOf = id => projects().find(x => x.id === id);
+function projectResult(pr, upto = today()) {
+  const from = pr.start || '0000-01-01', to = pr.end || upto;
+  const accs = new Set(pr.accounts || []), ic = new Set(pr.incomeCats || []), cc = new Set(pr.costCats || []), ex = new Set(pr.exclude || []);
+  const inc = new Map(), out = new Map(), rows = []; let putIn = 0, tookOut = 0;
+  for (const t of S.txns) {
+    if (ex.has(t.id) || (t.projectId && t.projectId !== pr.id && projectOf(t.projectId))) continue;
+    const tagged = t.projectId === pr.id, inRange = t.date >= from && t.date <= to;
+    if (t.type === 'transfer') {
+      if (!inRange || !accs.size) continue;
+      const toIn = accs.has(t.toAccountId); if (toIn === accs.has(t.accountId)) continue;
+      const A = ACC.get(toIn ? t.toAccountId : t.accountId); if (!A) continue;
+      const v = toBase(toIn ? (t.toAmount ?? t.amount) : t.amount, A.currency);
+      if (toIn) putIn += v; else tookOut += v;
+      rows.push({ t, amt: toIn ? v : -v, how: 'move' });
+      continue;
+    }
+    if ((t.type !== 'income' && t.type !== 'expense') || (!tagged && !inRange)) continue;
+    const a = ACC.get(t.accountId); if (!a) continue;
+    const whole = tagged || accs.has(t.accountId); let net = 0, hit = false;
+    for (const q of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) {
+      if (!whole && !(q.type === 'income' ? ic : cc).has(q.categoryId)) continue;
+      const b = toBase(q.amount, a.currency), key = q.categoryId || (q.type === 'income' ? '_uin' : '_uex'), m = q.type === 'income' ? inc : out;
+      m.set(key, (m.get(key) || 0) + b); net += q.type === 'income' ? b : -b; hit = true;
+    }
+    if (hit) rows.push({ t, amt: net, how: tagged ? 'added' : whole ? 'account' : 'category' });
+  }
+  const lines = m => [...m.entries()].filter(([, v]) => Math.abs(v) >= 0.005).map(([id, amt]) => ({ id, name: catOf(id).name, icon: catOf(id).icon, amt })).sort((x, y) => y.amt - x.amt);
+  const tIn = sum([...inc.values()]), tOut = sum([...out.values()]);
+  // what is in the project's own accounts at its end date, or today while it runs
+  const when = to < upto ? to : upto, vals = accs.size ? valuesAt(when) : null;
+  const left = vals ? sum([...accs].map(id => { const A = ACC.get(id); return A ? toBase(vals.get(id) || 0, A.currency) : 0; })) : 0;
+  return { inc: lines(inc), out: lines(out), tIn, tOut, net: tIn - tOut, putIn, tookOut, left, leftOn: when, rows: rows.sort((x, y) => byRecent(x.t, y.t)), from, to };
+}
+const projectDates = pr => pr.start && pr.end ? `${fmtDate(pr.start)} to ${fmtDate(pr.end)}` : pr.start ? `Since ${fmtDate(pr.start)}` : pr.end ? `Until ${fmtDate(pr.end)}` : 'No dates set';
+const projectEnded = pr => !!pr.end && pr.end < today();
+
 /* ---------- Budgets for a period (pro-rated by days, so "this month so far" compares fairly) ---------- */
 function budgetForPeriod(b, from, to) {
   let total = 0;
@@ -1801,7 +1849,7 @@ function loanSetupFix(a, L) {
    ===================================================================== */
 const NAV = [
   ['home', 'Home', 'home'], ['activity', 'Transactions', 'list'], ['accounts', 'Accounts', 'wallet'], ['review', 'Review', 'inbox'],
-  ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['budgets', 'Budgets', 'target'], ['recurring', 'Recurring', 'repeat'],
+  ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['projects', 'Projects', 'flag'], ['budgets', 'Budgets', 'target'], ['recurring', 'Recurring', 'repeat'],
   ['categories', 'Categories and rules', 'tag'], ['prefs', 'Settings', 'gear'], ['security', 'Security', 'shield'],
 ];
 const navItems = () => S.isAdmin ? [...NAV, ['admin', 'Admin', 'users']] : NAV;
@@ -1886,6 +1934,7 @@ function mkChart(id, cfgFn) {
     Chart.defaults.font.family = 'Archivo, system-ui, sans-serif';
     Chart.defaults.color = cssv('--ink3');
     Chart.defaults.borderColor = cssv('--hair2');
+    Chart.defaults.devicePixelRatio = Math.max(2, window.devicePixelRatio || 1);  // draw at least at double resolution, so lines and text stay crisp
     if (charts[id]) charts[id].destroy();
     try {
       const cfg = cfgFn();
@@ -1961,6 +2010,13 @@ function startPanel() {
     <div class="hstack" style="margin-top:16px"><button class="btn" data-act="add-account">${ic('plus', 18)}Add an account</button><a class="btn ghost" href="#import">${ic('upload', 18)}Import from another app</a></div>
   </div></div>`;
 }
+function projCard() {
+  const list = projects().filter(pr => !projectEnded(pr)); if (!list.length) return '';
+  return `<section class="panel s12"><div class="panel-h"><h3>Your projects</h3><a class="link small" href="#projects">See details</a></div><div class="biz-grid">${list.map(pr => {
+    const r = projectResult(pr), b = Number(pr.budget) || 0;
+    return `<a class="biz-mini" href="#projects"><span class="bub" style="--c:#3B5BDB">${pr.icon || '🏗️'}</span><span class="row-m"><span class="row-t">${esc(pr.name)}</span><span class="row-s">In ${money(r.tIn)}, out ${money(r.tOut)}${b > 0 ? `, ${pct(r.tOut / b)} of budget` : ''}</span></span><span class="r"><b class="${r.net >= 0 ? 'pos' : 'neg'}">${money(r.net, base(), { sign: true })}</b><span class="tiny faint">${esc(projectDates(pr))}</span></span></a>`;
+  }).join('')}</div></section>`;
+}
 function bizCard() {
   const list = businesses(); if (!list.length) return '';
   const ms = monthStart(today()), t = today();
@@ -2003,11 +2059,18 @@ VIEWS.home = () => {
     countUp($('#nwfig'), p.net);
     const nw = nwSeries(12);
     mkChart('c-nw', () => ({ type: 'line', data: { labels: nw.map(x => fmtMonth(x.k)), datasets: [{ data: nw.map(x => round2(x.net)), borderColor: '#D6AB52', backgroundColor: 'rgba(214,171,82,.14)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => privacyOn() ? '•••' : moneyTxt(c.raw) } } }, scales: { x: { ticks: { color: '#A9ACCD', maxRotation: 0, autoSkipPadding: 12 }, grid: { display: false }, border: { display: false } }, y: { display: false } } } }));
-    mkChart('c-flow', () => ({ type: 'bar', data: { labels: m.map(x => fmtMonth(x.k)), datasets: [
-      { label: 'Money in', data: m.map(x => round2(x.inc)), backgroundColor: cssv('--pos'), borderRadius: 6, maxBarThickness: 24 },
-      { label: 'Spent', data: m.map(x => round2(x.exp)), backgroundColor: cssv('--owe'), borderRadius: 6, maxBarThickness: 24 },
-      { type: 'line', label: 'Kept', data: m.map(x => round2(x.net)), borderColor: cssv('--brass'), backgroundColor: cssv('--brass'), tension: 0.3, pointRadius: 3, borderWidth: 2 }] },
-      options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 16 } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${privacyOn() ? '•••' : moneyTxt(c.raw)}` } } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: axisMoney() } } }));
+    mkChart('c-flow', () => {
+      const ink = cssv('--ink'), paper = cssv('--paper'), brass = cssv('--brass'), hair = cssv('--hair'), hair2 = cssv('--hair2');
+      return { type: 'bar', data: { labels: m.map(x => fmtMonth(x.k)), datasets: [
+        { label: 'Money in', data: m.map(x => round2(x.inc)), backgroundColor: cssv('--pos'), borderRadius: 5, borderSkipped: false, categoryPercentage: 0.64, barPercentage: 0.88, maxBarThickness: 28, order: 2 },
+        { label: 'Spent', data: m.map(x => round2(x.exp)), backgroundColor: cssv('--owe'), borderRadius: 5, borderSkipped: false, categoryPercentage: 0.64, barPercentage: 0.88, maxBarThickness: 28, order: 2 },
+        { type: 'line', label: 'Kept', data: m.map(x => round2(x.net)), borderColor: brass, backgroundColor: brass, borderWidth: 2.5, tension: 0.22, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: paper, pointBorderColor: brass, pointBorderWidth: 2, order: 0 }] },
+        options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14, font: { size: 12.5 }, sort: (x, y) => x.datasetIndex - y.datasetIndex } },
+            tooltip: { padding: 10, boxPadding: 4, usePointStyle: true, callbacks: { label: c => ` ${c.dataset.label}: ${privacyOn() ? '•••' : moneyTxt(c.raw)}` } } },
+          scales: { x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 12.5 } } },
+            y: { ...axisMoney(), ticks: { ...axisMoney().ticks, maxTicksLimit: 6, font: { size: 12 } }, grid: { color: ctx => ctx.tick && ctx.tick.value === 0 ? hair : hair2, lineWidth: ctx => ctx.tick && ctx.tick.value === 0 ? 1.5 : 1 } } } } };
+    });
     if (catData.length) mkChart('c-cat', () => ({ type: 'doughnut', data: { labels: catData.map(x => x.c.name), datasets: [{ data: catData.map(x => round2(x.v)), backgroundColor: catData.map(x => x.c.color), borderWidth: 2, borderColor: cssv('--paper') }] }, options: { maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.label}: ${privacyOn() ? '•••' : moneyTxt(c.raw)}` } } } } }));
   });
 
@@ -2033,7 +2096,7 @@ VIEWS.home = () => {
   </section>
   ${payPanel(p)}
   ${pend ? `<a class="notice s12" href="#review">${ic('inbox', 20)}<span><b>${plural(pend, 'transaction needs', 'transactions need')} your review.</b> One tap each and your books are up to date.</span></a>` : ''}
-  ${bizCard()}<section class="panel s8"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" aria-label="Money in and out by month"></canvas></div></section>
+  ${bizCard()}${projCard()}<section class="panel s8 fill"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" role="img" aria-label="Money in, spending and what you kept, by month for the last 6 months"></canvas></div></section>
   <section class="panel s4"><div class="panel-h"><h3>Where it went this month</h3><a href="#report-incexp">Details</a></div>
     ${catData.length ? `<div class="chartbox round"><canvas id="c-cat" aria-label="Spending by category"></canvas></div><div class="legend">${catData.map(x => `<div><i class="dot" style="background:${x.c.color}"></i><span>${esc(x.c.name)}</span><b>${money(x.v)}</b></div>`).join('')}</div>` : emptyBox('No spending yet this month', 'Add what you spend and it shows up here.')}
   </section>
@@ -2167,7 +2230,7 @@ function drawSelBar(list = filteredTxns()) {
   const n = TXSEL.size, dis = n ? '' : 'disabled';
   bar.innerHTML = `<div class="selbar" role="region" aria-label="Selected transactions"><b>${plural(n, 'transaction')} selected</b>
     ${list.length ? `<button class="link small" data-act="sel-all">Select all ${list.length} that match the filters</button>` : ''}${n ? '<button class="link small" data-act="sel-none">Clear</button>' : ''}
-    <span class="grow"></span><button class="btn sm ghost" data-act="bulk-acc" ${dis}>${ic('wallet', 16)}Change account</button><button class="btn sm ghost" data-act="bulk-cat" ${dis}>${ic('tag', 16)}Change category</button><button class="btn sm ghost dl" data-act="bulk-del" ${dis}>${ic('trash', 16)}Delete</button></div>`;
+    <span class="grow"></span><button class="btn sm ghost" data-act="bulk-acc" ${dis}>${ic('wallet', 16)}Change account</button><button class="btn sm ghost" data-act="bulk-cat" ${dis}>${ic('tag', 16)}Change category</button>${projects().length ? `<button class="btn sm ghost" data-act="bulk-proj" ${dis}>${ic('flag', 16)}Project</button>` : ''}<button class="btn sm ghost dl" data-act="bulk-del" ${dis}>${ic('trash', 16)}Delete</button></div>`;
 }
 function bulkAccount() {
   const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
@@ -2316,6 +2379,7 @@ function txnForm(existing, preset = {}) {
       <button type="button" class="link small" id="tf-split-off" style="align-self:flex-start">Use one category instead</button></div>
     <label class="field"><span id="tf-payee-l">Paid to</span><input id="tf-payee" list="tf-payees" autocomplete="off" value="${esc(t.payee || '')}" placeholder="Shop, person or source"><datalist id="tf-payees">${payees.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="field"><span>Note (optional)</span><input id="tf-note" value="${esc(t.note || '')}"></label>
+    ${projects().length ? (pj => `<label class="field" id="tf-proj-w"><span>Project (optional)</span><select id="tf-proj"><option value="">Not part of a project</option>${projects().map(pr => `<option value="${pr.id}" ${pr.id === pj ? 'selected' : ''}>${pr.icon || '🏗️'} ${esc(pr.name)}</option>`).join('')}</select></label>`)(t.projectId || preset.projectId || '') : ''}
     <p class="err" id="tf-err"></p>
   </form>
   <div class="sheet-f">${!isNew ? `<button class="btn quiet left" type="button" data-del>${ic('trash', 18)}Delete</button>` : ''}${isNew ? `<button class="btn ghost" type="button" data-again>${src ? 'Save and duplicate again' : 'Save and add another'}</button>` : `<button class="btn ghost" type="button" data-dup>${ic('copy', 18)}Duplicate</button>`}<button class="btn" type="button" data-save>${review ? 'Post transaction' : isNew ? 'Add transaction' : 'Save changes'}</button></div>`, {
@@ -2411,7 +2475,7 @@ function txnForm(existing, preset = {}) {
           if (was && now !== was) { err.textContent = was < 0 ? `Your bank shows this money going out of ${ACC.get(homeAcc).name}, so keep it as Spent. To reduce an income line, choose it under “Reduces money in from”.` : `Your bank shows this money coming into ${ACC.get(homeAcc).name}, so keep it as Money in. To reduce a spending line, choose it under “Reduces spending in”.`; return; }
         }
         if (!date) { err.textContent = 'Choose a date.'; return; }
-        const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null, splits: null };
+        const out = { ...t, type, accountId, date, amount: round2(amt), payee: q('tf-payee').value.trim(), note: q('tf-note').value.trim(), status: 'posted', flag: null, suggestion: null, splits: null, projectId: type === 'transfer' ? null : (q('tf-proj') ? q('tf-proj').value : t.projectId) || null };
         if (type === 'transfer') {
           const to = q('tf-to').value;
           if (!to || to === accountId) { err.textContent = 'Choose a different account to move the money to.'; return; }
@@ -3381,6 +3445,94 @@ function bizForm(b) {
   });
 }
 
+/* ---------- Projects ---------- */
+VIEWS.projects = () => {
+  const list = projects().slice().sort((a, b) => (projectEnded(a) - projectEnded(b)) || String(b.start || '').localeCompare(String(a.start || '')));
+  const head = `<div class="page-h"><div><h1>Projects</h1><p class="muted" style="max-width:68ch">Follow the money in and out of one project, such as a renovation, building a house, an event, a farm season or school fees for a term.</p></div>${list.length ? `<button class="btn" data-act="add-proj">${ic('plus', 18)}Add project</button>` : ''}</div>`;
+  if (!list.length) return head + `<div class="panel">${emptyBox('No projects yet', 'For example, a “Kitchen renovation” project could count materials and labour between two dates, plus any transactions you add to it. Sika then shows what came in, what went out and how much of the budget is left.', `<button class="btn" data-act="add-proj">${ic('plus', 18)}Add your first project</button>`)}</div>`;
+  const ledger = (title, ls, total, label) => `<tr class="sec"><td colspan="2">${title}</td></tr>${ls.map(x => `<tr><td>${x.icon} ${esc(x.name)}</td><td>${money(x.amt)}</td></tr>`).join('') || `<tr><td colspan="2" class="faint">Nothing yet</td></tr>`}<tr class="tot"><td>${label}</td><td>${money(total)}</td></tr>`;
+  return head + list.map(pr => {
+    const r = projectResult(pr), b = Number(pr.budget) || 0, used = b > 0 ? r.tOut / b : 0, moved = Math.abs(r.putIn) + Math.abs(r.tookOut) > 0.005;
+    const shown = r.rows.slice(0, 60);
+    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${pr.icon || '🏗️'} ${esc(pr.name)}</h3><p class="small faint">${esc(projectDates(pr))}${projectEnded(pr) ? ', ended' : ''}</p></div><div class="hstack"><button class="btn sm ghost" data-act="proj-add-txn" data-id="${pr.id}">${ic('plus', 16)}Add transaction</button><button class="btn sm ghost" data-act="edit-proj" data-id="${pr.id}">${ic('edit', 16)}Edit</button></div></div>
+      ${pr.note ? `<p class="small muted" style="margin:-4px 0 12px">${esc(pr.note)}</p>` : ''}
+      <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Money in</span><b class="pos">${money(r.tIn)}</b></div><div class="ratio"><span class="small muted">Money out</span><b>${money(r.tOut)}</b></div>${r.tIn > 0.005 || (pr.incomeCats || []).length ? `<div class="ratio"><span class="small muted">${r.net >= 0 ? 'Ahead by' : 'Behind by'}</span><b class="${r.net >= 0 ? 'pos' : 'neg'}">${money(Math.abs(r.net))}</b></div>` : ''}${(pr.accounts || []).length ? `<div class="ratio"><span class="small muted">${r.leftOn < today() ? 'In its accounts at the end' : 'In its accounts now'}</span><b>${money(r.left)}</b></div>` : ''}</div>
+      ${b > 0 ? `<div class="budget" style="margin-bottom:16px"><div class="budget-t"><span>Budget</span><span>${money(r.tOut)} <span class="faint">of ${money(b)}, ${used > 1 ? money(r.tOut - b) + ' over' : money(b - r.tOut) + ' left'}</span></span></div><div class="bar ${used > 1 ? 'over' : used > 0.85 ? 'warn' : ''}"><i style="--w:${Math.min(100, used * 100).toFixed(1)}%"></i></div></div>` : ''}
+      <div class="tablewrap"><table class="ledger biz-t"><tbody>${ledger('Money in', r.inc, r.tIn, 'Total money in')}${ledger('Money out', r.out, r.tOut, 'Total money out')}
+        ${moved ? `<tr class="sec"><td colspan="2">Moved between the project and your other accounts</td></tr><tr><td>Put in from your other accounts</td><td>${money(r.putIn)}</td></tr><tr><td>Taken back out</td><td>${money(r.tookOut)}</td></tr>` : ''}
+        <tr class="grand"><td>Money in minus money out</td><td>${money(r.net, base(), { sign: true })}</td></tr></tbody></table></div>
+      <details class="bm-wrap" ${r.rows.length && r.rows.length <= 8 ? 'open' : ''}><summary><b>${plural(r.rows.length, 'transaction')}</b><span class="small faint">Open one to change it, or remove it from this project.</span></summary>
+        ${r.rows.length ? `<div class="rows">${shown.map(x => `<div class="pj-tx">${txRow(x.t)}<button type="button" class="link small" data-act="proj-remove" data-id="${pr.id}" data-t="${x.t.id}" aria-label="Remove from ${esc(pr.name)}">Remove</button></div>`).join('')}</div>${r.rows.length > shown.length ? `<p class="small faint" style="margin-top:8px">Showing the latest ${shown.length}. The totals above include all ${r.rows.length}.</p>` : ''}` : `<p class="small faint">Nothing in this project yet. Tick its money-in and money-out lines in Edit, or add transactions to it.</p>`}</details></section>`;
+  }).join('') + `<p class="small faint">To add several transactions at once, go to Transactions, tap Select, choose them and tap Project. You can also open any transaction and pick its project.</p>`;
+};
+const PROJ_ICONS = ['🏗️', '🏠', '🔨', '🎉', '💍', '⛪', '🎓', '🌾', '🚚', '🚗', '✈️', '🧾'];
+function projForm(pr) {
+  const isNew = !pr;
+  pr = pr ? JSON.parse(JSON.stringify(pr)) : { id: uuid(), name: '', icon: '🏗️', start: monthStart(today()), end: '', budget: '', note: '', incomeCats: [], costCats: [], accounts: [], exclude: [] };
+  const incs = S.categories.filter(c => c.kind === 'income' && (!c.archived || pr.incomeCats.includes(c.id))).sort(byName);
+  const exps = S.categories.filter(c => c.kind === 'expense' && (!c.archived || pr.costCats.includes(c.id))).sort(byName);
+  const accs = S.accounts.filter(a => (!a.archived && ['bank', 'savings', 'cash', 'mobile', 'credit_card'].includes(a.type)) || pr.accounts.includes(a.id));
+  const pick = (name, id, on, label) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+  openModal(`${sheetHead(isNew ? 'Add a project' : 'Edit project')}<div class="sheet-b">
+    <label class="field"><span>Name</span><input id="pj-name" placeholder="For example: Kitchen renovation" value="${esc(pr.name)}"></label>
+    <div class="field"><span>Icon</span><div class="chips" id="pj-icon">${PROJ_ICONS.map(i => `<button type="button" class="chip ${i === pr.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
+    <div class="grid2"><label class="field"><span>Starts</span><input type="date" id="pj-start" value="${esc(pr.start || '')}"></label><label class="field"><span>Ends (optional)</span><input type="date" id="pj-end" value="${esc(pr.end || '')}"></label></div>
+    <label class="field"><span>Budget for money out, in ${base()} (optional)</span><input id="pj-budget" inputmode="decimal" value="${esc(pr.budget ?? '')}" placeholder="Leave empty for no budget"></label>
+    <div class="field"><span>Where its money comes from</span><small>Money in from these lines counts while the project runs. Leave them all unticked if the project has no income.</small><div class="biz-picks">${incs.map(c => pick('inc', c.id, pr.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
+    <div class="field"><span>What it spends on</span><small>Spending on these lines counts while the project runs. For costs that are only partly for the project, such as some groceries for an event, leave the line unticked and add those transactions to the project instead.</small><div class="biz-picks">${exps.map(c => pick('cost', c.id, pr.costCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
+    ${accs.length ? `<div class="field"><span>Accounts used only for this project (optional)</span><small>Everything in these accounts counts while the project runs. Money moved in from your other accounts shows as what you put in.</small><div class="biz-picks wide">${accs.map(a => pick('acc', a.id, pr.accounts.includes(a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`)).join('')}</div></div>` : ''}
+    <label class="field"><span>Note (optional)</span><input id="pj-note" value="${esc(pr.note || '')}" placeholder="For example: contractor, address or goal"></label>
+    <p class="err" id="pj-err"></p></div>
+    <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add project' : 'Save changes'}</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('#pj-icon').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; pr.icon = c.dataset.i; s.querySelectorAll('#pj-icon .chip').forEach(x => x.classList.toggle('on', x === c)); });
+      s.addEventListener('change', e => { const lab = e.target.closest('.biz-pick'); if (lab && e.target.type === 'checkbox') lab.classList.toggle('on', e.target.checked); });
+      const read = name => [...s.querySelectorAll(`[data-${name}]:checked`)].map(x => x.dataset[name]);
+      s.querySelector('[data-save]').onclick = async () => {
+        const err = s.querySelector('#pj-err'), name = s.querySelector('#pj-name').value.trim(), start = s.querySelector('#pj-start').value, end = s.querySelector('#pj-end').value;
+        const bRaw = s.querySelector('#pj-budget').value.trim(), budget = bRaw ? parseAmount(bRaw) : '';
+        if (!name) { err.textContent = 'Give the project a name.'; return; }
+        if (start && end && end < start) { err.textContent = 'The end date is before the start date.'; return; }
+        if (bRaw && !(budget > 0)) { err.textContent = 'Enter the budget as an amount above zero, or leave it empty.'; return; }
+        const inc = read('inc'), cost = read('cost'), acc = read('acc');
+        if (!start && (inc.length || cost.length || acc.length)) { err.textContent = 'Choose a start date, so Sika knows which transactions on these lines belong to the project.'; return; }
+        Object.assign(pr, { name, start, end, budget: budget || '', note: s.querySelector('#pj-note').value.trim(), incomeCats: inc, costCats: cost, accounts: acc });
+        const list = projects().filter(x => x.id !== pr.id); list.push(pr);
+        close(); await save('settings', { ...S.settings, projects: list }); toast(isNew ? 'Project added' : 'Changes saved'); renderView();
+      };
+      const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => {
+        if (!(await ask('Delete this project?', 'Only the project is removed. Its transactions stay exactly as they are, just no longer marked as part of it.', { ok: 'Delete', danger: true }))) return;
+        close();
+        const tagged = S.txns.filter(t => t.projectId === pr.id).map(t => ({ ...t, projectId: null }));
+        await save('settings', { ...S.settings, projects: projects().filter(x => x.id !== pr.id) });
+        if (tagged.length) await save('txn', tagged);
+        toast('Project deleted'); renderView();
+      };
+    },
+  });
+}
+function bulkProject() {
+  const list = S.txns.filter(t => TXSEL.has(t.id)); if (!list.length) return;
+  const ok = list.filter(t => t.type === 'income' || t.type === 'expense'), skip = list.length - ok.length, prs = projects();
+  if (!prs.length) { toast('Add a project first, on the Projects page.', 'warn', 5000); return; }
+  if (!ok.length) { toast('Only money in and spending can be added to a project. Transfers count through the project’s own accounts.', 'warn', 6000); return; }
+  openModal(`${sheetHead(`Project for ${plural(ok.length, 'transaction')}`)}<div class="sheet-b">
+    <label class="field"><span>Add them to</span><select id="bp-pj"><option value="">Choose</option>${prs.map(pr => `<option value="${pr.id}">${pr.icon || '🏗️'} ${esc(pr.name)}</option>`).join('')}<option value="_none">Not part of any project</option></select></label>
+    <p class="small muted">A transaction belongs to one project at a time. Added transactions count whatever their date or category.${skip ? ` ${plural(skip, 'transfer or balance update', 'transfers or balance updates')} in your selection ${skip === 1 ? 'stays' : 'stay'} as ${skip === 1 ? 'it is' : 'they are'}.` : ''}</p><p class="err" id="bp-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-save>Save</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('[data-save]').onclick = async () => {
+        const v = s.querySelector('#bp-pj').value; if (!v) { s.querySelector('#bp-err').textContent = 'Choose a project.'; return; }
+        const pid = v === '_none' ? null : v, ids = new Set(ok.map(t => t.id));
+        close(); await save('txn', ok.map(t => ({ ...t, projectId: pid })));
+        // an added transaction shouldn't stay removed from that project
+        if (pid) { const pr = projectOf(pid); if (pr && (pr.exclude || []).some(id => ids.has(id))) await save('settings', { ...S.settings, projects: projects().map(x => x.id === pid ? { ...x, exclude: x.exclude.filter(id => !ids.has(id)) } : x) }); }
+        TXSEL.clear(); toast(pid ? `${plural(ok.length, 'transaction')} added to ${projectOf(pid).name}` : `${plural(ok.length, 'transaction')} taken out of projects`); drawTxList();
+      };
+    },
+  });
+}
+
 /* ---------- Recurring ---------- */
 VIEWS.recurring = () => {
   const act = S.recurring.filter(r => r.active).sort((a, b) => (a.next || '').localeCompare(b.next || '')), paused = S.recurring.filter(r => !r.active);
@@ -3610,12 +3762,12 @@ function backupJSON() {
   return JSON.stringify({ app: 'sika', version: 1, exportedAt: new Date().toISOString(), settings: { ...settings, rates: null }, accounts, categories, txns, rules, budgets, recurring, imports: imports.map(i => ({ ...i, removedTxns: [] })) }, null, 1);
 }
 function exportTxnsCSV(list) {
-  const rows = [['Date', 'Type', 'Account', 'To account', 'Category', 'Payee', 'Amount', 'Currency', 'Amount received', 'Note', 'Status', 'Original description']];
+  const rows = [['Date', 'Type', 'Account', 'To account', 'Category', 'Payee', 'Amount', 'Currency', 'Amount received', 'Note', 'Status', 'Original description', 'Project']];
   for (const t of list.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
-    if (isSplit(t)) { splitLines(t).forEach((p, i) => rows.push([t.date, p.equity ? (EQUITY[p.equity] || {}).label : p.type, A ? A.name : '', '', p.equity ? '' : catOf(p.categoryId).name, t.payee || '', round2(p.v), A ? A.currency : '', '', [`Split ${i + 1} of ${t.splits.length}`, t.note].filter(Boolean).join('. '), t.status, t.raw || ''])); continue; }
+    if (isSplit(t)) { splitLines(t).forEach((p, i) => rows.push([t.date, p.equity ? (EQUITY[p.equity] || {}).label : p.type, A ? A.name : '', '', p.equity ? '' : catOf(p.categoryId).name, t.payee || '', round2(p.v), A ? A.currency : '', '', [`Split ${i + 1} of ${t.splits.length}`, t.note].filter(Boolean).join('. '), t.status, t.raw || '', (projectOf(t.projectId) || {}).name || ''])); continue; }
     const signed = t.type === 'expense' ? -t.amount : t.amount;
-    rows.push([t.date, t.type === 'adjust' && t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '']);
+    rows.push([t.date, t.type === 'adjust' && t.equity ? (EQUITY[t.equity] || {}).label : t.type, A ? A.name : '', B ? B.name : '', t.categoryId ? catOf(t.categoryId).name : '', t.payee || '', round2(signed), A ? A.currency : '', t.toAmount ?? '', t.note || '', t.status, t.raw || '', (projectOf(t.projectId) || {}).name || '']);
   }
   downloadFile(`sika-transactions-${today()}.csv`, '\uFEFF' + toCSV(rows));
   Backend.log('export', list.length);
@@ -4464,6 +4616,17 @@ const ACT = {
   'sel-none': () => { TXSEL.clear(); drawTxList(); },
   'bulk-acc': () => bulkAccount(),
   'bulk-cat': () => bulkCategory(),
+  'bulk-proj': () => bulkProject(),
+  'add-proj': () => projForm(),
+  'edit-proj': el => { const pr = projectOf(el.dataset.id); if (pr) projForm(pr); },
+  'proj-add-txn': el => txnForm(null, { projectId: el.dataset.id }),
+  'proj-remove': async el => {
+    const pr = projectOf(el.dataset.id), t = S.txns.find(x => x.id === el.dataset.t); if (!pr || !t) return;
+    if (t.projectId === pr.id) await save('txn', { ...t, projectId: null });
+    const r = projectResult(pr);
+    if (r.rows.some(x => x.t.id === t.id)) await save('settings', { ...S.settings, projects: projects().map(x => x.id === pr.id ? { ...x, exclude: [...new Set([...(x.exclude || []), t.id])] } : x) });
+    toast(`Removed from ${pr.name}`); renderView();
+  },
   'bulk-del': () => bulkDelete(),
   'loan-fix-setup': async el => {
     const a = ACC.get(el.dataset.id), L = a && loanSplits(a), fx = L && loanSetupFix(a, L); if (!fx) return;
