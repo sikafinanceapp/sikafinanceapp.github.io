@@ -303,6 +303,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .legend div{display:flex;align-items:center;gap:8px;font-size:13.5px}
 .legend span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chartbox{position:relative;height:230px}
+.chartbox.biz-chart{height:260px}
 .panel.fill{display:flex;flex-direction:column}
 .panel.fill>.chartbox{flex:1 1 auto;height:auto;min-height:260px}
 .chartbox.tall{height:300px}
@@ -415,6 +416,28 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .tile span:first-child{font-size:22px}
 .tile b{font-size:14px}
 .pay-panel .panel-h{flex-wrap:wrap;gap:10px 16px}
+.biz-cos{display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-right:8px;white-space:nowrap}
+.biz-picks.nocos .biz-cos{display:none}
+.cty.start{align-items:flex-start;text-align:left}
+.cty.start .cty-c{white-space:normal}
+.dup-keep{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.rp-step{display:inline-flex;align-items:center;gap:6px;align-self:flex-end;margin-bottom:2px}
+.rp-mon{min-width:9.5em;text-align:center;font-weight:600}
+.mbm th,.mbm td{white-space:nowrap}
+.mbm td:first-child,.mbm th:first-child{position:sticky;left:0;background:var(--paper);z-index:1}
+.print-h{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  html,body{background:#fff!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .side,.tabbar,.top,#banner,.toasts,#toasts,.page-h .hstack,.pay-amt,[data-pay-all],.notice,.skip{display:none!important}
+  .app{display:block!important}
+  .view{padding:0!important;max-width:none!important}
+  .print-h{display:block!important;font-size:12px;color:#444;margin:0 0 10px}
+  .panel,.hero,.kpi,.insight{break-inside:avoid;box-shadow:none!important}
+  .pay-panel:not(.all) .pay-row.more{display:flex!important}
+  a{text-decoration:none!important;color:inherit!important}
+}
 .pj-tx{display:flex;align-items:center;gap:10px}
 .pj-tx>.row{flex:1;min-width:0}
 .pj-tx>.link{flex:none;padding:6px 4px}
@@ -1572,6 +1595,9 @@ function planImport(items, ctx) {
     const cands = (idx.get(acc + '|' + Math.round(it.amount * 100)) || []).filter(t => !usedMatch.has(t.id + '|' + acc) && Math.abs(daysBetween(t.date, it.date)) <= 4)
       .sort((a, b) => Math.abs(daysBetween(a.date, it.date)) - Math.abs(daysBetween(b.date, it.date)) || ((b.raw && normText(b.raw) === normText(it.desc)) ? 1 : 0) - ((a.raw && normText(a.raw) === normText(it.desc)) ? 1 : 0));
     if (cands.length) { usedMatch.add(cands[0].id + '|' + acc); rows.push({ it, acc, status: 'match', match: cands[0], why: cands[0].source === 'manual' ? 'Matches an entry you already made' : 'Already in your records' }); continue; }
+    // An entry made by hand often carries a different date from the bank's, such as a charge entered while pending
+    const near = (idx.get(acc + '|' + Math.round(it.amount * 100)) || []).filter(t => t.source === 'manual' && !usedMatch.has(t.id + '|' + acc) && Math.abs(daysBetween(t.date, it.date)) <= 14)
+      .sort((a, b) => Math.abs(daysBetween(a.date, it.date)) - Math.abs(daysBetween(b.date, it.date)))[0];
     let txn;
     if (ctx.source === 'app' && it.category && !TRANSFER_CAT.test(it.category.trim())) {
       const dir = it.amount >= 0 ? 'in' : 'out';
@@ -1581,6 +1607,7 @@ function planImport(items, ctx) {
       txn = txnFromMovement(it, acc, 'import');
       if (ctx.source === 'app' && it.category && TRANSFER_CAT.test(it.category.trim())) { txn.status = 'review'; txn.flag = 'transfer'; txn.categoryId = null; txn.why = 'Marked as a transfer in your previous app'; }
     }
+    if (near) { usedMatch.add(near.id + '|' + acc); rows.push({ it, acc, status: 'dup', txn, match: near, keep: false, why: `Might be “${near.payee || near.raw || 'an entry'}” on ${fmtDate(near.date)}, which you entered by hand` }); continue; }
     rows.push({ it, acc, status: txn.status === 'posted' ? 'post' : 'review', txn, why: txn.why });
   }
   // Pair transfers inside this file, then against items already waiting for review
@@ -1599,7 +1626,21 @@ function planImport(items, ctx) {
     other = findCounterpart(r.txn, S.txns.filter(t => t.status === 'review' && !remove.includes(t.id)));
     if (other) { removedTxns.push(other); remove.push(other.id); r.txn = mergeAsTransfer(r.txn, other); r.status = 'post'; r.why = 'Matched with the other side already in your review list'; }
   }
-  return { rows, newAccs: [...newAccs.values()], newCats: [...newCats.values()], remove, removedTxns };
+  // Picked the wrong account? See whether most lines are already recorded on one other account
+  let elsewhere = null;
+  if (ctx.source === 'statement' && items.length >= 2) {
+    const hits = new Map();
+    for (const it of items) {
+      const cents = Math.round(it.amount * 100), seen = new Set();
+      for (const a of S.accounts) {
+        if (a.id === ctx.accountId || seen.has(a.id)) continue;
+        if ((idx.get(a.id + '|' + cents) || []).some(t => Math.abs(daysBetween(t.date, it.date)) <= 3)) { seen.add(a.id); hits.set(a.id, (hits.get(a.id) || 0) + 1); }
+      }
+    }
+    const best = [...hits.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best && best[1] >= 2 && best[1] >= items.length * 0.5) elsewhere = { id: best[0], n: best[1], of: items.length };
+  }
+  return { rows, newAccs: [...newAccs.values()], newCats: [...newCats.values()], remove, removedTxns, elsewhere };
 }
 async function commitImport(plan, meta) {
   const imp = { id: uuid(), at: Date.now(), file: meta.file, source: meta.source, accountId: meta.accountId || null, posted: 0, review: 0, matched: 0, removedTxns: plan.removedTxns };
@@ -1628,17 +1669,47 @@ async function undoImport(imp) {
 
 /* ---------- Businesses: profit or loss of a side gig, rideshare driving or self-employment ---------- */
 const businesses = () => (S.settings.businesses || []);
+/* Kinds of business. Each suggests the money-in and cost lines it usually has; lines marked true are cost of sales.
+   Keywords find a matching category the person already has, so nothing is duplicated. */
+const BIZ_KINDS = {
+  goods: { label: 'Buying and selling goods', hint: 'A shop, online sales or trading', icon: '🛍️',
+    inc: [['Sales', '🛍️', ['sales', 'sold']]],
+    cost: [['Cost of goods sold', '📦', ['cost of goods', 'stock', 'inventory', 'goods for resale'], true], ['Packaging and shipping', '🚚', ['shipping', 'packaging', 'postage']], ['Shop rent', '🏬', ['shop rent', 'store rent', 'stall']], ['Card and platform fees', '💳', ['platform fee', 'merchant', 'card fee', 'processing']], ['Advertising', '📣', ['advertis', 'marketing']]] },
+  services: { label: 'Services', hint: 'Hair, cleaning, tutoring, consulting or freelancing', icon: '🧰',
+    inc: [['Service fees', '🧾', ['service fee', 'freelance', 'consult', 'tutor', 'client']]],
+    cost: [['Materials and supplies', '🧴', ['materials', 'supplies'], true], ['Tools and equipment', '🛠️', ['tools', 'equipment']], ['Software and subscriptions', '💻', ['software', 'subscription']], ['Travel for work', '🚌', ['travel for work', 'work travel']], ['Advertising', '📣', ['advertis', 'marketing']]] },
+  food: { label: 'Food and catering', hint: 'Catering, a food stall, baking or a restaurant', icon: '🍲',
+    inc: [['Food sales', '🍲', ['food sales', 'catering']]],
+    cost: [['Ingredients', '🥬', ['ingredient', 'food stock'], true], ['Packaging', '🥡', ['packaging'], true], ['Transport and delivery', '🚚', ['delivery']], ['Kitchen equipment', '🍳', ['kitchen', 'equipment']], ['Stall or kitchen rent', '🏬', ['stall', 'kitchen rent']]] },
+  driving: { label: 'Driving and delivery', hint: 'Rideshare, food delivery or courier work', icon: '🚗',
+    inc: [['Rideshare and delivery earnings', '🚗', ['uber', 'lyft', 'doordash', 'skip the dishes', 'rideshare', 'ride', 'delivery earnings', 'courier']]],
+    cost: [['Fuel', '⛽', ['fuel', 'gas']], ['Car repairs and maintenance', '🔧', ['repair', 'maintenance']], ['Car insurance', '🛡️', ['car insurance', 'vehicle insurance', 'auto insurance']], ['Phone and data', '📱', ['phone', 'data']], ['Platform fees', '💳', ['platform fee']]] },
+  rental: { label: 'Rentals and property', hint: 'Renting out a house, rooms, land or equipment', icon: '🏠',
+    inc: [['Rent received', '🏠', ['rent received', 'rental income', 'tenant']]],
+    cost: [['Property repairs', '🔨', ['property repair', 'repairs']], ['Property tax and rates', '🏛️', ['property tax', 'rates']], ['Property insurance', '🛡️', ['property insurance', 'home insurance']], ['Utilities for the property', '💡', ['utilit']], ['Agent and management fees', '🤝', ['agent', 'management fee']]] },
+  other: { label: 'Something else', hint: 'Choose the lines yourself', icon: '💼', inc: [], cost: [] },
+};
+// For a kind, which existing categories match each suggestion, and which suggestions are missing
+function bizSuggest(kind) {
+  const K = BIZ_KINDS[kind]; if (!K) return { inc: [], cost: [], missing: [] };
+  const find = (kw, catKind) => S.categories.find(c => c.kind === catKind && !c.archived && kw.some(w => normText(c.name).includes(' ' + w) || normText(c.name).includes(w + ' ')));
+  const out = { inc: [], cost: [], missing: [] };
+  for (const [name, icon, kw] of K.inc) { const c = find(kw, 'income'); if (c) out.inc.push(c.id); else out.missing.push({ name, icon, kind: 'income' }); }
+  for (const [name, icon, kw, cos] of K.cost) { const c = find(kw, 'expense'); if (c) out.cost.push({ id: c.id, cos: !!cos }); else out.missing.push({ name, icon, kind: 'expense', cos: !!cos }); }
+  return out;
+}
+const bizHasCos = b => ['goods', 'food', 'services'].includes(b.kind) || (b.costCats || []).some(c => c.cos);
 function businessResult(b, from, to) {
   const f = flows(from, to);
   const inc = (b.incomeCats || []).filter(id => CAT.has(id)).map(id => ({ id, name: CAT.get(id).name, icon: CAT.get(id).icon, amt: f.byCat.get(id) || 0 }));
-  const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const share = c.share ?? 100, full = f.byCat.get(c.id) || 0; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share, full, amt: full * share / 100 }; });
+  const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const share = c.share ?? 100, full = f.byCat.get(c.id) || 0; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share, full, amt: full * share / 100, cos: !!c.cos }; });
   const pays = (b.costAccounts || []).map(c => {
     const A = ACC.get(c.id), share = c.share ?? 100, split = A && c.mode === 'interest' ? loanSplits(A) : null; let full = 0;
     if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(split ? ((split.map.get(t.id) || {}).interest || 0) : (t.toAmount ?? t.amount), A.currency);
     return { id: c.id, name: A ? (split ? `Interest on ${A.name}` : `Payments to ${A.name}`) : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
   });
-  const all = [...costs, ...pays], tInc = sum(inc.map(x => x.amt)), tCost = sum(all.map(x => x.amt));
-  return { inc, costs: all, tInc, tCost, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
+  const all = [...costs, ...pays], tInc = sum(inc.map(x => x.amt)), tCost = sum(all.map(x => x.amt)), tCos = sum(costs.filter(x => x.cos).map(x => x.amt));
+  return { inc, costs: all, tInc, tCost, tCos, gross: tInc - tCos, grossMargin: tInc > 0.005 ? (tInc - tCos) / tInc : null, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
 }
 
 /* ---------- Projects: money in and out of one project, such as a renovation, a build, an event or a farm season ----------
@@ -1895,7 +1966,7 @@ function renderShell() {
 function renderBanner() {
   const el = $('#banner'); if (!el) return;
   const parts = [];
-  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">You’re exploring with sample data for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button>. Try anything: add, import, edit. ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
+  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">${S.settings.demoEmpty ? 'You’re trying an empty Sika' : 'You’re exploring with sample data'} for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button> · <button type="button" class="link" data-act="demo-switch" data-start="${S.settings.demoEmpty ? 'sample' : 'empty'}">${S.settings.demoEmpty ? 'Load sample data' : 'Start empty'}</button>. ${S.settings.demoEmpty ? 'Add an account and a few entries to see how it works.' : 'Try anything: add, import, edit.'} ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
 }
@@ -2076,7 +2147,8 @@ VIEWS.home = () => {
 
   return `
 <div class="page-h"><div><h1>${greet}</h1><p class="muted">${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
-  <div class="hstack dsk-only"><a class="btn ghost" href="#import">${ic('upload', 18)}Import statement</a><button class="btn" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
+  <div class="hstack dsk-only"><button class="btn ghost" data-act="home-pdf" title="Save this dashboard as a PDF">${ic('download', 18)}Download PDF</button><a class="btn ghost" href="#import">${ic('upload', 18)}Import statement</a><button class="btn" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
+<div class="print-h"><b>${esc(CONFIG.APP_NAME)}</b> · Dashboard for ${esc(S.settings.name || '')} · ${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · All figures in ${base()}</div>
 <div class="dash">
   <section class="hero s12">
     <div class="hero-top"><div>
@@ -2605,7 +2677,9 @@ function loanPanel(a) {
       ${tile('Last payment expected', L.payoff ? fmtDate(L.payoff) : 'After your first payment', `${plural(L.left, 'payment')} left${T.daily && T.final && T.final.pay < T.P - 0.005 ? `, the last about ${money(T.final.pay, a.currency)}` : ''}`)}
     </div>
     ${missing ? `<div class="notice info small" style="margin-top:14px">${ic('flag', 18)}<span>By today about <b>${L.expected}</b> payments would have been made, but Sika has <b>${L.made}</b>. The others are probably in an account you haven’t imported yet. Once they’re in, these figures update by themselves.</span></div>` : ''}
-    <p class="small muted" style="margin-top:12px">Each payment’s interest is counted as spending under <b>${esc(catOf(loanIntCat(a)).name)}</b>, and only the principal comes off the loan, so the balance above follows what the lender shows.</p>
+      <p class="small muted" style="margin-top:12px">Each payment’s interest is counted as spending under <b>${esc(catOf(loanIntCat(a)).name)}</b>, and only the principal comes off the loan, so the balance above follows what the lender shows.</p>
+      ${(() => { const ps = loanPayments(a).slice().sort((x, y) => y.date.localeCompare(x.date)); if (!ps.length) return '';
+        return `<details class="bm-wrap" style="margin-top:10px"><summary><b>Payment by payment</b><span class="small faint">How much of each payment was interest and how much came off the loan</span></summary><div class="tablewrap"><table class="ledger"><thead><tr><th>Date</th><th>Paid from</th><th>Payment</th><th>Interest</th><th>Principal</th><th>Still owed after</th></tr></thead><tbody>${ps.map(t => { const x = L.map.get(t.id) || {}; return `<tr><td>${fmtDate(t.date)}</td><td>${esc((ACC.get(t.accountId) || {}).name || '')}</td><td>${money(t.toAmount ?? t.amount, a.currency)}</td><td>${money(x.interest || 0, a.currency)}</td><td>${money(x.principal || 0, a.currency)}</td><td>${x.balance != null ? money(x.balance, a.currency) : ''}</td></tr>`; }).join('')}<tr class="tot"><td colspan="3">Total of ${plural(ps.length, 'payment')}</td><td>${money(L.intPaid, a.currency)}</td><td>${money(L.prinPaid, a.currency)}</td><td></td></tr></tbody></table></div></details>`; })()}
     ${(() => { const fx = !missing && loanSetupFix(a, L); return fx ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${fx.kind === 'txn' ? `The entry that set up the loan (${fmtDate(fx.t.date)}, ${money(fx.t.amount, a.currency)}) includes interest that wasn’t owed yet. It should be the amount borrowed, ${money(fx.to, a.currency)}.` : `The opening balance includes interest that wasn’t owed yet. It should be the amount borrowed, ${money(fx.to, a.currency)}.`}</span><button class="btn sm" data-act="loan-fix-setup" data-id="${a.id}" style="margin-left:auto">Fix it</button></div>` : ''; })()}
     ${Math.abs(gap) > 1 && !(!missing && loanSetupFix(a, L)) ? `<div class="notice small" style="margin-top:14px">${ic('flag', 18)}<span>The balance in your books is <b>${money(books, a.currency)}</b>, but by Sika’s records the principal still owed is <b>${money(L.owed, a.currency)}</b>. ${missing ? 'Part of the difference is the payments not yet in Sika. ' : ''}${gap > 0 ? 'The rest is most likely interest that wasn’t owed yet, recorded when the loan was set up.' : 'Check the loan details and your lender’s balance.'}</span></div>` : ''}</section>`;
 }
@@ -3016,22 +3090,26 @@ function impStep() {
     </div>`;
   }
   if (IMP.step === 3) {
-    const p = IMP.plan, c = { post: 0, review: 0, match: 0, merged: 0 };
+    const p = IMP.plan, c = { post: 0, review: 0, match: 0, merged: 0, dup: 0 };
     for (const r of p.rows) c[r.status] = (c[r.status] || 0) + 1;
-    const n = c.post + c.review;
-    const statusTag = r => r.status === 'post' ? `<span class="tag pos">Ready</span>` : r.status === 'review' ? `<span class="tag warn">Review</span>` : r.status === 'match' ? `<span class="tag">Skip, already recorded</span>` : `<span class="tag">Joined to a transfer</span>`;
+    const kept = p.rows.filter(r => r.status === 'dup' && r.keep).length, n = c.post + c.review + kept;
+    const statusTag = r => r.status === 'post' ? `<span class="tag pos">Ready</span>` : r.status === 'review' ? `<span class="tag warn">Review</span>` : r.status === 'match' ? `<span class="tag">Skip, already recorded</span>` : r.status === 'dup' ? `<label class="tag warn dup-keep" title="${esc(r.why)}"><input type="checkbox" data-dupkeep="${p.rows.indexOf(r)}" ${r.keep ? 'checked' : ''}> Import anyway</label>` : `<span class="tag">Joined to a transfer</span>`;
+    const other = p.elsewhere && ACC.get(p.elsewhere.id), target = ACC.get(IMP.accountId);
     return `<div class="stack">
       <div class="ratio-strip" style="margin-top:0">
         <div class="ratio"><span class="small muted">Ready to post</span><b class="pos">${c.post}</b></div>
         <div class="ratio"><span class="small muted">Need your review</span><b class="warn">${c.review}</b></div>
         <div class="ratio"><span class="small muted">Already recorded, skipped</span><b>${c.match}</b></div>
+        ${c.dup ? `<div class="ratio"><span class="small muted">Possible duplicates</span><b class="warn">${c.dup}</b></div>` : ''}
         ${c.merged ? `<div class="ratio"><span class="small muted">Transfer pairs joined</span><b>${c.merged}</b></div>` : ''}
       </div>
+      ${other ? `<div class="notice small">${ic('flag', 18)}<span><b>Is this the right account?</b> ${p.elsewhere.n} of the ${p.elsewhere.of} lines in this file are already recorded on <b>${esc(other.name)}</b>, with the same amounts and dates. You chose <b>${esc(target ? target.name : 'another account')}</b>.</span><button class="btn sm" data-act="im-switch" data-id="${other.id}" style="margin-left:auto">Use ${esc(other.name)}</button></div>` : ''}
+      ${c.dup ? `<div class="notice small">${ic('copy', 18)}<span><b>${plural(c.dup, 'line looks', 'lines look')} like ${c.dup === 1 ? 'an entry' : 'entries'} you added by hand</b> on a different date, with the same account and amount. ${c.dup === 1 ? 'It’s' : 'They’re'} skipped unless you tick <b>Import anyway</b>. Point at the box to see which entry.</span></div>` : ''}
       <div class="hstack" style="justify-content:flex-end"><button class="btn ghost" data-act="im-back">Back</button><button class="btn" data-act="im-commit" ${n ? '' : 'disabled'}>${n ? `Import ${plural(n, 'transaction')}` : 'Nothing new to import'}</button></div>
       ${p.newAccs.length ? `<div class="notice info small">${ic('wallet', 18)}<span>New accounts will be created: ${p.newAccs.map(a => `<b>${esc(a.name)}</b> (${esc(acctMeta(a.type).short)}, ${a.currency})`).join(', ')}. Set their opening balances afterwards.</span></div>` : ''}
       ${p.newCats.length ? `<div class="notice info small">${ic('tag', 18)}<span>New categories will be created: ${p.newCats.slice(0, 20).map(x => `<b>${esc(x.name)}</b>`).join(', ')}${p.newCats.length > 20 ? ` and ${p.newCats.length - 20} more` : ''}. You can merge them into yours later.</span></div>` : ''}
       <div class="tablewrap"><table class="mini"><thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Sorted as</th><th class="r">Amount</th><th></th></tr></thead><tbody>
-      ${p.rows.slice(0, 400).map(r => { const A = ACC.get(r.acc) || p.newAccs.find(x => x.id === r.acc); const tx = r.txn; const label = !tx ? esc(r.why) : tx.type === 'transfer' ? 'Transfer' : tx.categoryId ? esc((CAT.get(tx.categoryId) || p.newCats.find(x => x.id === tx.categoryId) || {}).name || '') : `<span class="faint">${esc(tx.why)}</span>`; return `<tr><td>${fmtDate(r.it.date)}</td><td title="${esc(r.it.desc)}">${esc(r.it.desc)}</td><td>${esc(A ? A.name : '')}</td><td>${label}</td><td class="r ${r.it.amount > 0 ? 'pos' : ''}">${money(r.it.amount, A ? A.currency : base(), { sign: true })}</td><td>${statusTag(r)}</td></tr>`; }).join('')}
+      ${p.rows.slice(0, 400).map(r => { const A = ACC.get(r.acc) || p.newAccs.find(x => x.id === r.acc); const tx = r.txn; const label = !tx ? esc(r.why) : tx.type === 'transfer' ? 'Transfer' : tx.categoryId ? esc((CAT.get(tx.categoryId) || p.newCats.find(x => x.id === tx.categoryId) || {}).name || '') : `<span class="faint">${esc(tx.why)}</span>`; return `<tr><td>${fmtDate(r.it.date)}</td><td title="${esc(r.it.desc)}">${esc(r.it.desc)}</td><td>${esc(A ? A.name : '')}</td><td>${label}</td><td class="r ${r.it.amount > 0 ? 'pos' : ''}">${money(r.it.amount, A ? A.currency : base(), { sign: true })}</td><td>${statusTag(r)}${r.status === 'dup' ? `<div class="tiny faint" style="margin-top:4px;max-width:28ch">${esc(r.why)}</div>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>${p.rows.length > 400 ? `<p class="small muted">Showing the first 400 rows. All ${p.rows.length} will be imported.</p>` : ''}
       <div class="hstack" style="justify-content:flex-end"><button class="btn ghost" data-act="im-back">Back</button><button class="btn" data-act="im-commit" ${n ? '' : 'disabled'}>${n ? `Import ${plural(n, 'transaction')}` : 'Nothing new to import'}</button></div>
     </div>`;
@@ -3098,6 +3176,25 @@ function bindImport() {
 const IMPORT_ACTS = {
   'im-back': () => { IMP.step = Math.max(1, IMP.step - 1); renderView(); },
   'im-again': () => { resetImport(); renderView(); },
+  'home-pdf': () => {
+    if (privacyOn()) { toast('Show amounts first: tap the eye at the top, then download the PDF.', 'warn', 5000); return; }
+    toast('In the print window, choose “Save as PDF”.', 'ok', 4000);
+    document.body.classList.add('printing');
+    const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(() => { Object.values(charts).forEach(c => { try { c.resize(); } catch {} }); window.print(); setTimeout(done, 1500); }, 350);
+  },
+  'rp-step': el => {
+    const [f] = periodRange(), m = monthStart(addMonths(monthStart(f), Number(el.dataset.n)));
+    if (m > today()) return;
+    RP.period = 'custom'; RP.from = m; RP.to = monthEnd(m) > today() ? today() : monthEnd(m); renderView();
+  },
+  'im-switch': el => {
+    IMP.accountId = el.dataset.id;
+    const items = normalizeRows(IMP.table, IMP.map, IMP.opts);
+    IMP.plan = planImport(items, { accountId: IMP.accountId, source: IMP.source, currency: IMP.ctxCurrency });
+    toast(`Now importing into ${ACC.get(IMP.accountId).name}`); renderView();
+  },
   'im-plan': () => {
     const err = $('#im-err');
     const items = normalizeRows(IMP.table, IMP.map, IMP.opts);
@@ -3115,7 +3212,8 @@ const IMPORT_ACTS = {
       profiles[sigOf(IMP.table)] = { map: IMP.map, opts: IMP.opts };
       const keys = Object.keys(profiles); if (keys.length > 30) delete profiles[keys[0]];
       await save('settings', { ...S.settings, importProfiles: profiles, onboarded: true });
-      IMP.result = await commitImport(IMP.plan, { file: IMP.file, source: IMP.source, accountId: IMP.accountId });
+      for (const r of IMP.plan.rows) if (r.status === 'dup') r.status = r.keep ? (r.txn.status === 'posted' ? 'post' : 'review') : 'match';
+    IMP.result = await commitImport(IMP.plan, { file: IMP.file, source: IMP.source, accountId: IMP.accountId });
       IMP.step = 4; renderView();
       toast('Import complete');
     } finally { done(); }
@@ -3144,7 +3242,12 @@ function periodRange(p = RP.period) {
   const name = (PERIODS.find(x => x[0] === p) || PERIODS[1])[1];
   return [r[0], r[1], `${name}, ${fmtDate(r[0])} to ${fmtDate(r[1])}`];
 }
-const periodCtl = () => `<label class="field"><span>Period</span><select data-rp="period">${PERIODS.map(([v, l]) => `<option value="${v}" ${RP.period === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${RP.period === 'custom' ? `<label class="field"><span>From</span><input type="date" data-rp="from" value="${RP.from || monthStart(today())}"></label><label class="field"><span>To</span><input type="date" data-rp="to" value="${RP.to || today()}"></label>` : ''}`;
+const periodCtl = () => {
+  const [f, t] = periodRange(), fullMonth = f === monthStart(f) && (t === monthEnd(f) || (t === today() && monthKey(t) === monthKey(f)));
+  const steps = ['this', 'last', 'custom'].includes(RP.period) ? `<div class="rp-step" role="group" aria-label="Step through months"><button type="button" class="dp-nav" data-act="rp-step" data-n="-1" aria-label="Previous month">‹</button><span class="rp-mon">${fullMonth ? fmtMonthLong(monthKey(f)) : `${fmtDate(f)} to ${fmtDate(t)}`}</span><button type="button" class="dp-nav" data-act="rp-step" data-n="1" aria-label="Next month" ${monthKey(f) >= monthKey(today()) ? 'disabled' : ''}>›</button></div>` : '';
+  return periodCtlBase() + steps;
+};
+const periodCtlBase = () => `<label class="field"><span>Period</span><select data-rp="period">${PERIODS.map(([v, l]) => `<option value="${v}" ${RP.period === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${RP.period === 'custom' ? `<label class="field"><span>From</span><input type="date" data-rp="from" value="${RP.from || monthStart(today())}"></label><label class="field"><span>To</span><input type="date" data-rp="to" value="${RP.to || today()}"></label>` : ''}`;
 VIEWS.reports = arg => {
   const tab = ['position', 'cashflow', 'networth', 'incexp', 'variance'].includes(arg) ? arg : 'position';
   if (!RP.asAt) { RP.asAt = today(); RP.cmp = addDays(monthStart(today()), -1); }
@@ -3240,9 +3343,22 @@ function repNetworth() {
     <tr class="grand"><td>Net worth now</td><td>${money(nowNet)}</td></tr></tbody></table></section>
   <section class="panel s12"><div class="tablewrap"><table class="ledger"><thead><tr><th>Month end</th><th>You own</th><th>You owe</th><th>Net worth</th><th>Change</th></tr></thead><tbody>${s.slice().reverse().map((x, i, arr) => `<tr><td>${fmtMonthLong(x.k)}</td><td>${money(x.assets)}</td><td>${money(x.liab)}</td><td><b>${money(x.net)}</b></td>${arr[i + 1] ? chgCell(x.net - arr[i + 1].net) : '<td></td>'}</tr>`).join('')}</tbody></table></div></section></div>`;
 }
+// Every category across the 12 months to the end of the period, side by side
+function monthByMonth(to) {
+  const ks = lastMonths(12, monthStart(to)), fl = ks.map(k => { const e = monthEnd(k + '-01'); return flows(k + '-01', e > today() ? today() : e); });
+  const ids = new Set(); fl.forEach(f => f.byCat.forEach((v, k) => { if (Math.abs(v) >= 0.005) ids.add(k); }));
+  const rows = kind => [...ids].filter(k => catOf(k).kind === kind).map(k => ({ k, vals: fl.map(f => f.byCat.get(k) || 0) })).map(r => ({ ...r, tot: sum(r.vals) })).sort((a, b) => b.tot - a.tot);
+  const sec = (title, list, totals) => list.length ? `<tr class="sec"><td colspan="${ks.length + 2}">${title}</td></tr>${list.map(r => `<tr><td>${catOf(r.k).icon} ${esc(catOf(r.k).name)}</td>${r.vals.map(v => `<td>${Math.abs(v) < 0.005 ? '<span class="faint">–</span>' : money(v, base(), { compact: Math.abs(v) >= 10000 })}</td>`).join('')}<td><b>${money(r.tot)}</b></td></tr>`).join('')}<tr class="tot"><td>Total</td>${totals.map(v => `<td>${money(v)}</td>`).join('')}<td>${money(sum(totals))}</td></tr>` : '';
+  const ex = rows('expense'), inc = rows('income');
+  if (!ex.length && !inc.length) return '';
+  return `<details class="panel bm-wrap" style="margin-top:18px"><summary><b>Month by month</b><span class="small faint">Each category over the 12 months to ${fmtMonthLong(ks[ks.length - 1])}</span></summary>
+    <div class="tablewrap"><table class="ledger mbm"><thead><tr><th>Category</th>${ks.map(k => `<th>${fmtMonth(k)}</th>`).join('')}<th>12 months</th></tr></thead><tbody>
+    ${sec('Spending', ex, fl.map(f => f.exp))}${sec('Money in', inc, fl.map(f => f.inc))}</tbody></table></div></details>`;
+}
 function repIncExp() {
   const [from, to] = periodRange(); const len = daysBetween(from, to) + 1;
-  const pTo = addDays(from, -1), pFrom = addDays(pTo, -(len - 1));
+  const isMonth = from === monthStart(from) && to === monthEnd(from);
+  const pTo = addDays(from, -1), pFrom = isMonth ? monthStart(pTo) : addDays(pTo, -(len - 1));
   const A = flows(from, to), B = flows(pFrom, pTo);
   const csv = [RP.period !== 'all' ? ['Category', 'Type', `${from} to ${to}`, `${pFrom} to ${pTo}`] : ['Category', 'Type', `${from} to ${to}`]];
   const cmp = RP.period !== 'all';
@@ -3256,7 +3372,8 @@ function repIncExp() {
   const html = `<div class="panel"><div class="ctl-row">${periodCtl()}<span style="flex:1"></span><button class="btn ghost sm" data-act="rep-csv">${ic('download', 16)}Export CSV</button></div>
   <div class="ratio-strip" style="margin:0 0 18px"><div class="ratio"><span class="small muted">Money in</span><b class="pos">${money(A.inc)}</b></div><div class="ratio"><span class="small muted">Spent</span><b>${money(A.exp)}</b></div><div class="ratio"><span class="small muted">Kept</span><b class="${A.net >= 0 ? 'pos' : 'neg'}">${money(A.net)}</b></div><div class="ratio"><span class="small muted">Saving rate</span><b>${pct(A.rate)}</b></div></div>
   <h3 style="margin-bottom:8px">Spending</h3>${table('expense')}<h3 style="margin:22px 0 8px">Money in</h3>${table('income')}
-  ${cmp ? `<p class="small faint" style="margin-top:12px">Previous period: ${fmtDate(pFrom)} to ${fmtDate(pTo)}.</p>` : `<p class="small faint" style="margin-top:12px">All time: ${fmtDate(from)} to ${fmtDate(to)}.</p>`}</div>`;
+    ${cmp ? `<p class="small faint" style="margin-top:12px">Previous period: ${fmtDate(pFrom)} to ${fmtDate(pTo)}.</p>` : `<p class="small faint" style="margin-top:12px">All time: ${fmtDate(from)} to ${fmtDate(to)}.</p>`}</div>
+    ${monthByMonth(to)}`;
   window._repCSV = { name: `income-and-spending-${from}-to-${to}.csv`, rows: csv };
   return html;
 }
@@ -3355,15 +3472,21 @@ VIEWS.businesses = () => {
       if (x.tagName === 'TR') x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickMonth(x.dataset.bm); } });
     });
     for (const b of list) {
-      const rows = hist.get(b.id).slice(-6), months = rows.map(x => x.k), rs = rows.map(x => x.r);
+      const rows = hist.get(b.id).slice(-12), months = rows.map(x => x.k), rs = rows.map(x => x.r);
       const hi = months.map(k => k === selK);
-      mkChart('c-biz-' + b.id, () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [
-        { type: 'line', label: 'Profit', data: rs.map(r => r.profit), borderColor: cssv('--ink'), backgroundColor: cssv('--ink'), tension: 0.3, pointRadius: hi.map(h => h ? 6 : 3), order: 0 },
-        { label: 'Income', data: rs.map(r => r.tInc), backgroundColor: hi.map(h => selK && !h ? cssv('--pos-soft') : cssv('--pos')), borderRadius: 5, maxBarThickness: 22, order: 1 },
-        { label: 'Costs', data: rs.map(r => r.tCost), backgroundColor: hi.map(h => selK && !h ? cssv('--neg-soft') : cssv('--neg')), borderRadius: 5, maxBarThickness: 22, order: 1 }] },
-        options: { maintainAspectRatio: false, onClick: (e, els) => { if (els && els.length) pickMonth(months[els[0].index]); },
+      mkChart('c-biz-' + b.id, () => {
+      const paper = cssv('--paper'), ink = cssv('--ink'), hair = cssv('--hair'), hair2 = cssv('--hair2');
+      return { type: 'bar', data: { labels: months.map(fmtMonth), datasets: [
+        { label: 'Income', data: rs.map(r => round2(r.tInc)), backgroundColor: hi.map(h => selK && !h ? cssv('--pos-soft') : cssv('--pos')), borderRadius: 4, borderSkipped: false, categoryPercentage: 0.68, barPercentage: 0.88, maxBarThickness: 20, order: 2 },
+        { label: 'Costs', data: rs.map(r => round2(r.tCost)), backgroundColor: hi.map(h => selK && !h ? cssv('--neg-soft') : cssv('--owe')), borderRadius: 4, borderSkipped: false, categoryPercentage: 0.68, barPercentage: 0.88, maxBarThickness: 20, order: 2 },
+        { type: 'line', label: 'Profit', data: rs.map(r => round2(r.profit)), borderColor: ink, backgroundColor: ink, borderWidth: 2.5, tension: 0.22, pointRadius: hi.map(h => h ? 6 : 3.5), pointHoverRadius: 6, pointBackgroundColor: paper, pointBorderColor: ink, pointBorderWidth: 2, order: 0 }] },
+        options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          onClick: (e, els) => { if (els && els.length) pickMonth(months[els[0].index]); },
           onHover: (e, els) => { const c = e.native && e.native.target; if (c) c.style.cursor = els && els.length ? 'pointer' : 'default'; },
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { x: { grid: { display: false } }, y: axisMoney() } } }));
+          plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14, generateLabels: ch => ch.data.datasets.map((d, i) => ({ text: d.label, datasetIndex: i, hidden: !ch.isDatasetVisible(i), pointStyle: 'circle', fillStyle: [cssv('--pos'), cssv('--owe'), paper][i], strokeStyle: [cssv('--pos'), cssv('--owe'), ink][i], lineWidth: i === 2 ? 2 : 0 })) } },
+            tooltip: { padding: 10, boxPadding: 4, usePointStyle: true, callbacks: { title: items => fmtMonthLong(months[items[0].dataIndex]), label: c => ` ${c.dataset.label}: ${privacyOn() ? '•••' : moneyTxt(c.raw, base(), { sign: c.dataset.label === 'Profit' })}`, footer: items => { const r = rs[items[0].dataIndex]; return r.margin == null ? '' : `Margin: ${Math.round(r.margin * 100)}%`; } } } },
+          scales: { x: { grid: { display: false }, border: { display: false } }, y: { ...axisMoney(), ticks: { ...axisMoney().ticks, maxTicksLimit: 6 }, grid: { color: ctx => ctx.tick && ctx.tick.value === 0 ? hair : hair2, lineWidth: ctx => ctx.tick && ctx.tick.value === 0 ? 1.5 : 1 } } } } };
+    });
     }
   });
   const mlist = bizMonthList(), curK = selK || null;
@@ -3373,13 +3496,15 @@ VIEWS.businesses = () => {
   return head + list.map(b => {
     const r = businessResult(b, from, to);
     const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.share != null && x.share !== 100 ? ` <span class="tiny faint">(${x.share}% of ${money(x.full)})</span>` : ''}</td><td>${money(x.amt)}</td></tr>`;
-    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${esc(label)}</p></div><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></div>
-      <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div><div class="ratio"><span class="small muted">Costs</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)}% of what it earns` : 'Costs are higher than income'}</span></div></div>
-      <div class="dash"><div class="s6"><div class="tablewrap"><table class="ledger biz-t"><tbody>
+    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${BIZ_KINDS[b.kind] && b.kind !== 'other' ? esc(BIZ_KINDS[b.kind].label) + '. ' : ''}${esc(label)}</p></div><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></div>
+      <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div>${bizHasCos(b) ? `<div class="ratio"><span class="small muted">Gross profit</span><b class="${r.gross >= 0 ? 'pos' : 'neg'}">${money(r.gross, base(), { sign: true })}</b><span class="tiny faint">${r.grossMargin == null ? '' : `${Math.round(r.grossMargin * 100)}% of sales after cost of sales`}</span></div>` : ''}<div class="ratio"><span class="small muted">Costs</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)}% of what it earns` : 'Costs are higher than income'}</span></div></div>
+      <p class="small muted" style="margin-bottom:6px">12 months to ${fmtMonthLong(endK)}. Point at a month for its income, costs and profit, or tap it to see its details.</p><div class="chartbox biz-chart"><canvas id="c-biz-${b.id}" role="img" aria-label="Income, costs and profit for each of the last 12 months"></canvas></div>
+      <div class="tablewrap" style="margin-top:14px"><table class="ledger biz-t"><tbody>
         <tr class="sec"><td colspan="2">Income</td></tr>${r.inc.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No income lines chosen</td></tr>'}<tr class="tot"><td>Total income</td><td>${money(r.tInc)}</td></tr>
-        <tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
-        <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div></div>
-        <div class="s6"><p class="small muted" style="margin-bottom:6px">6 months to ${fmtMonthLong(endK)}. Tap a month to see it.</p><div class="chartbox"><canvas id="c-biz-${b.id}"></canvas></div></div></div>
+        ${bizHasCos(b) ? `<tr class="sec"><td colspan="2">Cost of sales</td></tr>${r.costs.filter(x => x.cos).map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost of sales lines ticked</td></tr>'}<tr class="tot"><td>Gross profit</td><td>${money(r.gross, base(), { sign: true })}</td></tr>
+        <tr class="sec"><td colspan="2">Other costs</td></tr>${r.costs.filter(x => !x.cos).map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No other costs</td></tr>'}` : `<tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}`}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
+        <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div>
+        
       ${bizMonthTable(hist.get(b.id), selK)}</section>`;
   }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Loan payments count either as interest only or as the full payment, as chosen for each business.</p>`;
 };
@@ -3401,10 +3526,10 @@ function bizMonthTable(h, selK) {
       return `<button type="button" class="bm-item ${x.k === selK ? 'on' : ''}" data-bm="${x.k}" ${x.k === selK ? 'aria-current="true"' : ''}><span class="bm-l"><b>${fmtMonthLong(x.k)}${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</b><span class="tiny faint">Income ${money(x.r.tInc)}, costs ${money(x.r.tCost)}</span><span class="tiny ${Math.abs(d) < 0.005 ? 'faint' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? `Same profit as ${pk}` : `Profit ${d > 0 ? 'up' : 'down'} ${money(Math.abs(d))} on ${pk}`}</span></span><span class="bm-r"><b class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</b></span></button>`; }).join('')}
       <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, costs ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
 }
-const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
-function bizForm(b) {
-  const isNew = !b;
-  b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '🚗', incomeCats: [], costCats: [], costAccounts: [] };
+const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '🧰', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
+function bizForm(b, opts = {}) {
+  const isNew = !b || !!opts.isNew;
+  b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '💼', kind: '', incomeCats: [], costCats: [], costAccounts: [] };
   const incs = S.categories.filter(c => c.kind === 'income' && (!c.archived || b.incomeCats.includes(c.id)));
   const exps = S.categories.filter(c => c.kind === 'expense' && (!c.archived || b.costCats.some(x => x.id === c.id)));
   // Loans and payment plans only: card payments would double count purchases that are already expenses
@@ -3413,12 +3538,15 @@ function bizForm(b) {
   const payInfo = a => { const ps = S.txns.filter(t => t.type === 'transfer' && t.toAccountId === a.id).sort(byRecent); const last = ps[0];
     return `${acctMeta(a.type).short}${ps.length ? `, ${plural(ps.length, 'payment')}, latest ${money(last.toAmount ?? last.amount, a.currency)}${last.payee || last.raw ? ` “${esc((last.raw || last.payee).slice(0, 34))}”` : ''}` : ', no payments yet'}`; };
   const shareOf = (arr, id) => (arr.find(x => x.id === id) || {}).share ?? 100;
-  const pick = (name, id, on, label, share) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span>${share != null ? `<span class="biz-share" ${on ? '' : 'hidden'}><input inputmode="numeric" data-share-${name}="${id}" value="${share}" aria-label="Business share percent">%</span>` : ''}</label>`;
+  const cosOf = id => !!(b.costCats.find(x => x.id === id) || {}).cos;
+  const pick = (name, id, on, label, share) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span>${share != null ? `<span class="biz-share" ${on ? '' : 'hidden'}>${name === 'cost' ? `<span class="biz-cos"><input type="checkbox" data-cos="${id}" ${cosOf(id) ? 'checked' : ''} aria-label="Cost of sales">Cost of sales</span>` : ''}<input inputmode="numeric" data-share-${name}="${id}" value="${share}" aria-label="Business share percent">%</span>` : ''}</label>`;
   openModal(`${sheetHead(isNew ? 'Add a business' : 'Edit business')}<div class="sheet-b">
     <label class="field"><span>Name</span><input id="bz-name" placeholder="For example: Rideshare" value="${esc(b.name)}"></label>
+    <label class="field"><span>What kind of business is it?</span><select id="bz-kind"><option value="">Choose</option>${Object.entries(BIZ_KINDS).map(([k, K]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${K.icon} ${esc(K.label)}: ${esc(K.hint)}</option>`).join('')}</select><small>Sika ticks the lines this kind of business usually has. You can change any of them.</small></label>
+    <div id="bz-miss"></div>
     <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
     <div class="field"><span>Income from this business</span><div class="biz-picks">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
-    <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share.</small><div class="biz-picks">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
+    <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share. For goods you sell, tick <b>Cost of sales</b> on what you paid for them, so Sika can show your gross profit.</small><div class="biz-picks costs ${bizHasCos(b) ? '' : 'nocos'}" id="bz-costs">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
     ${accs.length ? `<div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
       return `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-acc="${a.id}" ${on ? 'checked' : ''}><span>${acctMeta(a.type).icon} <b>${esc(a.name)}</b><br><span class="tiny faint">${payInfo(a)}</span></span><span class="biz-share" ${on ? '' : 'hidden'}>${hasT ? `<select data-mode-acc="${a.id}" aria-label="What to count"><option value="interest" ${mode === 'interest' ? 'selected' : ''}>Interest only</option><option value="full" ${mode === 'full' ? 'selected' : ''}>Full payment</option></select>` : `<span class="tiny faint" style="max-width:150px">Full payment. Add loan details on the account page to count only interest.</span>`}<input inputmode="numeric" data-share-acc="${a.id}" value="${shareOf(b.costAccounts, a.id)}" aria-label="Business share percent">%</span></label>`; }).join('')}</div></div>` : ''}
     <p class="err" id="bz-err"></p></div>
@@ -3428,9 +3556,34 @@ function bizForm(b) {
       s.addEventListener('change', e => { const lab = e.target.closest('.biz-pick'); if (lab && e.target.type === 'checkbox') { lab.classList.toggle('on', e.target.checked); const sh = lab.querySelector('.biz-share'); if (sh) sh.hidden = !e.target.checked; } });
       const read = (name) => [...s.querySelectorAll(`[data-${name}]:checked`)].map(x => x.dataset[name]);
       const share = (name, id) => { const v = Number((s.querySelector(`[data-share-${name}="${id}"]`) || {}).value); return v > 0 && v <= 100 ? Math.round(v) : 100; };
+      const isCos = id => !!(s.querySelector(`[data-cos="${id}"]`) || {}).checked;
+      const grab = () => { b.name = s.querySelector('#bz-name').value.trim(); b.kind = s.querySelector('#bz-kind').value; b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id), cos: isCos(id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id), mode: (s.querySelector(`[data-mode-acc="${id}"]`) || {}).value || 'full' })); };
+      const tick = (sel, on) => { const x = s.querySelector(sel); if (x && x.checked !== on) { x.checked = on; x.dispatchEvent(new Event('change', { bubbles: true })); } };
+      const showMissing = kind => {
+        const g = bizSuggest(kind), box = s.querySelector('#bz-miss');
+        box.innerHTML = g.missing.length ? `<div class="notice info small" style="margin:-4px 0 14px">${ic('tag', 18)}<span>Lines this kind of business usually has that you don’t have yet: ${g.missing.map(m => `<b>${m.icon} ${esc(m.name)}</b>`).join(', ')}.</span><button type="button" class="btn sm" data-addmiss style="margin-left:auto">Add them</button></div>` : '';
+        const add = box.querySelector('[data-addmiss]'); if (add) add.onclick = async () => {
+          grab();
+          const made = g.missing.map((m, i) => ({ id: uuid(), key: null, name: m.name, kind: m.kind, icon: m.icon, color: PALETTE[(S.categories.length + i) % PALETTE.length], archived: false, cos: m.cos }));
+          await save('category', made.map(({ cos, ...c }) => c));
+          for (const m of made) { if (m.kind === 'income') b.incomeCats.push(m.id); else b.costCats.push({ id: m.id, share: 100, cos: !!m.cos }); }
+          close(); toast(`${plural(made.length, 'line')} added`); setTimeout(() => bizForm(b, { isNew }), 0);
+        };
+      };
+      const kindSel = s.querySelector('#bz-kind');
+      if (b.kind) showMissing(b.kind);
+      kindSel.addEventListener('change', () => {
+        const k = kindSel.value, K = BIZ_KINDS[k]; s.querySelector('#bz-costs').classList.toggle('nocos', !['goods', 'food', 'services'].includes(k));
+        if (!K) { s.querySelector('#bz-miss').innerHTML = ''; return; }
+        const g = bizSuggest(k);
+        for (const id of g.inc) tick(`[data-inc="${id}"]`, true);
+        for (const c of g.cost) { tick(`[data-cost="${c.id}"]`, true); if (c.cos) { const x = s.querySelector(`[data-cos="${c.id}"]`); if (x) x.checked = true; } }
+        if (isNew && !s.querySelector('#bz-name').value.trim()) { b.icon = K.icon; s.querySelectorAll('#bz-icon .chip').forEach(x => x.classList.toggle('on', x.dataset.i === K.icon)); }
+        showMissing(k);
+      });
       s.querySelector('[data-save]').onclick = async () => {
         const name = s.querySelector('#bz-name').value.trim(), err = s.querySelector('#bz-err');
-        b.incomeCats = read('inc'); b.costCats = read('cost').map(id => ({ id, share: share('cost', id) })); b.costAccounts = read('acc').map(id => ({ id, share: share('acc', id), mode: (s.querySelector(`[data-mode-acc="${id}"]`) || {}).value || 'full' }));
+        grab();
         if (!name) { err.textContent = 'Give the business a name.'; return; }
         if (!b.incomeCats.length) { err.textContent = 'Choose at least one income line.'; return; }
         b.name = name;
@@ -3894,7 +4047,13 @@ const SETTINGS_ACTS = {
   'demo-country': async () => {
     const cur = (S.settings && S.settings.demoCountry) || 'CA', code = await pickDemoCountry(cur);
     if (!code || code === cur) return;
-    Demo.reset(); await enterDemo(code); toast(`Now showing sample data for ${demoCountry(code).name}`);
+    const start = await pickDemoStart(code, S.settings.demoEmpty ? 'empty' : 'sample'); if (!start) return;
+    Demo.reset(); await enterDemo(code, start); toast(start === 'empty' ? `Now trying an empty Sika for ${demoCountry(code).name}` : `Now showing sample data for ${demoCountry(code).name}`);
+  },
+  'demo-switch': async el => {
+    const code = (S.settings && S.settings.demoCountry) || 'CA', start = el.dataset.start;
+    if (start === 'sample' && S.accounts.length && !(await ask('Load the sample data?', 'What you’ve added in this empty Sika is replaced by the sample data. It all stays on this device.', { ok: 'Load sample data' }))) return;
+    Demo.reset(); await enterDemo(code, start); toast(start === 'empty' ? 'Now trying an empty Sika' : 'Sample data loaded');
   },
   'st-wipe': async () => {
     if (!(await ask('Delete all your records?', 'Every account, transaction, budget and rule is removed for good. Your sign-in stays, so you can start fresh. Download a backup first if you might want it.', { ok: 'Delete everything', danger: true }))) return;
@@ -4305,10 +4464,10 @@ async function enterCloud(init) {
   Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
 }
-async function enterDemo(code) {
+async function enterDemo(code, start = 'sample') {
   S.mode = 'demo'; Backend = Demo; S.user = { id: 'demo', email: 'demo' };
   let recs = await Demo.load();
-  if (!recs || !recs.length) { recs = buildDemo(code || 'CA'); await Demo.put(recs); }
+  if (!recs || !recs.length) { recs = start === 'empty' ? emptyDemo(code || 'CA') : buildDemo(code || 'CA'); await Demo.put(recs); }
   applyRecords(recs);
   S.isAdmin = false;  // the demo is for trying Sika as a member: no Admin tab
   await enterApp();
@@ -4528,12 +4687,32 @@ function pickDemoCountry(current, note = 'showing now') {
     m.onClose(() => resolve(picked));
   });
 }
-// Open the demo for a country, keeping the visitor’s own changes if they return to the same country
-async function openDemoFor(code) {
+// After the country: try Sika with sample data, or an empty Sika to try entries yourself
+function pickDemoStart(code, current) {
+  const c = demoCountry(code);
+  return new Promise(resolve => {
+    let picked = null;
+    const m = openModal(`${sheetHead('How would you like to try Sika?')}<div class="sheet-b">
+      <div class="cty-g" style="grid-template-columns:1fr">
+        <button type="button" class="cty start${current !== 'empty' ? ' on' : ''}" data-start="sample"><span class="cty-f" aria-hidden="true">📊</span><span class="cty-n">Explore with sample data</span><span class="cty-c">A filled-in Sika for ${esc(c.name)} with accounts, a few months of spending and budgets. See everything working straight away.</span></button>
+        <button type="button" class="cty start${current === 'empty' ? ' on' : ''}" data-start="empty"><span class="cty-f" aria-hidden="true">✏️</span><span class="cty-n">Start with an empty Sika</span><span class="cty-c">Uses ${esc(c.cur)} and Sika’s categories, but no accounts or entries, so you can add your own and see how it works.</span></button>
+      </div>
+      <p class="small faint" style="margin-top:12px">You can switch between the two at any time from the demo banner. Everything stays on this device.</p></div>`, {
+      onMount: (s, close) => s.querySelectorAll('[data-start]').forEach(b => b.onclick = () => { picked = b.dataset.start; close(); }),
+    });
+    m.onClose(() => resolve(picked));
+  });
+}
+function emptyDemo(code) {
+  return buildDemo(code).filter(r => r.kind === 'settings' || r.kind === 'category').map(r => r.kind === 'settings' ? { ...r, data: { ...r.data, demoEmpty: true, onboarded: false } } : r);
+}
+// Open the demo for a country, keeping the visitor’s own changes if they return to the same country and choice
+async function openDemoFor(code, start) {
   const d = Demo.read(), had = d && d.records && d.records.find(r => r.kind === 'settings');
-  const was = had ? (had.data.demoCountry || 'CA') : null;
-  if (was && was !== code) Demo.reset();
-  await enterDemo(code);
+  const was = had ? (had.data.demoCountry || 'CA') : null, wasStart = had ? (had.data.demoEmpty ? 'empty' : 'sample') : null;
+  if (!start) { start = await pickDemoStart(code, was === code ? wasStart : null); if (!start) return; }
+  if (was && (was !== code || wasStart !== start)) Demo.reset();
+  await enterDemo(code, start);
 }
 function buildDemo(code = 'CA') {
   const P = demoCountry(code);
@@ -4681,6 +4860,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.dataset && el.dataset.dupkeep != null && IMP.plan) { const r = IMP.plan.rows[Number(el.dataset.dupkeep)]; if (r) { r.keep = el.checked; renderView(); } return; }
   if (el.dataset && el.dataset.rp) { RP[el.dataset.rp] = el.dataset.rp === 'nwMonths' ? Number(el.value) : el.value; renderView(); return; }
   if (el.dataset && el.dataset.setting && S.settings) {
     const k = el.dataset.setting, v = el.type === 'checkbox' ? el.checked : Number(el.value);
