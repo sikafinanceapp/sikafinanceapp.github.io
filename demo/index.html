@@ -3806,6 +3806,7 @@ const AcctKeys = {
       if (S.isAdmin) await sb.rpc('ensure_admin_accountant');
       const { data } = await sb.rpc('my_accountant_status'); const me = Array.isArray(data) ? data[0] : data;
       if (!me || me.status !== 'approved') return;
+      S.acctName = me.display_name || '';
       let priv = S.settings.acctKey;
       if (!priv) { const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']); priv = await crypto.subtle.exportKey('jwk', kp.privateKey); await save('settings', { ...S.settings, acctKey: priv }); }
       else if (me.has_key) return;
@@ -4022,7 +4023,7 @@ function sendAuditFixes() {
     onMount: (s, close) => s.querySelector('[data-send]').onclick = async e => {
       e.target.disabled = true; const note = s.querySelector('#as-note').value.trim();
       try {
-        const packed = await HelpCode.pack({ v: 1, from: S.user.email, at: new Date().toISOString(), note, changes: list }, AUDIT.key);
+        const packed = await HelpCode.pack({ v: 1, from: S.acctName || 'Your accountant', at: new Date().toISOString(), note, changes: list }, AUDIT.key); // a name only: members never see an accountant's email
         const { error } = await sb.rpc('send_help_fixes', { p_id: AUDIT.id, p_fixes: packed }); if (error) throw error;
         Object.assign(AUDIT, { sentAt: Date.now(), sentCount: list.length, lastNote: note }); notifySika('fixes', AUDIT.id); close(); renderBanner(); toast(`${plural(list.length, 'fix', 'fixes')} sent to ${AUDIT.email}. Sika emails them to let them know.`);
       } catch (err) { s.querySelector('#as-err').textContent = helpErr(err); e.target.disabled = false; }
