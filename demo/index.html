@@ -426,18 +426,46 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .mbm th,.mbm td{white-space:nowrap}
 .mbm td:first-child,.mbm th:first-child{position:sticky;left:0;background:var(--paper);z-index:1}
 .print-h{display:none}
+body.printing .side,body.printing .tabbar,body.printing .top,body.printing #banner,body.printing .toasts,body.printing #toasts,body.printing .page-h .hstack,body.printing .pay-amt,body.printing [data-pay-all],body.printing .notice,body.printing .hero .iconbtn{display:none!important}
+body.printing{background:#fff}
+body.printing .app{display:block}
+body.printing .main{display:block}
+body.printing .view{max-width:700px!important;width:700px!important;padding:0!important;margin:0 auto!important}
+body.printing .print-h{display:block;font-size:12px;color:#444;margin:0 0 12px}
+body.printing .page-h{margin-bottom:10px}
+body.printing .dash{display:block}
+body.printing .dash>*{margin-bottom:14px}
+body.printing .dash .dash>*{margin-bottom:10px}
+body.printing .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.printing .kpi:nth-child(3){border-left:0}
+body.printing .kpi:nth-child(n+3){border-top:1px solid var(--hair)}
+body.printing .pay-panel .pay-row.more{display:flex!important}
+body.printing .pay-grid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+body.printing .pay-row{padding-top:5px!important;padding-bottom:5px!important;min-height:0!important}
+body.printing .pay-row .bub{width:28px;height:28px;font-size:15px}
+body.printing .pay-row .row-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.printing .pay-row .row-a{white-space:nowrap}
+body.printing .pay-grid>*{margin:0!important;grid-column:auto!important}
+body.printing .pay-row .row-s{display:none}
+body.printing .chartbox.round{height:170px}
+body.printing .hero{padding:20px 24px 12px}
+body.printing .hero-chart{height:96px!important}
+body.printing .kpi{padding:11px 16px}
+body.printing .kpi-v{font-size:20px;margin:3px 0 2px}
+body.printing .page-h h1{font-size:24px}
+body.printing h3{break-after:avoid;page-break-after:avoid}
+body.printing .panel,body.printing .hero,body.printing .kpis,body.printing .insight,body.printing .biz-mini{break-inside:avoid;page-break-inside:avoid;box-shadow:none!important}
+body.printing .panel.fill>.chartbox{min-height:240px;height:240px}
+body.printing a{text-decoration:none!important;color:inherit!important}
 @media print{
   @page{size:A4 portrait;margin:12mm}
   html,body{background:#fff!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .side,.tabbar,.top,#banner,.toasts,#toasts,.page-h .hstack,.pay-amt,[data-pay-all],.notice,.skip{display:none!important}
+  .side,.tabbar,.top,#banner,.toasts,#toasts{display:none!important}
   .app{display:block!important}
-  .view{padding:0!important;max-width:none!important}
-  .print-h{display:block!important;font-size:12px;color:#444;margin:0 0 10px}
-  .panel,.hero,.kpi,.insight{break-inside:avoid;box-shadow:none!important}
-  .pay-panel:not(.all) .pay-row.more{display:flex!important}
-  a{text-decoration:none!important;color:inherit!important}
+  .view{padding:0!important}
 }
+
 .pj-tx{display:flex;align-items:center;gap:10px}
 .pj-tx>.row{flex:1;min-width:0}
 .pj-tx>.link{flex:none;padding:6px 4px}
@@ -1995,6 +2023,20 @@ const go = h => { if (location.hash === '#' + h) renderView(); else location.has
 
 /* ---------- Charts ---------- */
 const charts = {};
+/* Printing and PDFs: lay the page out at paper width in one column, then redraw every chart at that size,
+   so nothing overlaps or runs off the page. Works for the Download PDF button and for the browser's own Print. */
+function enterPrint() {
+  if (document.body.classList.contains('printing')) return;
+  document.body.classList.add('printing'); void document.body.offsetHeight;
+  Object.values(charts).forEach(c => { try { c.resize(); c.update('none'); } catch {} });
+}
+function exitPrint() {
+  if (!document.body.classList.contains('printing')) return;
+  document.body.classList.remove('printing'); void document.body.offsetHeight;
+  Object.values(charts).forEach(c => { try { c.resize(); c.update('none'); } catch {} });
+}
+window.addEventListener('beforeprint', enterPrint);
+window.addEventListener('afterprint', () => setTimeout(exitPrint, 100));
 function destroyCharts() { for (const k in charts) { try { charts[k].destroy(); } catch { /* ignore */ } delete charts[k]; } }
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const privacyOn = () => document.body.classList.contains('privacy');
@@ -3179,10 +3221,8 @@ const IMPORT_ACTS = {
   'home-pdf': () => {
     if (privacyOn()) { toast('Show amounts first: tap the eye at the top, then download the PDF.', 'warn', 5000); return; }
     toast('In the print window, choose “Save as PDF”.', 'ok', 4000);
-    document.body.classList.add('printing');
-    const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done);
-    setTimeout(() => { Object.values(charts).forEach(c => { try { c.resize(); } catch {} }); window.print(); setTimeout(done, 1500); }, 350);
+    enterPrint();
+    setTimeout(() => window.print(), 400);
   },
   'rp-step': el => {
     const [f] = periodRange(), m = monthStart(addMonths(monthStart(f), Number(el.dataset.n)));
