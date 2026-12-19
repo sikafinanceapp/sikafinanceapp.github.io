@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1C2042">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/demo/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Sika">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Sika: private, encrypted personal finance. Track income, spending, cash flow, net worth and your statement of financial position in any currency.">
 <title>Sika · Your money, clearly</title>
 <meta property="og:type" content="website">
@@ -11,6 +17,7 @@
 <meta property="og:description" content="Every dollar, cedi and euro in one clear picture. Track income and spending, see your cash position and net worth. Private and encrypted.">
 <meta property="og:image" content="https://sikafinanceapp.github.io/demo/preview.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23B88A2E'/%3E%3Cpath d='M7 12.5h18M16 8.5v15M11.5 23.5h9' stroke='%231C2042' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M7 12.5l-2.6 5.5h5.2zM25 12.5l-2.6 5.5h5.2z' fill='%231C2042'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -416,6 +423,33 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .tile span:first-child{font-size:22px}
 .tile b{font-size:14px}
 .pay-panel .panel-h{flex-wrap:wrap;gap:10px 16px}
+.help-code{font:600 20px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--paper-2,#F4F5FA);border:1px dashed var(--hair);border-radius:14px;padding:14px 16px;word-break:break-all;user-select:all}
+.fix-row{cursor:pointer;align-items:flex-start;gap:10px}
+.help-row{align-items:flex-start;flex-wrap:wrap}
+.help-acts{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.stars{color:#C9921A;letter-spacing:1px}
+.acct-pick{display:grid;gap:10px;margin-top:10px}
+.acct-card{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:start;border:1px solid var(--hair);border-radius:14px;padding:12px 14px;cursor:pointer}
+.acct-card.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.acct-card input{grid-row:span 3;margin-top:3px}
+.acct-n{font-weight:650}
+.acct-r{font-size:13px;text-align:right;white-space:nowrap}
+.acct-d,.acct-b{grid-column:2 / 4;font-size:13px;color:var(--ink2)}
+.thread{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
+.msg{max-width:82%;align-self:flex-start}
+.msg.me{align-self:flex-end;text-align:right}
+.msg-b{display:inline-block;text-align:left;background:var(--paper-2,#F1F2F7);border-radius:14px;padding:9px 12px;font-size:14px}
+.msg.me .msg-b{background:var(--indigo);color:var(--on-indigo)}
+.star-pick{display:flex;gap:6px;margin:8px 0 14px}
+.star-pick button{font-size:30px;line-height:1;background:none;border:0;color:#C9921A;cursor:pointer;padding:2px}
+.fix-row input{margin-top:3px}
+.fix-list .tag{margin-right:6px}
+.audit-bar{background:var(--indigo);color:var(--on-indigo);border-color:transparent;flex-wrap:wrap;align-items:center}
+.audit-bar>span.small{flex:1 1 420px}
+.audit-bar .btn:not(.ghost){background:var(--brass);color:#1d1a10;border-color:transparent}
+.audit-bar .btn:disabled{opacity:.5}
+.audit-bar .tag{background:rgba(255,255,255,.14);color:inherit}
+.audit-bar .btn.ghost{color:inherit;border-color:rgba(255,255,255,.35)}
 .biz-cos{display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-right:8px;white-space:nowrap}
 .biz-picks.nocos .biz-cos{display:none}
 .cty.start{align-items:flex-start;text-align:left}
@@ -874,7 +908,7 @@ function reindex() {
   _learned = null; _loanInt = null; _spotted = null;
 }
 function clearState() {
-  Object.assign(S, { settings: null, accounts: [], categories: [], txns: [], rules: [], budgets: [], recurring: [], imports: [], isAdmin: false });
+  Object.assign(S, { settings: null, accounts: [], categories: [], txns: [], rules: [], budgets: [], recurring: [], imports: [], isAdmin: false, isAccountant: false });
   S.ui = { lastAcc: null, counted: false };
   reindex();
 }
@@ -1951,7 +1985,7 @@ const NAV = [
   ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['projects', 'Projects', 'flag'], ['budgets', 'Budgets', 'target'], ['recurring', 'Recurring', 'repeat'],
   ['categories', 'Categories and rules', 'tag'], ['prefs', 'Settings', 'gear'], ['security', 'Security', 'shield'],
 ];
-const navItems = () => S.isAdmin ? [...NAV, ['admin', 'Admin', 'users']] : NAV;
+const navItems = () => [...NAV, ...(S.isAccountant || S.isAdmin ? [['clients', 'Help requests', 'search']] : []), ...(S.isAdmin ? [['admin', 'Admin', 'users']] : [])];
 const VIEWS = {};
 let _after = [];
 const after = fn => _after.push(fn);
@@ -1994,6 +2028,7 @@ function renderShell() {
 function renderBanner() {
   const el = $('#banner'); if (!el) return;
   const parts = [];
+  if (AUDIT.on) parts.push(auditBanner());
   if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">${S.settings.demoEmpty ? 'You’re trying an empty Sika' : 'You’re exploring with sample data'} for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button> · <button type="button" class="link" data-act="demo-switch" data-start="${S.settings.demoEmpty ? 'sample' : 'empty'}">${S.settings.demoEmpty ? 'Load sample data' : 'Start empty'}</button>. ${S.settings.demoEmpty ? 'Add an account and a few entries to see how it works.' : 'Try anything: add, import, edit.'} ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
@@ -2004,6 +2039,7 @@ function route() {
   if (!h || /[=&]/.test(h)) return { name: 'home' };
   if (h.startsWith('account-')) return { name: 'account', arg: h.slice(8) };
   if (h.startsWith('report-')) return { name: 'reports', arg: h.slice(7) };
+  if (h.startsWith('apply-accountant')) return { name: 'apply', arg: h.slice(17) };
   return { name: h };
 }
 function renderView() {
@@ -3726,6 +3762,420 @@ function bulkProject() {
   });
 }
 
+/* ---------- Help from an accountant ----------
+   A person creates a help code. Sika encrypts a copy of their records with a fresh key that exists only inside the code,
+   and stores the scrambled copy in the database. An accountant who is given the code opens the copy in a private workspace.
+   Anything the accountant changes is sent back, encrypted with the same key, as suggested fixes, and nothing in the
+   person's own records changes until they approve each fix. Without the code nobody can read the copy: not the
+   database, not Sika's owner and not an administrator. Codes last 7 days and can be stopped at any time. */
+const HB32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function hb32enc(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += HB32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits > 0) out += HB32[(val << (5 - bits)) & 31]; return out; }
+function hb32dec(str) { let bits = 0, val = 0; const out = []; for (const ch of str) { const i = HB32.indexOf(ch); if (i < 0) throw new Error('bad code'); val = (val << 5) | i; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(out); }
+const HelpCode = {
+  make() { const idb = crypto.getRandomValues(new Uint8Array(10)); return { id: [...idb].map(x => HB32[x & 31]).join(''), key: hb32enc(crypto.getRandomValues(new Uint8Array(16))) }; },
+  format(id, key) { return (id + key).match(/.{1,4}/g).join('-'); },
+  parse(text) { const c = String(text || '').toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0').replace(/[^0-9A-Z]/g, ''); if (c.length !== 36) return null; const id = c.slice(0, 10), key = c.slice(10); try { if (hb32dec(key).length !== 16) return null; } catch { return null; } return { id, key }; },
+  link(id, key) { return `${location.origin}${location.pathname}#help-${id}${key}`; },
+  async cryptoKey(key) { return crypto.subtle.importKey('raw', hb32dec(key), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); },
+  async pack(obj, key) {
+    let bytes = TE.encode(JSON.stringify(obj)), tag = 'h1';
+    if (typeof CompressionStream !== 'undefined') { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); tag = 'h1z'; }
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.cryptoKey(key), bytes);
+    return tag + '.' + b64e(iv) + '.' + b64e(ct);
+  },
+  async unpack(str, key) {
+    const [tag, iv, ct] = String(str).split('.');
+    let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(iv) }, await this.cryptoKey(key), b64d(ct)));
+    if (tag === 'h1z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    return JSON.parse(TD.decode(bytes));
+  },
+};
+const helpCopy = async (text, what = 'Copied') => { try { await navigator.clipboard.writeText(text); toast(what); } catch { prompt('Copy this:', text); } };
+const helpErr = e => { const m = String((e && (e.message || e.details)) || e || ''); return /NOT_ACCOUNTANT/.test(m) ? 'Only approved accountants can do this.' : /CODE_NOT_FOUND/.test(m) ? 'That request doesn’t exist any more: it ended or was withdrawn.' : /NOT_AVAILABLE/.test(m) ? 'That accountant isn’t taking requests right now. Please choose someone else.' : /TOO_MANY/.test(m) ? 'You already have 5 open requests. Withdraw one before sending another.' : /OWN_REQUEST/.test(m) ? 'You can’t send a request to yourself.' : /BLOCKED/.test(m) ? 'Your accountant access has been paused by Sika’s administrator.' : /NO_KEY/.test(m) ? 'Your accountant key isn’t on this device yet. Sign out and in again, then try once more.' : /NO_SUCH_MEMBER/.test(m) ? 'No member has that email yet. They need a Sika account first.' : /function|does not exist|schema cache/i.test(m) ? 'The accountant network isn’t switched on yet: the administrator needs to run its database setup.' : m || 'Something went wrong. Try again.'; };
+
+// ----- The member asking for help (Settings) -----
+const myHelpShares = () => (S.settings && S.settings.helpShares) || [];
+const helpKeyOf = id => (myHelpShares().find(h => h.id === id) || {}).key;
+const notifySika = (type, id) => { try { if (sb && sb.functions) sb.functions.invoke('sika-notify', { body: { type, id } }).catch(() => {}); } catch { /* emails are best-effort: everything also shows inside Sika */ } };
+const stars = n => n == null ? '<span class="faint">No ratings yet</span>' : `<span class="stars" aria-label="${n} out of 5">${'★'.repeat(Math.round(n))}${'☆'.repeat(5 - Math.round(n))}</span> ${Number(n).toFixed(1)}`;
+const AcctKeys = {
+  // Approved accountants and the administrator get a key pair. The public half lets members lock a request so only that accountant can open it.
+  async ensure() {
+    if (S.mode !== 'cloud' || !S.isAccountant || AUDIT.on) return;
+    try {
+      if (S.isAdmin) await sb.rpc('ensure_admin_accountant');
+      const { data } = await sb.rpc('my_accountant_status'); const me = Array.isArray(data) ? data[0] : data;
+      if (!me || me.status !== 'approved') return;
+      let priv = S.settings.acctKey;
+      if (!priv) { const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']); priv = await crypto.subtle.exportKey('jwk', kp.privateKey); await save('settings', { ...S.settings, acctKey: priv }); }
+      else if (me.has_key) return;
+      await sb.rpc('set_my_accountant_key', { p_key: { kty: priv.kty, crv: priv.crv, x: priv.x, y: priv.y, ext: true } });
+    } catch (e) { console.warn('accountant key', e); }
+  },
+  async wrap(pubJwk, keyB32) {
+    const pub = await crypto.subtle.importKey('jwk', pubJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+    const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, eph.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    return { epk: await crypto.subtle.exportKey('jwk', eph.publicKey), iv: b64e(iv), ct: b64e(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, TE.encode(keyB32))) };
+  },
+  async unwrap(w) {
+    if (!S.settings.acctKey) throw new Error('NO_KEY');
+    const priv = await crypto.subtle.importKey('jwk', S.settings.acctKey, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+    const epk = await crypto.subtle.importKey('jwk', w.epk, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: epk }, priv, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return TD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(w.iv) }, k, b64d(w.ct)));
+  },
+};
+function helpPanel() {
+  const intro = `<p class="small muted" style="margin:4px 0 14px;max-width:74ch">Stuck with something in your records? Choose one of Sika’s accountants and send them a request. They see a private, encrypted copy of your records, find the problem and send back suggested fixes, and you talk to them only through Sika. Nothing changes until you approve each fix, and nobody else can read your records, not even Sika’s administrator.</p>`;
+  if (AUDIT.on) return `<section class="panel s12"><h3>Help from an accountant</h3><p class="small muted">Not available while you’re reviewing someone else’s records.</p></section>`;
+  if (S.mode !== 'cloud') return `<section class="panel s12"><h3>Help from an accountant</h3>${intro}<button class="btn ghost" data-act="help-demo">${ic('shield', 18)}Ask an accountant for help</button><p class="tiny faint" style="margin-top:8px">This works once you have a Sika account. In the demo, nothing leaves this device.</p></section>`;
+  after(drawHelpList);
+  return `<section class="panel s12"><div class="panel-h"><h3>Help from an accountant</h3><button class="btn sm" data-act="help-new">${ic('shield', 16)}Ask an accountant for help</button></div>${intro}<div id="help-list" class="rows"><p class="small faint">Checking your requests…</p></div>
+    <p class="tiny faint" style="margin-top:10px">Are you an accountant? <a class="link" href="#apply-accountant">Apply to help other members</a>.</p></section>`;
+}
+async function drawHelpList() {
+  const box = $('#help-list'); if (!box) return;
+  let rows = [];
+  try { const { data, error } = await sb.rpc('my_help_requests'); if (error) throw error; rows = data || []; }
+  catch (e) { box.innerHTML = `<p class="small" style="color:var(--neg)">${esc(helpErr(e))}</p>`; return; }
+  const mine = new Set(myHelpShares().map(h => h.id)); rows = rows.filter(r => mine.has(r.id));
+  if (!rows.length) { box.innerHTML = '<p class="small faint">You haven’t asked for help yet.</p>'; return; }
+  const now = Date.now();
+  box.innerHTML = rows.map(r => {
+    const ended = new Date(r.expires_at) < new Date(), waitH = (now - new Date(r.created_at)) / 36e5, ignored = !ended && !r.opened_at && waitH > 48;
+    const status = ended ? 'Ended' : r.fixes_at ? '<b class="pos">Fixes waiting for you</b>' : r.opened_at ? `Opened ${fmtStamp(r.opened_at)}` : `Sent ${fmtStamp(r.created_at)}, not opened yet`;
+    return `<div class="row help-row" style="cursor:default"><span class="bub" style="--c:#3B5BDB">${ic(r.accountant_is_admin ? 'users' : 'shield', 18)}</span><span class="row-m"><span class="row-t">${esc(r.accountant_name)}${r.accountant_is_admin ? ' <span class="tag brass">Administrator</span>' : ''}</span><span class="row-s">${status}${r.messages ? ` · ${plural(Number(r.messages), 'message')}` : ''}${ended ? '' : ` · ends ${fmtDate(r.expires_at.slice(0, 10))}`}${r.my_stars ? ` · you rated ${'★'.repeat(r.my_stars)}` : ''}</span>${ignored ? '<span class="row-s" style="color:var(--warn)">No reply after two days? Send it to another accountant or to Sika’s administrator.</span>' : ''}</span>
+      <span class="hstack help-acts">${!ended && r.fixes_at ? `<button class="btn sm" data-act="help-review" data-id="${r.id}">Review fixes</button>` : ''}${!ended ? `<button class="btn sm ghost" data-act="help-thread" data-id="${r.id}" data-role="owner">Messages${r.messages ? ` (${r.messages})` : ''}</button>` : ''}<button class="btn sm ghost" data-act="help-rate" data-id="${r.id}" data-name="${esc(r.accountant_name)}">${r.my_stars ? 'Change rating' : 'Rate'}</button>${!ended && !r.fixes_at ? `<button class="btn sm ghost" data-act="help-move" data-id="${r.id}">Send to someone else</button>` : ''}<button class="btn sm ghost" data-act="help-stop" data-id="${r.id}">${ended ? 'Remove' : 'Withdraw'}</button></span></div>`;
+  }).join('');
+}
+async function newHelpRequest(prefill = {}) {
+  let list = [];
+  try { const { data, error } = await sb.rpc('accountant_directory'); if (error) throw error; list = (data || []).filter(a => a.user_id !== prefill.skip); }
+  catch (e) { toast(helpErr(e), 'err', 6000); return; }
+  if (!list.length) { await ask('No accountants available yet', 'Sika doesn’t have accountants ready to take requests right now. Please try again later.', { ok: 'OK', cancel: 'Close' }); return; }
+  openModal(`${sheetHead('Ask an accountant for help')}<div class="sheet-b">
+    <p class="small muted">Choose who to send your request to. You’ll only ever talk to them through Sika: they won’t see your email address and you won’t see theirs.</p>
+    <div class="acct-pick">${list.map((a, i) => `<label class="acct-card ${i === 0 ? 'on' : ''}"><input type="radio" name="acct" value="${a.user_id}" ${i === 0 ? 'checked' : ''}><span class="acct-n">${esc(a.display_name || 'Accountant')}${a.is_admin ? ' <span class="tag brass">Administrator</span>' : ''}</span><span class="acct-d">${esc([a.designation, a.location].filter(Boolean).join(' · '))}</span><span class="acct-r">${stars(a.stars)}${a.reviews ? ` <span class="faint">(${a.reviews})</span>` : ''}</span>${a.bio ? `<span class="acct-b">${esc(a.bio)}</span>` : ''}</label>`).join('')}</div>
+    <label class="field" style="margin-top:14px"><span>What do you need help with?</span><textarea id="hn-note" rows="3" maxlength="500" placeholder="For example: my TD balance doesn’t match the bank">${esc(prefill.note || '')}</textarea><small>Sent with an encrypted copy of your records as they are now. Only this accountant can open it, for 14 days.</small></label>
+    <p class="err" id="hn-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-make>Send request</button></div>`, {
+    onMount: (s, close) => {
+      s.addEventListener('change', e => { if (e.target.name === 'acct') s.querySelectorAll('.acct-card').forEach(c => c.classList.toggle('on', c.contains(e.target))); });
+      s.querySelector('[data-make]').onclick = async e => {
+        const pick = s.querySelector('[name=acct]:checked'), a = list.find(x => x.user_id === (pick && pick.value)); if (!a) return;
+        e.target.disabled = true; const done = busy('Encrypting a copy of your records…');
+        try {
+          const { id, key } = HelpCode.make(), note = s.querySelector('#hn-note').value.trim();
+          const snap = { ...JSON.parse(backupJSON()), help: { note, owner: S.settings.name || '', createdAt: new Date().toISOString() } };
+          delete snap.settings.helpShares; delete snap.settings.acctKey;
+          const { error } = await sb.rpc('send_help_request', { p_id: id, p_accountant: a.user_id, p_wrapped: await AcctKeys.wrap(a.public_key, key), p_snapshot: await HelpCode.pack(snap, key), p_owner_name: (S.settings.name || '').split(' ')[0] });
+          if (error) throw error;
+          await save('settings', { ...S.settings, helpShares: [...myHelpShares(), { id, key, note, to: a.display_name, createdAt: Date.now() }].slice(-20) });
+          notifySika('request', id); close(); toast(`Request sent to ${a.display_name}. You’ll get an email when they reply.`, 'ok', 5000); renderView();
+        } catch (err) { s.querySelector('#hn-err').textContent = helpErr(err); e.target.disabled = false; }
+        finally { done(); }
+      };
+    },
+  });
+}
+async function openThread(id, key, role, title) {
+  const load = async () => { const { data, error } = await sb.rpc('help_messages_for', { p_id: id }); if (error) throw error; return Promise.all((data || []).map(async m => ({ ...m, text: await HelpCode.unpack(m.body, key).then(x => x.t, () => '(couldn’t be unlocked)') }))); };
+  let msgs; try { msgs = await load(); } catch (e) { toast(helpErr(e), 'err'); return; }
+  const draw = s => { const box = s.querySelector('.thread'); box.innerHTML = msgs.length ? msgs.map(m => `<div class="msg ${m.mine ? 'me' : ''}"><div class="msg-b">${esc(m.text).replace(/\n/g, '<br>')}</div><div class="tiny faint">${m.mine ? 'You' : m.from_accountant ? 'Accountant' : 'Member'} · ${fmtStamp(m.created_at)}</div></div>`).join('') : '<p class="small faint">No messages yet. Messages stay inside Sika and are encrypted, so only the two of you can read them.</p>'; box.scrollTop = box.scrollHeight; };
+  openModal(`${sheetHead(title || 'Messages')}<div class="sheet-b"><div class="thread"></div>
+    <label class="field" style="margin-top:10px"><span>Your message</span><textarea id="th-msg" rows="3" maxlength="2000" placeholder="Write your message"></textarea><small>Please don’t share phone numbers, emails or other contact details. Keep everything inside Sika.</small></label><p class="err" id="th-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-send>Send message</button></div>`, {
+    onMount: (s) => {
+      draw(s);
+      s.querySelector('[data-send]').onclick = async e => {
+        const t = s.querySelector('#th-msg').value.trim(); if (!t) return;
+        if (/[\w.+-]+@[\w-]+\.[\w.]+|(\+?\d[\d\s().-]{7,}\d)/.test(t)) { s.querySelector('#th-err').textContent = 'To keep everyone safe, messages can’t include email addresses or phone numbers. Keep the conversation inside Sika.'; return; }
+        e.target.disabled = true;
+        try { const { error } = await sb.rpc('post_help_message', { p_id: id, p_body: await HelpCode.pack({ t }, key) }); if (error) throw error; notifySika('message', id); s.querySelector('#th-msg').value = ''; msgs = await load(); draw(s); s.querySelector('#th-err').textContent = ''; }
+        catch (err) { s.querySelector('#th-err').textContent = helpErr(err); }
+        finally { e.target.disabled = false; }
+      };
+    },
+  });
+}
+function rateAccountant(id, name) {
+  let n = 0;
+  openModal(`${sheetHead(`Rate ${name}`)}<div class="sheet-b">
+    <p class="small muted">How did ${esc(name)} handle your request? Sika’s administrator reads every rating and can remove accountants who don’t respond or behave unprofessionally. ${esc(name)} sees only the stars, not your comment.</p>
+    <div class="star-pick" role="radiogroup" aria-label="Stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" aria-label="${i} star${i > 1 ? 's' : ''}">☆</button>`).join('')}</div>
+    <label class="field"><span>What happened? (for the administrator)</span><textarea id="rt-c" rows="3" maxlength="1500" placeholder="For example: no reply after three days, or very helpful and clear"></textarea></label><p class="err" id="rt-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-sendrate>Send rating</button></div>`, {
+    onMount: (s, close) => {
+      const paint = () => s.querySelectorAll('[data-star]').forEach(b => { b.textContent = Number(b.dataset.star) <= n ? '★' : '☆'; b.classList.toggle('on', Number(b.dataset.star) <= n); });
+      s.querySelectorAll('[data-star]').forEach(b => b.onclick = () => { n = Number(b.dataset.star); paint(); });
+      s.querySelector('[data-sendrate]').onclick = async () => {
+        if (!n) { s.querySelector('#rt-err').textContent = 'Choose from 1 to 5 stars.'; return; }
+        const { error } = await sb.rpc('rate_accountant', { p_id: id, p_stars: n, p_comment: s.querySelector('#rt-c').value.trim() });
+        if (error) { s.querySelector('#rt-err').textContent = helpErr(error); return; }
+        notifySika('review', id); close(); toast('Thank you. Your rating was sent to the administrator.'); renderView();
+      };
+    },
+  });
+}
+
+function describeChange(c) {
+  const d = c.data || c.before || {};
+  if (c.kind === 'txn') {
+    const A = ACC.get(d.accountId), what = `${d.payee || d.raw || 'Transaction'}, ${moneyTxt(Number(d.amount) || 0, A ? A.currency : base())} on ${fmtDate(d.date)}${A ? ` (${A.name})` : ''}`;
+    if (c.op !== 'change') return [c.op === 'delete' ? 'Delete' : 'Add', what];
+    const b = c.before, n = c.data, diffs = [];
+    if (b.date !== n.date) diffs.push(`date ${fmtDate(b.date)} → ${fmtDate(n.date)}`);
+    if (Number(b.amount) !== Number(n.amount)) diffs.push(`amount ${moneyTxt(Number(b.amount))} → ${moneyTxt(Number(n.amount))}`);
+    if (b.type !== n.type || (b.equity || '') !== (n.equity || '')) diffs.push(`type ${b.equity || b.type} → ${n.equity || n.type}`);
+    if ((b.categoryId || '') !== (n.categoryId || '')) diffs.push(`category ${catOf(b.categoryId).name} → ${catOf(n.categoryId).name}`);
+    if (b.accountId !== n.accountId || (b.toAccountId || '') !== (n.toAccountId || '')) diffs.push(`account ${(ACC.get(b.accountId) || {}).name || '?'}${b.toAccountId ? ' → ' + ((ACC.get(b.toAccountId) || {}).name || '?') : ''} becomes ${(ACC.get(n.accountId) || {}).name || '?'}${n.toAccountId ? ' → ' + ((ACC.get(n.toAccountId) || {}).name || '?') : ''}`);
+    if ((b.payee || '') !== (n.payee || '')) diffs.push(`payee “${b.payee || ''}” → “${n.payee || ''}”`);
+    if ((b.note || '') !== (n.note || '')) diffs.push('note');
+    if ((b.projectId || '') !== (n.projectId || '')) diffs.push('project');
+    if (JSON.stringify(b.splits || null) !== JSON.stringify(n.splits || null)) diffs.push('split');
+    return ['Change', what + (diffs.length ? `: ${diffs.join(', ')}` : '')];
+  }
+  const label = { account: 'Account', category: 'Category', rule: 'Rule', budget: 'Budget', recurring: 'Recurring item', settings: 'Settings', import: 'Import record' }[c.kind] || c.kind;
+  const name = d.name || d.text || (c.kind === 'budget' ? catOf(d.categoryId).name : '');
+  return [c.op === 'delete' ? 'Delete' : c.op === 'add' ? 'Add' : 'Change', `${label}${name ? ` “${name}”` : ''}${c.kind === 'account' && c.op === 'change' && Number(c.before.opening) !== Number(c.data.opening) ? `: opening balance ${moneyTxt(Number(c.before.opening))} → ${moneyTxt(Number(c.data.opening))}` : ''}`];
+}
+const currentOf = c => c.kind === 'settings' ? S.settings : (S[COLL[c.kind]] || []).find(o => o.id === c.id);
+const sameRec = (a, b) => JSON.stringify({ ...(a || {}), updatedAt: 0 }) === JSON.stringify({ ...(b || {}), updatedAt: 0 });
+async function reviewHelpFixes(id) {
+  const h = myHelpShares().find(x => x.id === id); if (!h) return;
+  let pack;
+  try { const { data, error } = await sb.from('help_shares').select('fixes,fixes_at').eq('id', id).single(); if (error) throw error; if (!data.fixes) { toast('No fixes are waiting.'); return; } pack = await HelpCode.unpack(data.fixes, h.key); }
+  catch (e) { toast(helpErr(e), 'err', 6000); return; }
+  const list = pack.changes || [];
+  openModal(`${sheetHead(`${plural(list.length, 'suggested fix', 'suggested fixes')} from your accountant`)}<div class="sheet-b">
+    ${pack.note ? `<div class="notice info small" style="margin-bottom:12px">${ic('flag', 18)}<span><b>${esc(pack.from || 'Your accountant')}:</b> ${esc(pack.note)}</span></div>` : `<p class="small muted">From ${esc(pack.from || 'your accountant')}.</p>`}
+    <p class="small muted">Untick anything you don’t want. Only the ticked fixes change your records.</p>
+    <div class="rows fix-list">${list.map((c, i) => { const [verb, text] = describeChange(c), cur = currentOf(c), moved = c.op !== 'add' && !sameRec(cur, c.before);
+      return `<label class="row fix-row"><input type="checkbox" data-fix="${i}" checked><span class="row-m"><span class="row-t"><span class="tag ${verb === 'Delete' ? 'neg' : verb === 'Add' ? 'pos' : 'warn'}">${verb}</span> ${esc(text)}</span>${moved ? '<span class="row-s" style="color:var(--warn)">You’ve changed this since you shared your records. Applying the fix replaces your change.</span>' : ''}</span></label>`; }).join('')}</div></div>
+    <div class="sheet-f"><button class="btn quiet left" data-decline>Decline all</button><button class="btn" data-apply>Apply ticked fixes</button></div>`, {
+    onMount: (s, close) => {
+      const clear = () => sb.from('help_shares').update({ fixes: null, fixes_at: null }).eq('id', id);
+      s.querySelector('[data-decline]').onclick = async () => { if (!(await ask('Decline all the fixes?', 'Your records stay exactly as they are.', { ok: 'Decline all' }))) return; close(); await clear(); toast('Fixes declined'); renderView(); };
+      s.querySelector('[data-apply]').onclick = async e => {
+        const picked = [...s.querySelectorAll('[data-fix]:checked')].map(x => list[Number(x.dataset.fix)]); if (!picked.length) { toast('Tick at least one fix, or decline them all.'); return; }
+        e.target.disabled = true; const done = busy('Applying the fixes…');
+        try {
+          for (const k of ['settings', 'account', 'category', 'rule', 'budget', 'recurring', 'import', 'txn']) {
+            const ch = picked.filter(c => c.kind === k);
+            const saves = ch.filter(c => c.op !== 'delete').map(c => c.data), dels = ch.filter(c => c.op === 'delete').map(c => c.id);
+            if (k === 'settings') { if (saves.length) await save('settings', { ...saves[saves.length - 1], helpShares: myHelpShares() }); continue; }
+            if (saves.length) await save(k, saves);
+            if (dels.length) await drop(k, dels);
+          }
+          await clear(); close(); toast(`${plural(picked.length, 'fix', 'fixes')} applied`); renderView();
+        } finally { done(); }
+      };
+    },
+  });
+}
+
+// ----- The accountant -----
+const AUDIT = { on: false };
+let HELP_PREFILL = '';
+const AuditStore = {
+  async load() { return []; },
+  async put(list) { for (const r of list) auditNote(r.kind, r.id, r.data); renderBanner(); },
+  async remove(ids) { for (const id of ids) auditNote(null, id, null); renderBanner(); },
+  async log() {},
+};
+function auditNote(kind, id, data) {
+  kind = kind || AUDIT.kinds.get(id); AUDIT.kinds.set(id, kind);
+  const was = AUDIT.orig.get(id);
+  if (data == null) { if (was) AUDIT.changes.set(id, { op: 'delete', kind, id, before: was }); else AUDIT.changes.delete(id); return; }
+  const copy = JSON.parse(JSON.stringify(data));
+  const quiet = o => kind === 'settings' ? { ...o, theme: 0, privacyDefault: 0, autoLock: 0, importProfiles: 0, spotOff: 0, updatedAt: 0 } : o;
+  if (was && sameRec(quiet(was), quiet(copy))) { AUDIT.changes.delete(id); return; }
+  AUDIT.changes.set(id, { op: was ? 'change' : 'add', kind, id, data: copy, before: was || null });
+}
+function enterAudit({ id, key, email, expires, snap }) {
+  const keep = ['settings', 'accounts', 'categories', 'txns', 'rules', 'budgets', 'recurring', 'imports', 'isAdmin', 'isAccountant', 'ui'];
+  const own = Object.fromEntries(keep.map(k => [k, S[k]]));
+  Object.assign(AUDIT, { on: true, id, key, email, expires, note: (snap.help || {}).note || '', owner: (snap.help || {}).owner || '', own, ownBackend: Backend, changes: new Map(), orig: new Map(), kinds: new Map(), sentAt: null, sentCount: 0 });
+  const put = (kind, list) => (list || []).forEach(o => { AUDIT.orig.set(o.id, JSON.parse(JSON.stringify(o))); AUDIT.kinds.set(o.id, kind); });
+  put('settings', [snap.settings]); for (const [k, coll] of Object.entries(COLL)) put(k, snap[coll]);
+  Object.assign(S, { settings: JSON.parse(JSON.stringify(snap.settings)), accounts: snap.accounts || [], categories: snap.categories || [], txns: snap.txns || [], rules: snap.rules || [], budgets: snap.budgets || [], recurring: snap.recurring || [], imports: snap.imports || [], ui: { lastAcc: null, counted: true } });
+  Backend = AuditStore; reindex(); renderShell(); location.hash = '#home'; renderView();
+  toast(`Opened ${email}’s records. Changes you make become suggested fixes.`, 'ok', 5000);
+}
+function closeAudit() {
+  Object.assign(S, AUDIT.own); Backend = AUDIT.ownBackend; AUDIT.on = false; reindex(); renderShell(); location.hash = '#clients'; renderView();
+}
+function auditBanner() {
+  const n = AUDIT.changes.size;
+  return `<div class="notice audit-bar" style="margin-bottom:10px">${ic('shield', 18)}<span class="small">You’re reviewing <b>${esc(AUDIT.email)}</b>’s records. This is a private copy: what you change becomes <b>suggested fixes</b>, which they approve before anything changes for them.${AUDIT.note ? ` Their note: “${esc(AUDIT.note)}”` : ''}</span>
+    <span class="hstack" style="gap:6px;margin-left:auto"><span class="tag ${n ? 'warn' : ''}">${plural(n, 'change')}${AUDIT.sentAt && n === AUDIT.sentCount ? ', sent' : ''}</span><button class="btn sm ghost" data-act="audit-thread">Messages</button><button class="btn sm" data-act="audit-send" ${n ? '' : 'disabled'}>Send fixes</button><button class="btn sm ghost" data-act="audit-close">Close</button></span></div>`;
+}
+function sendAuditFixes() {
+  const list = [...AUDIT.changes.values()];
+  openModal(`${sheetHead(`Send ${plural(list.length, 'fix', 'fixes')} to ${AUDIT.email}`)}<div class="sheet-b">
+    <div class="rows fix-list">${list.map(c => { const [verb, text] = describeChange(c); return `<div class="row" style="cursor:default"><span class="row-m"><span class="row-t"><span class="tag ${verb === 'Delete' ? 'neg' : verb === 'Add' ? 'pos' : 'warn'}">${verb}</span> ${esc(text)}</span></span></div>`; }).join('')}</div>
+    <label class="field" style="margin-top:12px"><span>Note for them</span><textarea id="as-note" rows="3" maxlength="1000" placeholder="For example: the $54.40 gap was four Visa charges imported into chequing by mistake. These fixes remove them.">${esc(AUDIT.lastNote || '')}</textarea></label>
+    <p class="small muted">They see each fix and choose which to apply. Sending again replaces what you sent before.</p><p class="err" id="as-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-send>Send fixes</button></div>`, {
+    onMount: (s, close) => s.querySelector('[data-send]').onclick = async e => {
+      e.target.disabled = true; const note = s.querySelector('#as-note').value.trim();
+      try {
+        const packed = await HelpCode.pack({ v: 1, from: S.user.email, at: new Date().toISOString(), note, changes: list }, AUDIT.key);
+        const { error } = await sb.rpc('send_help_fixes', { p_id: AUDIT.id, p_fixes: packed }); if (error) throw error;
+        Object.assign(AUDIT, { sentAt: Date.now(), sentCount: list.length, lastNote: note }); notifySika('fixes', AUDIT.id); close(); renderBanner(); toast(`${plural(list.length, 'fix', 'fixes')} sent to ${AUDIT.email}. Sika emails them to let them know.`);
+      } catch (err) { s.querySelector('#as-err').textContent = helpErr(err); e.target.disabled = false; }
+    },
+  });
+}
+// ----- Accountants: their requests, and applying to become one -----
+let ACCT_ROWS = [];
+VIEWS.clients = () => {
+  if (!S.isAccountant) return VIEWS.apply('');
+  after(async () => {
+    const box = $('#hc-list'); if (!box) return;
+    try {
+      const { data, error } = await sb.rpc('accountant_requests'); if (error) throw error; ACCT_ROWS = data || [];
+      box.innerHTML = ACCT_ROWS.length ? ACCT_ROWS.map(r => { const ended = new Date(r.expires_at) < new Date(), fresh = !r.opened_at && !ended;
+        return `<div class="row help-row" style="cursor:default"><span class="bub" style="--c:${fresh ? '#B7791F' : '#3B5BDB'}">${ic('users', 18)}</span><span class="row-m"><span class="row-t">${esc(r.owner_name || 'A Sika member')}${fresh ? ' <span class="tag warn">New</span>' : ''}</span><span class="row-s">Sent ${fmtStamp(r.created_at)}${r.opened_at ? `, opened ${fmtStamp(r.opened_at)}` : ''}${r.fixes_at ? `, fixes sent ${fmtStamp(r.fixes_at)}` : ''}${Number(r.messages) ? ` · ${plural(Number(r.messages), 'message')}` : ''} · ${ended ? 'ended' : `open until ${fmtDate(r.expires_at.slice(0, 10))}`}</span></span>
+          ${ended ? '' : `<span class="hstack help-acts"><button class="btn sm" data-act="help-open" data-id="${r.id}">${ic('shield', 16)}Open their records</button><button class="btn sm ghost" data-act="help-thread" data-id="${r.id}" data-role="accountant">Messages${Number(r.messages) ? ` (${r.messages})` : ''}</button></span>`}</div>`; }).join('')
+        : emptyBox('No requests yet', 'When a member chooses you, their request appears here and Sika emails you.');
+    } catch (e) { box.innerHTML = `<p class="small" style="color:var(--neg)">${esc(helpErr(e))}</p>`; }
+  });
+  return `<div class="page-h"><div><h1>Help requests</h1><p class="muted" style="max-width:72ch">Members who chose you for help. Open a request to see a private, encrypted copy of their records. What you change is sent back as suggested fixes, and nothing changes for them until they approve. Talk to members only through Sika’s messages.</p></div></div>
+    <div class="panel"><div class="rows" id="hc-list"><p class="small faint">Loading…</p></div></div>
+    <p class="small faint" style="margin-top:12px">Members rate every request. Reply within two days, keep all contact inside Sika and treat every record as confidential.</p>`;
+};
+VIEWS.apply = (code = '') => {
+  const head = `<div class="page-h"><div><h1>Become a Sika accountant</h1><p class="muted" style="max-width:72ch">Help Sika members put their records right. Members choose you from Sika’s list of approved accountants, see your name, designation and rating, and talk to you only through Sika.</p></div></div>`;
+  if (S.mode !== 'cloud') return head + `<div class="panel">${emptyBox('Sign in to apply', 'You need your own Sika account first. Every accountant on Sika is also a member.')}</div>`;
+  after(async () => {
+    const box = $('#ap-box'); if (!box) return;
+    let me = null; try { const { data } = await sb.rpc('my_accountant_status'); me = Array.isArray(data) ? data[0] : data; } catch { /* not set up yet */ }
+    if (me && me.status === 'approved') { box.innerHTML = `<div class="notice info">${ic('check', 18)}<span>You’re an approved accountant. <a class="link" href="#clients">Open your help requests</a>.</span></div>`; return; }
+    if (me && me.status === 'pending') { box.innerHTML = `<div class="notice info">${ic('flag', 18)}<span><b>Your application is in.</b> Sika’s administrator will email you to check your qualifications before approving you. You can update your details below in the meantime.</span></div>` + applyForm(me, code); return; }
+    if (me && me.status === 'blocked') { box.innerHTML = `<div class="notice">${ic('flag', 18)}<span>Your accountant access has been paused by Sika’s administrator. Your own records aren’t affected.</span></div>`; return; }
+    box.innerHTML = (me && me.status === 'declined' ? `<div class="notice small">${ic('flag', 18)}<span>Your last application wasn’t approved. You can apply again with updated details.</span></div>` : '') + applyForm(me || {}, code);
+  });
+  return head + `<div id="ap-box"><p class="small faint">Loading…</p></div>`;
+};
+function applyForm(me, code) {
+  return `<div class="panel" style="max-width:720px">${code ? `<div class="notice info small" style="margin-bottom:14px">${ic('check', 18)}<span>You were invited by Sika’s administrator. Once you submit, you’re approved straight away.</span></div>` : ''}
+    <label class="field"><span>Name members will see</span><input id="ap-name" maxlength="80" value="${esc(me.display_name || S.settings.name || '')}" placeholder="For example: Kwame Mensah, CPA"></label>
+    <label class="field"><span>Professional designation</span><input id="ap-des" maxlength="120" value="${esc(me.designation || '')}" placeholder="For example: CPA, Chartered Accountant (ICAG), ACCA"></label>
+    <label class="field"><span>Where you’re based</span><input id="ap-loc" maxlength="80" value="${esc(me.location || '')}" placeholder="For example: Waterloo, Canada"></label>
+    <label class="field"><span>About you</span><textarea id="ap-bio" rows="4" maxlength="600" placeholder="Your experience, what you help with and the languages you speak">${esc(me.bio || '')}</textarea></label>
+    <label class="check" style="margin:6px 0 14px"><input type="checkbox" id="ap-ok"> <span>I’ll keep all contact with members inside Sika, reply within two days, and treat every member’s records as confidential.</span></label>
+    <p class="err" id="ap-err"></p><button class="btn" data-act="apply-send" data-code="${esc(code)}">${code ? 'Join as an accountant' : 'Send application'}</button>
+    <p class="tiny faint" style="margin-top:10px">Your email address stays private. Only Sika’s administrator sees it, to contact you about your application.</p></div>`;
+}
+
+// ----- Administrator: accountants, applications, invites, ratings and requests -----
+async function loadAdminHelp() {
+  const box = $('#adm-help'); if (!box) return;
+  let accs, invites, reviews, shares;
+  try {
+    if (S.mode === 'demo') ({ accs, invites, reviews, shares } = demoHelpAdmin());
+    else { const r = await Promise.all(['admin_accountants', 'admin_accountant_invites', 'admin_reviews', 'admin_help_shares'].map(f => sb.rpc(f))); for (const x of r) if (x.error) throw x.error; [accs, invites, reviews, shares] = r.map(x => x.data || []); }
+  } catch (e) { box.innerHTML = `<div class="notice small s12">${ic('flag', 18)}<span>The accountant network needs its database setup: run <b>accountant-network.sql</b> in Supabase. ${esc(helpErr(e))}</span></div>`; return; }
+  const by = st => accs.filter(a => a.status === st), app = location.origin + location.pathname;
+  const card = (a, acts) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-m"><span class="row-t">${esc(a.display_name || '(no name)')} <span class="faint small">${esc(a.u_email || '')}</span></span><span class="row-s">${esc([a.designation, a.location].filter(Boolean).join(' · '))}${a.applied_at ? ` · applied ${fmtStamp(a.applied_at)}` : ''}</span>${a.bio ? `<span class="row-s">${esc(a.bio)}</span>` : ''}${a.status === 'approved' ? `<span class="row-s">${stars(a.stars)}${Number(a.reviews) ? ` (${a.reviews})` : ''} · ${plural(Number(a.requests || 0), 'request')}${Number(a.open_requests) ? `, <b style="color:var(--warn)">${a.open_requests} waiting to be opened</b>` : ''}${a.has_key ? '' : ' · <span class="faint">ready once they next sign in</span>'}</span>` : ''}</span><span class="hstack help-acts">${acts}</span></div>`;
+  const btn = (id, st, label, cls = 'ghost') => `<button class="btn sm ${cls}" data-act="adm-acc-set" data-id="${id}" data-st="${st}">${label}</button>`;
+  box.innerHTML = `<section class="panel s12"><div class="panel-h"><h3>Accountants</h3><span class="hstack"><button class="btn sm ghost" data-act="adm-acc-general" data-link="${esc(app + '#apply-accountant')}">${ic('copy', 16)}Copy general application link</button></span></div>
+      <p class="small muted" style="margin:4px 0 12px;max-width:80ch">Anyone with a Sika account can apply with the general link. Email applicants to check their qualifications, then approve or decline them here. People you invite are approved as soon as they join. You double as an accountant, so members can always choose you. Nobody, including you, can read a member’s records unless that member sends them a request.</p>
+      ${by('pending').length ? `<h4 style="margin:6px 0">Waiting for your approval</h4><div class="rows">${by('pending').map(a => card(a, btn(a.user_id, 'approved', 'Approve', '') + btn(a.user_id, 'declined', 'Decline'))).join('')}</div>` : ''}
+      <h4 style="margin:14px 0 6px">Approved</h4><div class="rows">${by('approved').map(a => card(a, btn(a.user_id, 'blocked', 'Block') + btn(a.user_id, 'removed', 'Remove'))).join('') || '<p class="small faint">None yet.</p>'}</div>
+      ${by('blocked').length || by('declined').length ? `<h4 style="margin:14px 0 6px">Blocked or declined</h4><div class="rows">${[...by('blocked'), ...by('declined')].map(a => card(a, `<span class="tag">${a.status === 'blocked' ? 'Blocked' : 'Declined'}</span>` + btn(a.user_id, 'approved', a.status === 'blocked' ? 'Unblock' : 'Approve') + btn(a.user_id, 'removed', 'Remove'))).join('')}</div>` : ''}
+      <h4 style="margin:16px 0 6px">Invite someone you’ve chosen</h4>
+      <div class="hstack" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:200px;margin:0"><span>Their email (optional)</span><input id="ai-email" type="email" placeholder="Locks the link to this email"></label><label class="field" style="flex:1;min-width:160px;margin:0"><span>Note (optional)</span><input id="ai-note" placeholder="For example: CPA referred by Efua"></label><button class="btn sm" data-act="adm-acc-invite">Create invite link</button></div>
+      ${invites.length ? `<div class="tablewrap" style="margin-top:10px"><table class="mini"><thead><tr><th>Invite</th><th>For</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><code>${esc(i.code)}</code><div class="tiny faint">${fmtStamp(i.created_at)}</div></td><td>${esc(i.email || i.note || 'Anyone with the link')}</td><td>${i.used_at ? `<span class="tag pos">Joined</span> <span class="tiny faint">${esc(i.used_email || '')}</span>` : new Date(i.expires_at) < new Date() ? '<span class="tag">Expired</span>' : '<span class="tag warn">Not used yet</span>'}</td><td>${!i.used_at ? `<button class="btn sm ghost" data-act="adm-acc-copy" data-link="${esc(app + '#apply-accountant-' + i.code)}">Copy link</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>
+    <section class="panel s6"><h3>Ratings from members</h3><p class="small muted" style="margin:4px 0 12px">Every rating, with the comment only you can see. Block or remove accountants who ignore members or act unprofessionally.</p>
+      ${reviews.length ? `<div class="rows">${reviews.map(r => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-m"><span class="row-t">${stars(r.stars)} <span class="small">for ${esc(r.accountant_name || '')}</span></span>${r.comment ? `<span class="row-s">“${esc(r.comment)}”</span>` : ''}<span class="row-s faint">${esc(r.reviewer_email || '')} · ${fmtStamp(r.created_at)}</span></span></div>`).join('')}</div>` : '<p class="small faint">No ratings yet.</p>'}</section>
+    <section class="panel s6"><h3>Help requests</h3><p class="small muted" style="margin:4px 0 12px">Who asked whom, and when. You never see the records or the messages, which are encrypted for the member and their accountant only.</p>
+      ${shares.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Member</th><th>Accountant</th><th>Status</th><th></th></tr></thead><tbody>${shares.map(s => { const live = new Date(s.expires_at) > new Date(); return `<tr><td>${esc(s.owner_email || '')}<div class="tiny faint">${fmtStamp(s.created_at)}</div></td><td>${esc(s.accountant_name || '')}</td><td>${!live ? '<span class="tag">Ended</span>' : s.fixes_at ? '<span class="tag pos">Fixes sent</span>' : s.opened_at ? '<span class="tag">Opened</span>' : '<span class="tag warn">Not opened</span>'}${Number(s.messages) ? `<div class="tiny faint">${plural(Number(s.messages), 'message')}</div>` : ''}</td><td>${live ? `<button class="btn sm ghost" data-act="adm-help-stop" data-id="${esc(s.id)}">Stop</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="small faint">No requests yet.</p>'}</section>`;
+}
+function demoHelpAdmin() {
+  const t = Date.now(), d = n => new Date(t + n * 864e5).toISOString();
+  return {
+    accs: [
+      { user_id: 'a1', u_email: 'yaw.boateng@example.com', status: 'pending', display_name: 'Yaw Boateng', designation: 'Chartered Accountant (ICAG)', location: 'Accra, Ghana', bio: 'Ten years in audit. Helps small businesses and families with bookkeeping.', applied_at: d(-1) },
+      { user_id: 'a2', u_email: 'efua.m@example.com', status: 'approved', display_name: 'Efua Mensah, CPA', designation: 'CPA', location: 'Kitchener, Canada', applied_at: d(-30), stars: 4.8, reviews: 12, requests: 15, open_requests: 0, has_key: true },
+      { user_id: 'a3', u_email: 'you@example.com', status: 'approved', display_name: 'Sika administrator', designation: 'Runs Sika and helps when an accountant can’t', applied_at: d(-150), stars: 5, reviews: 3, requests: 4, open_requests: 1, has_key: true },
+      { user_id: 'a4', u_email: 'k.slow@example.com', status: 'approved', display_name: 'Kofi Asare', designation: 'ACCA', location: 'Toronto, Canada', applied_at: d(-60), stars: 2.1, reviews: 7, requests: 9, open_requests: 3, has_key: true },
+    ],
+    invites: [{ code: 'Q7MX2KD9RTHA', email: 'akosua.d@example.com', note: '', created_at: d(-3), expires_at: d(27), used_at: null }],
+    reviews: [
+      { accountant_name: 'Kofi Asare', reviewer_email: 'kwesi.b@example.com', stars: 1, comment: 'No reply after four days, so I sent my request to the administrator instead.', created_at: d(-2) },
+      { accountant_name: 'Efua Mensah, CPA', reviewer_email: 'ama.owusu@example.com', stars: 5, comment: 'Found the duplicate charges in an hour and explained everything clearly.', created_at: d(-5) },
+    ],
+    shares: [{ id: 'K7Q2M9XD4R', owner_email: 'ama.owusu@example.com', accountant_name: 'Efua Mensah, CPA', created_at: d(-2), opened_at: d(-1.8), expires_at: d(12), fixes_at: d(-1), messages: 4 }, { id: 'P3TW8NZ6HC', owner_email: 'kwesi.b@example.com', accountant_name: 'Sika administrator', created_at: d(-0.4), opened_at: null, expires_at: d(13.6), fixes_at: null, messages: 0 }],
+  };
+}
+const HELP_ACTS = {
+  'help-demo': () => toast('This works once you have a Sika account. In the demo, nothing leaves this device.', 'warn', 5000),
+  'help-new': () => newHelpRequest(),
+  'help-stop': async el => {
+    const id = el.dataset.id, live = el.textContent.trim() === 'Withdraw';
+    if (live && !(await ask('Withdraw this request?', 'The encrypted copy of your records and your messages are deleted straight away, and your accountant can’t send fixes any more. If they already opened it, they keep what they saw.', { ok: 'Withdraw', danger: true }))) return;
+    const { error } = await sb.from('help_shares').delete().eq('id', id); if (error) { toast(helpErr(error), 'err'); return; }
+    await save('settings', { ...S.settings, helpShares: myHelpShares().filter(x => x.id !== id) }); toast(live ? 'Request withdrawn' : 'Removed'); renderView();
+  },
+  'help-move': async el => {
+    const id = el.dataset.id, h = myHelpShares().find(x => x.id === el.dataset.id) || {};
+    if (!(await ask('Send to someone else?', 'This request is withdrawn and you choose another accountant, or Sika’s administrator. Rate this accountant afterwards if they didn’t respond.', { ok: 'Choose someone else' }))) return;
+    await sb.from('help_shares').delete().eq('id', id);
+    await save('settings', { ...S.settings, helpShares: myHelpShares().filter(x => x.id !== id) }); renderView();
+    newHelpRequest({ note: h.note });
+  },
+  'help-review': el => reviewHelpFixes(el.dataset.id),
+  'help-rate': el => rateAccountant(el.dataset.id, el.dataset.name),
+  'help-thread': async el => {
+    const id = el.dataset.id;
+    if (el.dataset.role === 'owner') { const key = helpKeyOf(id); if (!key) { toast('This request was made on another device. Withdraw it and send a new one.', 'warn'); return; } openThread(id, key, 'owner', 'Messages with your accountant'); return; }
+    const r = ACCT_ROWS.find(x => x.id === id) || (AUDIT.on && AUDIT.id === id ? { owner_name: AUDIT.email } : null);
+    try { const key = AUDIT.on && AUDIT.id === id ? AUDIT.key : await AcctKeys.unwrap(r.wrapped_key); openThread(id, key, 'accountant', `Messages with ${r.owner_name || 'the member'}`); } catch (e) { toast(helpErr(e), 'err'); }
+  },
+  'help-open': async el => {
+    el.disabled = true; const done = busy('Opening and decrypting their copy…');
+    try {
+      const { data, error } = await sb.rpc('open_help_request', { p_id: el.dataset.id }); if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data; if (!row) throw new Error('CODE_NOT_FOUND');
+      const key = await AcctKeys.unwrap(row.wrapped_key), snap = await HelpCode.unpack(row.snapshot, key);
+      enterAudit({ id: el.dataset.id, key, email: row.owner_name || 'A Sika member', expires: row.expires_at, snap });
+    } catch (e) { toast(helpErr(e), 'err', 6000); } finally { done(); el.disabled = false; }
+  },
+  'apply-send': async el => {
+    const v = id => ($('#' + id).value || '').trim(), err = $('#ap-err');
+    if (!v('ap-name')) { err.textContent = 'Enter the name members will see.'; return; }
+    if (!v('ap-des')) { err.textContent = 'Enter your professional designation.'; return; }
+    if (!$('#ap-ok').checked) { err.textContent = 'Please agree to keep contact inside Sika and records confidential.'; return; }
+    el.disabled = true;
+    try {
+      const { data, error } = await sb.rpc('apply_accountant', { p_name: v('ap-name'), p_designation: v('ap-des'), p_location: v('ap-loc'), p_bio: v('ap-bio'), p_code: el.dataset.code || null }); if (error) throw error;
+      if (data === 'approved') { S.isAccountant = true; await AcctKeys.ensure(); renderShell(); toast('Welcome. You’re now an accountant on Sika.'); go('clients'); return; }
+      notifySika('application', null); toast('Application sent. Sika’s administrator will email you.', 'ok', 5000); renderView();
+    } catch (e) { err.textContent = helpErr(e); el.disabled = false; }
+  },
+  'audit-send': () => sendAuditFixes(),
+  'audit-thread': () => HELP_ACTS['help-thread']({ dataset: { id: AUDIT.id, role: 'accountant' } }),
+  'audit-close': async () => { const unsent = AUDIT.changes.size && !(AUDIT.sentAt && AUDIT.sentCount === AUDIT.changes.size); if (unsent && !(await ask('Close without sending?', `You have ${plural(AUDIT.changes.size, 'change')} that you haven’t sent. They’ll be lost.`, { ok: 'Close anyway', danger: true }))) return; closeAudit(); },
+  'adm-acc-set': async el => {
+    const st = el.dataset.st, words = { approved: ['Approve this accountant?', 'Members will be able to choose them. Sika emails them to let them know.', 'Approve'], declined: ['Decline this application?', 'They keep their own Sika account. Sika emails them to let them know.', 'Decline'], blocked: ['Block this accountant?', 'They stop appearing to members and can’t open requests. Their own records aren’t affected.', 'Block'], removed: ['Remove this accountant?', 'Their accountant profile is deleted. They keep their own Sika account and can apply again.', 'Remove'] }[st];
+    if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; }
+    if (!(await ask(words[0], words[1], { ok: words[2], danger: st === 'blocked' || st === 'removed' }))) return;
+    const { error } = await sb.rpc('admin_decide_accountant', { p_user: el.dataset.id, p_status: st }); if (error) { toast(helpErr(error), 'err'); return; }
+    if (st !== 'removed') notifySika('decision', el.dataset.id); toast('Done'); loadAdminHelp();
+  },
+  'adm-acc-invite': async () => {
+    if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; }
+    const { data, error } = await sb.rpc('admin_create_accountant_invite', { p_email: $('#ai-email').value.trim(), p_note: $('#ai-note').value.trim() }); if (error) { toast(helpErr(error), 'err'); return; }
+    await helpCopy(location.origin + location.pathname + '#apply-accountant-' + data, 'Invite link copied. Send it to them from your Sika email.'); loadAdminHelp();
+  },
+  'adm-acc-copy': el => helpCopy(el.dataset.link, 'Invite link copied'),
+  'adm-acc-general': el => helpCopy(el.dataset.link, 'General application link copied'),
+  'adm-help-stop': async el => { if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; } if (!(await ask('Stop this request?', 'Its encrypted copy and messages are deleted straight away.', { ok: 'Stop', danger: true }))) return; const { error } = await sb.rpc('admin_revoke_help_share', { p_id: el.dataset.id }); if (error) { toast(helpErr(error), 'err'); return; } toast('Request stopped'); loadAdminHelp(); },
+};
 /* ---------- Recurring ---------- */
 VIEWS.recurring = () => {
   const act = S.recurring.filter(r => r.active).sort((a, b) => (a.next || '').localeCompare(b.next || '')), paused = S.recurring.filter(r => !r.active);
@@ -3938,6 +4388,7 @@ VIEWS.prefs = () => {
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Recovery key</span><span class="row-s">Make a new one if you’ve lost it. The old one stops working.</span></span><button class="btn sm ghost" data-act="st-recovery">New key</button></div>
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Other devices</span><span class="row-s">Sign out everywhere, including this device.</span></span><button class="btn sm ghost" data-act="st-global">Sign out all</button></div>
       <a class="link" href="#security">How Sika protects your records</a></div>` : `<p class="muted" style="margin-top:10px">In the demo, nothing leaves this device. With a real account, your records are encrypted before they’re saved. <a class="link" href="#security">See how</a>.</p>`}</section>
+    ${helpPanel()}
     <section class="panel s12"><h3>Your data</h3><p class="small muted" style="margin:4px 0 14px">It’s yours. Take a copy any time, move it elsewhere, or remove it.</p>
       <div class="hstack">
         <button class="btn ghost" data-act="st-backup">${ic('download', 18)}Download full backup</button>
@@ -4204,8 +4655,8 @@ async function loadAdmin() {
       <div style="margin-top:10px"><button class="btn ghost sm" data-act="adm-ann">Save announcement</button></div></section>
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
-  </div>`;
-  drawAdminAnalytics(ov);
+    </div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
+    drawAdminAnalytics(ov); loadAdminHelp();
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
@@ -4501,6 +4952,9 @@ async function enterCloud(init) {
   if (!S.settings) await seedDefaults(init);
   else if (!S.categories.length) await save('category', makeDefaultCategories());
   try { const { data } = await sb.rpc('is_admin'); S.isAdmin = !!data; } catch { S.isAdmin = false; }
+  try { const { data, error } = await sb.rpc('is_accountant'); S.isAccountant = !error && !!data; } catch { S.isAccountant = false; } // false until the accountant setup has been run
+  AUDIT.on = false;
+  setTimeout(() => AcctKeys.ensure(), 1500);
   Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
 }
@@ -4889,7 +5343,7 @@ const ACT = {
   'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
   'pw-toggle': el => { const inp = el.parentElement.querySelector('input'); if (!inp) return; const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.innerHTML = ic(show ? 'eyeoff' : 'eye', 19); el.setAttribute('aria-pressed', String(show)); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); el.title = show ? 'Hide password' : 'Show password'; inp.focus({ preventScroll: true }); try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch { /* not supported */ } },
   'ob-done': async () => { await save('settings', { ...S.settings, onboarded: true }); go('home'); toast('Your dashboard is ready'); },
-  ...IMPORT_ACTS, ...SETTINGS_ACTS, ...ADMIN_ACTS,
+  ...IMPORT_ACTS, ...SETTINGS_ACTS, ...ADMIN_ACTS, ...HELP_ACTS,
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
