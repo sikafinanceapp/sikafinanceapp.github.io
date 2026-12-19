@@ -565,7 +565,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
 };
@@ -4972,7 +4972,8 @@ async function enterApp() {
   document.body.classList.toggle('privacy', !!S.settings.privacyDefault);
   lastAct = Date.now();
   renderShell();
-  if (!S.settings.onboarded && !S.accounts.length) history.replaceState(null, '', location.pathname + '#welcome');
+  const deepLink = /^#apply-accountant/.test(location.hash); // an accountant application link wins over the welcome screen
+  if (!S.settings.onboarded && !S.accounts.length && !deepLink) history.replaceState(null, '', location.pathname + '#welcome');
   else if (!location.hash || /[=&]/.test(location.hash) || location.hash === '#welcome') history.replaceState(null, '', location.pathname + '#home');
   renderView();
   try { const n = await runRecurring(); if (n) { toast(`${plural(n, 'recurring entry was', 'recurring entries were')} recorded for you`); renderView(); } } catch (e) { console.error(e); }
@@ -5395,7 +5396,9 @@ async function boot() {
   booted = true;
   const linkErr = /error_description=([^&]+)/.exec(BOOT.hash);
   const confirmed = /type=(signup|email|invite)/.test(BOOT.hash);
-  history.replaceState(null, '', location.pathname);
+  // Clear sign-in tokens from the address, but keep a plain page link such as #apply-accountant so it opens after signing in
+  const keepRoute = /^#[a-z][a-z0-9-]*$/i.test(BOOT.hash || '') ? BOOT.hash : '';
+  history.replaceState(null, '', location.pathname + keepRoute);
   if (recovery && session) { S.user = session.user; showAuth('reset'); return; }
   if (session) { S.user = session.user; showAuth('unlock', confirmed ? 'Your email is confirmed. Enter your password to finish setting up.' : ''); return; }
   showAuth(AUTH.invite ? 'signup' : 'signin', linkErr ? decodeURIComponent(linkErr[1].replace(/\+/g, ' ')) : '');
