@@ -427,6 +427,9 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .fix-row{cursor:pointer;align-items:flex-start;gap:10px}
 .help-row{align-items:flex-start;flex-wrap:wrap}
 .dr-h{margin:0 0 6px;font-size:14px}
+.biz-pickbar{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:0 0 16px}
+.biz-pickbar .field{margin:0;flex:0 1 420px;min-width:240px}
+.biz-sum tbody tr:not(.tot):hover td{background:var(--hair2)}
 .dr-row{padding-top:6px;padding-bottom:6px}
 .dr-bar{display:block;height:6px;border-radius:3px;background:var(--hair2,#ECEDF3);margin-top:5px;overflow:hidden}
 .dr-bar i{display:block;height:100%;background:var(--brass);border-radius:3px}
@@ -581,7 +584,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -1891,7 +1894,7 @@ const BIZ_KINDS = {
   education: { label: 'Tutoring, school or daycare', hint: 'Lessons, a school, a training centre or childcare', icon: '🎓',
     inc: [['Fees received', '🧾', ['fees received', 'tuition received']], ['Registration fees', '📝', ['registration fee']]],
     cost: [['Teaching materials', '📚', ['teaching', 'books and supplies']], ['Rent', '🏫', ['premises rent', 'rent and housing']], ['Staff wages', '👥', ['wages', 'staff']], ['Meals and snacks', '🍎', ['meals', 'snacks']]] },
-  other: { label: 'Something else', hint: 'Choose the lines yourself', icon: '💼', inc: [], cost: [] },
+  other: { label: 'Something else', hint: 'manually select income and expense items', icon: '💼', inc: [], cost: [] },
 };
 const bizSuggest = kind => suggestFor(BIZ_KINDS[kind]);
 const bizHasCos = b => !!(BIZ_KINDS[b.kind] && BIZ_KINDS[b.kind].cost.some(c => c[3])) || (b.costCats || []).some(c => c.cos);
@@ -2008,12 +2011,11 @@ function usageContext() {
 const DemoStats = {
   t0: Date.now(), client: null, seen: new Set(), visitor: null, sentVisit: false,
   on() { return CONFIG.TEASER ? !!(CONFIG.METRICS_URL && CONFIG.METRICS_KEY) : CLOUD; },
-  async db() {
-    if (this.client) return this.client;
-    if (!CONFIG.TEASER && typeof sb !== 'undefined' && sb) return (this.client = sb);
-    await loadLib('supabase', 'supabase');
-    this.client = window.supabase.createClient(CONFIG.TEASER ? CONFIG.METRICS_URL : CONFIG.SUPABASE_URL, CONFIG.TEASER ? CONFIG.METRICS_KEY : CONFIG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-    return this.client;
+  // A plain request with the public key. It never touches sign-in, so it can't affect a member signed in on the same site.
+  async send(body) {
+    const url = (CONFIG.TEASER ? CONFIG.METRICS_URL : CONFIG.SUPABASE_URL).replace(/\/$/, '') + '/rest/v1/rpc/log_demo_event', key = CONFIG.TEASER ? CONFIG.METRICS_KEY : CONFIG.SUPABASE_KEY;
+    const headers = { 'Content-Type': 'application/json', apikey: key }; if (/^eyJ/.test(key)) headers.Authorization = 'Bearer ' + key;
+    await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), keepalive: true, credentials: 'omit' });
   },
   id() {
     if (this.visitor) return this.visitor;
@@ -2029,7 +2031,7 @@ const DemoStats = {
     if (!this.on()) return;
     if (event === 'page') { if (this.seen.has(detail)) return; this.seen.add(detail); }
     if (event === 'visit') { if (this.sentVisit) return; this.sentVisit = true; }
-    try { const c = await this.db(), u = usageContext(); await c.rpc('log_demo_event', { p_visitor: this.id(), p_event: event, p_detail: String(detail || '').slice(0, 60), p_region: u.p_region, p_device: u.p_device, p_source: this.source(), p_place: CONFIG.TEASER ? 'teaser' : 'site', p_seconds: seconds }); }
+    try { const u = usageContext(); await this.send({ p_visitor: this.id(), p_event: event, p_detail: String(detail || '').slice(0, 60), p_region: u.p_region, p_device: u.p_device, p_source: this.source(), p_place: CONFIG.TEASER ? 'teaser' : 'site', p_seconds: seconds }); }
     catch { /* counts are best-effort and never get in the way */ }
   },
 };
@@ -2359,7 +2361,7 @@ function bizCard() {
   const ms = monthStart(today()), t = today();
   return `<section class="panel s12"><div class="panel-h"><h3>Your businesses this month</h3><a class="link small" href="#businesses">See details</a></div><div class="biz-grid">${list.map(b => {
     const r = businessResult(b, ms, t);
-    return `<a class="biz-mini" href="#businesses"><span class="bub" style="--c:#B88A2E">${b.icon || '💼'}</span><span class="row-m"><span class="row-t">${esc(b.name)}</span><span class="row-s">Income ${money(r.tInc)}, costs ${money(r.tCost)}</span></span><span class="r"><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b><span class="tiny faint">${r.profit >= 0 ? 'Profit' : 'Loss'}${r.margin != null ? `, ${Math.round(r.margin * 100)}% margin` : ''}</span></span></a>`;
+    return `<a class="biz-mini" href="#businesses" data-bsel="${b.id}"><span class="bub" style="--c:#B88A2E">${b.icon || '💼'}</span><span class="row-m"><span class="row-t">${esc(b.name)}</span><span class="row-s">Income ${money(r.tInc)}, expenses ${money(r.tCost)}</span></span><span class="r"><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b><span class="tiny faint">${r.profit >= 0 ? 'Profit' : 'Loss'}${r.margin != null ? `, ${Math.round(r.margin * 100)}% margin` : ''}</span></span></a>`;
   }).join('')}</div></section>`;
 }
 VIEWS.home = () => {
@@ -3715,14 +3717,24 @@ function bizMonthList() {
   const out = []; for (let k = now; k >= first && out.length < 240; k = monthKey(addMonths(k + '-01', -1))) out.push(k);
   return out;
 }
+let BIZ_SEL = null;   // the business being shown, or 'all' for the summary
+function bizSelected(list) {
+  if (list.length < 2) return list[0] ? list[0].id : null;
+  let v = BIZ_SEL; if (v == null) { try { v = localStorage.getItem('sika-biz-sel'); } catch { v = null; } }
+  if (v !== 'all' && !list.some(b => b.id === v)) v = list[0].id;
+  return v;
+}
+function setBizSel(v) { BIZ_SEL = v; try { localStorage.setItem('sika-biz-sel', v); } catch { /* private mode */ } }
+document.addEventListener('click', e => { const x = e.target.closest('[data-bsel]'); if (!x) return; setBizSel(x.dataset.bsel); if (x.tagName !== 'A') { if (location.hash === '#businesses') renderView(); else go('businesses'); } });
 VIEWS.businesses = () => {
-  const list = businesses();
+  const all = businesses(), selId = bizSelected(all), list = all.length > 1 ? (selId === 'all' ? [] : all.filter(b => b.id === selId)) : all;
   const { from, to, k: selK, label } = bizRange();
   const nowK = monthKey(today()), endK = monthKey(to);
   const pickMonth = k => { if (!k) return; BIZ_PERIOD = 'month'; BIZ_MONTH = k > nowK ? nowK : k; renderView(); };
   // 13 months of results per business: 12 rows for the table, plus the month before the oldest for its change
   const hist = new Map(list.map(b => { const ks = lastMonths(13, endK + '-01'); return [b.id, ks.map(k => ({ k, r: bizMonth(b, k) }))]; }));
   after(() => {
+    const bs = $('#biz-sel'); if (bs) bs.addEventListener('change', () => { setBizSel(bs.value); renderView(); });
     const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'month') { if (!BIZ_MONTH) BIZ_MONTH = monthKey(addMonths(monthStart(today()), -1)); BIZ_OPENPICK = true; } renderView(); });
     const mb = $('#biz-m'), ml = bizMonthList();
     if (mb) {
@@ -3742,7 +3754,7 @@ VIEWS.businesses = () => {
       const paper = cssv('--paper'), ink = cssv('--ink'), hair = cssv('--hair'), hair2 = cssv('--hair2');
       return { type: 'bar', data: { labels: months.map(fmtMonth), datasets: [
         { label: 'Income', data: rs.map(r => round2(r.tInc)), backgroundColor: hi.map(h => selK && !h ? cssv('--pos-soft') : cssv('--pos')), borderRadius: 4, borderSkipped: false, categoryPercentage: 0.68, barPercentage: 0.88, maxBarThickness: 20, order: 2 },
-        { label: 'Costs', data: rs.map(r => round2(r.tCost)), backgroundColor: hi.map(h => selK && !h ? cssv('--neg-soft') : cssv('--owe')), borderRadius: 4, borderSkipped: false, categoryPercentage: 0.68, barPercentage: 0.88, maxBarThickness: 20, order: 2 },
+        { label: 'Expenses', data: rs.map(r => round2(r.tCost)), backgroundColor: hi.map(h => selK && !h ? cssv('--neg-soft') : cssv('--owe')), borderRadius: 4, borderSkipped: false, categoryPercentage: 0.68, barPercentage: 0.88, maxBarThickness: 20, order: 2 },
         { type: 'line', label: 'Profit', data: rs.map(r => round2(r.profit)), borderColor: ink, backgroundColor: ink, borderWidth: 2.5, tension: 0.22, pointRadius: hi.map(h => h ? 6 : 3.5), pointHoverRadius: 6, pointBackgroundColor: paper, pointBorderColor: ink, pointBorderWidth: 2, order: 0 }] },
         options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
           onClick: (e, els) => { if (els && els.length) pickMonth(months[els[0].index]); },
@@ -3755,22 +3767,30 @@ VIEWS.businesses = () => {
   });
   const mlist = bizMonthList(), curK = selK || null;
   const stepper = curK ? `<div class="bm-step" role="group" aria-label="Choose a month"><button type="button" class="dp-nav" data-bstep="-1" aria-label="Previous month" ${curK <= mlist[mlist.length - 1] ? 'disabled' : ''}>${ic('chevl', 16)}</button><button type="button" class="dp-btn bm-btn" id="biz-m" aria-haspopup="dialog" aria-expanded="false" aria-label="Month: ${fmtMonthLong(curK)}. Choose a month">${ic('calendar', 17)}<span>${fmtMonthLong(curK)}</span></button><button type="button" class="dp-nav fwd" data-bstep="1" aria-label="Next month" ${curK >= nowK ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>` : '';
-  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the costs that go with it.</p></div><div class="hstack">${list.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
-  if (!list.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
-  return head + list.map(b => {
+  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the expenses that go with it.</p></div><div class="hstack">${all.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
+  if (!all.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
+  const picker = all.length > 1 ? `<div class="biz-pickbar"><label class="field"><span>Business</span><select id="biz-sel"><option value="all" ${selId === 'all' ? 'selected' : ''}>All businesses: a summary</option>${all.map(b => `<option value="${b.id}" ${b.id === selId ? 'selected' : ''}>${b.icon || '💼'} ${esc(b.name)}</option>`).join('')}</select></label><span class="small faint">${plural(all.length, 'business', 'businesses')}. Choose one to see its records.</span></div>` : '';
+  const summary = () => {
+    const rs = all.map(b => ({ b, r: businessResult(b, from, to) })), tI = sum(rs.map(x => x.r.tInc)), tE = sum(rs.map(x => x.r.tCost)), tP = tI - tE;
+    return `<section class="panel"><div class="panel-h"><div><h3>All businesses</h3><p class="small faint">${esc(label)}. Tap a business to see its records.</p></div></div><div class="tablewrap"><table class="ledger biz-sum"><thead><tr><th>Business</th><th>Income</th><th>Expenses</th><th>Profit or loss</th><th class="bm-x">Margin</th></tr></thead><tbody>
+      ${rs.map(({ b, r }) => `<tr data-bsel="${b.id}" tabindex="0" style="cursor:pointer"><td>${b.icon || '💼'} <b>${esc(b.name)}</b>${BIZ_KINDS[b.kind] && b.kind !== 'other' ? `<div class="tiny faint">${esc(BIZ_KINDS[b.kind].label)}</div>` : ''}</td><td>${money(r.tInc)}</td><td>${money(r.tCost)}</td><td class="${r.profit >= 0 ? 'pos' : 'neg'}"><b>${money(r.profit, base(), { sign: true })}</b></td><td class="bm-x">${r.margin == null ? '<span class="faint">No income</span>' : Math.round(r.margin * 100) + '%'}</td></tr>`).join('')}
+      <tr class="tot"><td>All businesses</td><td>${money(tI)}</td><td>${money(tE)}</td><td class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</td><td class="bm-x">${tI > 0.005 ? Math.round(tP / tI * 100) + '%' : ''}</td></tr></tbody></table></div></section>`;
+  };
+  if (all.length > 1 && selId === 'all') return head + picker + summary();
+  return head + picker + list.map(b => {
     const r = businessResult(b, from, to);
     const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.share != null && x.share !== 100 ? ` <span class="tiny faint">(${x.share}% of ${money(x.full)})</span>` : ''}</td><td>${money(x.amt)}</td></tr>`;
     return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${BIZ_KINDS[b.kind] && b.kind !== 'other' ? esc(BIZ_KINDS[b.kind].label) + '. ' : ''}${esc(label)}</p></div><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></div>
-      <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div>${bizHasCos(b) ? `<div class="ratio"><span class="small muted">Gross profit</span><b class="${r.gross >= 0 ? 'pos' : 'neg'}">${money(r.gross, base(), { sign: true })}</b><span class="tiny faint">${r.grossMargin == null ? '' : `${Math.round(r.grossMargin * 100)}% of sales after cost of sales`}</span></div>` : ''}<div class="ratio"><span class="small muted">Costs</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)}% of what it earns` : 'Costs are higher than income'}</span></div></div>
-      <p class="small muted" style="margin-bottom:6px">12 months to ${fmtMonthLong(endK)}. Point at a month for its income, costs and profit, or tap it to see its details.</p><div class="chartbox biz-chart"><canvas id="c-biz-${b.id}" role="img" aria-label="Income, costs and profit for each of the last 12 months"></canvas></div>
+      <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div>${bizHasCos(b) ? `<div class="ratio"><span class="small muted">Gross profit</span><b class="${r.gross >= 0 ? 'pos' : 'neg'}">${money(r.gross, base(), { sign: true })}</b><span class="tiny faint">${r.grossMargin == null ? '' : `${Math.round(r.grossMargin * 100)}% of sales after cost of sales`}</span></div>` : ''}<div class="ratio"><span class="small muted">Expenses</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)}% of what it earns` : 'Expenses are higher than income'}</span></div></div>
+      <p class="small muted" style="margin-bottom:6px">12 months to ${fmtMonthLong(endK)}. Point at a month for its income, expenses and profit, or tap it to see its details.</p><div class="chartbox biz-chart"><canvas id="c-biz-${b.id}" role="img" aria-label="Income, expenses and profit for each of the last 12 months"></canvas></div>
       <div class="tablewrap" style="margin-top:14px"><table class="ledger biz-t"><tbody>
         <tr class="sec"><td colspan="2">Income</td></tr>${r.inc.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No income lines chosen</td></tr>'}<tr class="tot"><td>Total income</td><td>${money(r.tInc)}</td></tr>
         ${bizHasCos(b) ? `<tr class="sec"><td colspan="2">Cost of sales</td></tr>${r.costs.filter(x => x.cos).map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost of sales lines ticked</td></tr>'}<tr class="tot"><td>Gross profit</td><td>${money(r.gross, base(), { sign: true })}</td></tr>
-        <tr class="sec"><td colspan="2">Other costs</td></tr>${r.costs.filter(x => !x.cos).map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No other costs</td></tr>'}` : `<tr class="sec"><td colspan="2">Costs</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No cost lines chosen</td></tr>'}`}<tr class="tot"><td>Total costs</td><td>${money(r.tCost)}</td></tr>
+        <tr class="sec"><td colspan="2">Other expenses</td></tr>${r.costs.filter(x => !x.cos).map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No other expenses</td></tr>'}` : `<tr class="sec"><td colspan="2">Expenses</td></tr>${r.costs.map(x => line(x)).join('') || '<tr><td colspan="2" class="faint">No expense lines chosen</td></tr>'}`}<tr class="tot"><td>Total expenses</td><td>${money(r.tCost)}</td></tr>
         <tr class="grand"><td>${r.profit >= 0 ? 'Profit' : 'Loss'}</td><td>${money(r.profit, base(), { sign: true })}</td></tr></tbody></table></div>
         
       ${bizMonthTable(hist.get(b.id), selK)}</section>`;
-  }).join('') + `<p class="small faint">Costs shared with personal use count at the share you set. Loan payments count either as interest only or as the full payment, as chosen for each business.</p>`;
+  }).join('') + `<p class="small faint">Expenses shared with personal use count at the share you set. Loan payments count either as interest only or as the full payment, as chosen for each business.</p>`;
 };
 function bizMonthTable(h, selK) {
   // h holds 13 months, oldest first. Show the newest 12, dropping empty months before the business started.
@@ -3782,13 +3802,13 @@ function bizMonthTable(h, selK) {
   const chg = x => { const d = x.r.profit - x.prev.profit; return Math.abs(d) < 0.005 ? '<td class="bm-x faint">No change</td>' : chgCell(d, true).replace('<td class="', '<td class="bm-x '); };
   const nowK = monthKey(today());
   return `<details class="bm-wrap" open><summary><b>Month by month</b><span class="small faint">${rows.length > 1 ? `${fmtMonthLong(rows[0].k)} to ${fmtMonthLong(rows[rows.length - 1].k)}` : fmtMonthLong(rows[0].k)}. Tap a month to see its details above.</span></summary>
-    <div class="tablewrap"><table class="ledger bm-t"><thead><tr><th>Month</th><th>Income</th><th>Costs</th><th>Profit or loss</th><th class="bm-x">Margin</th><th class="bm-x">Profit change from the month before</th></tr></thead><tbody>
+    <div class="tablewrap"><table class="ledger bm-t"><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Profit or loss</th><th class="bm-x">Margin</th><th class="bm-x">Profit change from the month before</th></tr></thead><tbody>
     ${rows.slice().reverse().map(x => `<tr data-bm="${x.k}" tabindex="0" class="${x.k === selK ? 'on' : ''}" ${x.k === selK ? 'aria-current="true"' : ''}><td><span class="ml">${fmtMonthLong(x.k)}</span><span class="ms">${fmtMonth(x.k)}</span>${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</td><td>${money(x.r.tInc)}</td><td>${money(x.r.tCost)}</td><td class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</td><td class="bm-x">${pct(x.r)}</td>${chg(x)}</tr>`).join('')}
     <tr class="tot"><td><span class="ml">Total, ${plural(rows.length, 'month')}</span><span class="ms">Total</span></td><td>${money(tInc)}</td><td>${money(tCost)}</td><td class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</td><td class="bm-x">${tInc > 0.005 ? Math.round(tP / tInc * 100) + '%' : ''}</td><td class="bm-x faint">Average ${money(tP / rows.length, base(), { sign: true })} a month</td></tr>
     </tbody></table></div>
     <div class="bm-list">${rows.slice().reverse().map(x => { const d = x.r.profit - x.prev.profit, pk = fmtMonthLong(x.prev.k || monthKey(addMonths(x.k + '-01', -1))).split(' ')[0];
-      return `<button type="button" class="bm-item ${x.k === selK ? 'on' : ''}" data-bm="${x.k}" ${x.k === selK ? 'aria-current="true"' : ''}><span class="bm-l"><b>${fmtMonthLong(x.k)}${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</b><span class="tiny faint">Income ${money(x.r.tInc)}, costs ${money(x.r.tCost)}</span><span class="tiny ${Math.abs(d) < 0.005 ? 'faint' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? `Same profit as ${pk}` : `Profit ${d > 0 ? 'up' : 'down'} ${money(Math.abs(d))} on ${pk}`}</span></span><span class="bm-r"><b class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</b></span></button>`; }).join('')}
-      <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, costs ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
+      return `<button type="button" class="bm-item ${x.k === selK ? 'on' : ''}" data-bm="${x.k}" ${x.k === selK ? 'aria-current="true"' : ''}><span class="bm-l"><b>${fmtMonthLong(x.k)}${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</b><span class="tiny faint">Income ${money(x.r.tInc)}, expenses ${money(x.r.tCost)}</span><span class="tiny ${Math.abs(d) < 0.005 ? 'faint' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? `Same profit as ${pk}` : `Profit ${d > 0 ? 'up' : 'down'} ${money(Math.abs(d))} on ${pk}`}</span></span><span class="bm-r"><b class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</b></span></button>`; }).join('')}
+      <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, expenses ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
 }
 const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '🧰', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾', '💇', '🌾', '🔨', '🚐', '🎓'];
 function bizForm(b, opts = {}) {
@@ -3810,9 +3830,9 @@ function bizForm(b, opts = {}) {
     <div id="bz-miss"></div>
     <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
     <div class="field"><span>Income from this business</span><small>The lines that fit this kind of business. Tick each one that belongs to it.</small><div class="biz-picks lp lp-in">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
-    <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share. For goods you sell, tick <b>Cost of sales</b> on what you paid for them, so Sika can show your gross profit.</small><div class="biz-picks lp costs ${bizHasCos(b) ? '' : 'nocos'}" id="bz-costs">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
+    <div class="field"><span>Expenses of this business</span><small>Tick each expense line. If an expense is shared with personal use, such as fuel for a car you also drive privately, set the business share. For goods you sell, tick <b>Cost of sales</b> on what you paid for them, so Sika can show your gross profit.</small><div class="biz-picks lp costs ${bizHasCos(b) ? '' : 'nocos'}" id="bz-costs">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
     ${addLineBox('bz')}
-    ${accs.length ? `    <div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
+    ${accs.length ? `    <div class="field"><span>Loan payments to count as expenses (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as expenses above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
       return `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-acc="${a.id}" ${on ? 'checked' : ''}><span>${acctMeta(a.type).icon} <b>${esc(a.name)}</b><br><span class="tiny faint">${payInfo(a)}</span></span><span class="biz-share" ${on ? '' : 'hidden'}>${hasT ? `<select data-mode-acc="${a.id}" aria-label="What to count"><option value="interest" ${mode === 'interest' ? 'selected' : ''}>Interest only</option><option value="full" ${mode === 'full' ? 'selected' : ''}>Full payment</option></select>` : `<span class="tiny faint" style="max-width:150px">Full payment. Add loan details on the account page to count only interest.</span>`}<input inputmode="numeric" data-share-acc="${a.id}" value="${shareOf(b.costAccounts, a.id)}" aria-label="Business share percent">%</span></label>`; }).join('')}</div></div>` : ''}
     <p class="err" id="bz-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add business' : 'Save changes'}</button></div>`, {
@@ -5201,8 +5221,17 @@ const AUTH_SUBMIT = {
   async unlock() {
     const pw = val('a-pw'); if (!pw) throw new Error('Enter your password.');
     const k = await deriveFromPassword(pw, S.user.email);
-    const { data: v, error } = await sb.from('vaults').select('wrapped_dek').eq('user_id', S.user.id).maybeSingle();
-    if (error) { if (/jwt|expired|token/i.test(error.message)) { await sb.auth.signOut(); showAuth('signin', 'Your session ended. Sign in again.'); return; } throw error; }
+    const readVault = () => sb.from('vaults').select('wrapped_dek').eq('user_id', S.user.id).maybeSingle();
+    const signInAgain = async () => { const { error: se } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword }); return !se; };
+    // The sign-in can lapse while Sika is locked; the password just typed is enough to renew it
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session && !(await signInAgain())) throw new Error('That password doesn’t match this account.');
+    let { data: v, error } = await readVault();
+    if (error && /permission denied|jwt|expired|token|not authenticated/i.test(error.message)) {
+      if (await signInAgain()) ({ data: v, error } = await readVault());
+      else { await sb.auth.signOut(); showAuth('signin', 'Your sign-in ended. Sign in again.'); return; }
+    }
+    if (error) throw new Error(/permission denied/i.test(error.message) ? 'Sika couldn’t open your vault because the database refused access. Please tell Sika’s administrator. (' + error.message + ')' : error.message);
     if (!v) { const { error: e2 } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword }); if (e2) throw new Error('That password doesn’t match this account.'); startVaultSetup(k.kek); return; }
     let raw; try { raw = await unwrapKey(v.wrapped_dek, k.kek); } catch { throw new Error('That password doesn’t match this account.'); }
     await Vault.open(raw); await enterCloud();
