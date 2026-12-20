@@ -455,6 +455,17 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .audit-bar .btn:disabled{opacity:.5}
 .audit-bar .tag{background:rgba(255,255,255,.14);color:inherit}
 .audit-bar .btn.ghost{color:inherit;border-color:rgba(255,255,255,.35)}
+html,body{max-width:100%;overflow-x:clip}
+.seg{flex-wrap:wrap}
+.seg button{white-space:nowrap}
+.rv{min-width:0;max-width:100%}
+.lp:not(.showall) .biz-pick.pers:not(.on):not(.sug){display:none}
+.biz-pick.never:not(.on){display:none}
+.add-line{display:flex;gap:8px;align-items:center;margin:-4px 0 16px;flex-wrap:wrap}
+.add-line input{flex:1 1 180px;min-width:0}
+.add-line select{flex:0 0 auto;width:auto}
+@media (max-width:720px){.panel-h{flex-wrap:wrap;gap:8px}.panel-h .hstack,.help-acts,.rv-actions{flex-wrap:wrap}.page-h{flex-wrap:wrap}}
+@media (max-width:380px){.rv .grid2{grid-template-columns:1fr}}
 .biz-cos{display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-right:8px;white-space:nowrap}
 .biz-picks.nocos .biz-cos{display:none}
 .cty.start{align-items:flex-start;text-align:left}
@@ -570,7 +581,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -579,6 +590,8 @@ const CONFIG = {
 /* ===================================================================== */
 
 const BOOT = { hash: location.hash || '', search: location.search || '' };
+// iPhones zoom in when a small box is tapped and stay zoomed. This stops that zoom while still allowing pinch-to-zoom.
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vm = document.querySelector('meta[name=viewport]'); if (vm && !/maximum-scale/.test(vm.content)) vm.content += ', maximum-scale=1'; }
 const CLOUD = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_KEY);
 
 /* ---------- External libraries (loaded only when needed) ---------- */
@@ -996,7 +1009,6 @@ const owedOrHave = (a, v) => isLiab(a) ? -v : v; // natural display: amount owed
 
 const DEFAULT_CATS = [
   ['salary', 'Salary and wages', 'income', '💼', '#1E7D57'],
-  ['business', 'Business income', 'income', '🏪', '#2B8A3E'],
   ['side', 'Side hustle and freelance', 'income', '💻', '#37B24D'],
   ['benefits', 'Government benefits', 'income', '🏛️', '#0C8599'],
   ['interest_in', 'Interest and dividends', 'income', '📈', '#1971C2'],
@@ -1030,6 +1042,111 @@ const DEFAULT_CATS = [
   ['other_out', 'Other expenses', 'expense', '📦', '#ADB5BD'],
 ];
 const makeDefaultCategories = () => DEFAULT_CATS.map(([key, name, kind, icon, color]) => ({ id: uuid(), key, name, kind, icon, color, archived: false }));
+/* ---------- Sika's list of lines ----------
+   New members start with the common lines above. Everything below is offered wherever a line is chosen
+   ("Add from Sika’s list"), so members can add what fits them without visiting Categories and rules. */
+const CAT_LIBRARY = [
+  ['overtime', 'Overtime and shift pay', 'income', '⏱️', 'Work and pay'], ['bonus', 'Bonuses', 'income', '🎉', 'Work and pay'], ['commission', 'Commissions', 'income', '🤝', 'Work and pay'], ['tips', 'Tips', 'income', '🪙', 'Work and pay'], ['allowances', 'Allowances', 'income', '🧾', 'Work and pay'], ['reimburse', 'Work expenses repaid', 'income', '🔁', 'Work and pay'],
+  ['side_business', 'Side business income', 'income', '🏪', 'Self-employment'], ['rideshare_in', 'Rideshare and delivery earnings', 'income', '🚗', 'Self-employment'],
+  ['gains_in', 'Investment gains', 'income', '📊', 'Investments and savings'], ['tbill_in', 'Treasury bill and bond interest', 'income', '🏦', 'Investments and savings'],
+  ['shortstay_in', 'Short-stay income (Airbnb)', 'income', '🛏️', 'Property'],
+  ['childben', 'Child benefit', 'income', '👶', 'Government and support'], ['taxrefund', 'Tax credits and refunds', 'income', '🧾', 'Government and support'], ['ei_in', 'Employment insurance', 'income', '🛟', 'Government and support'], ['pension_in', 'Pension', 'income', '👴', 'Government and support'], ['disability_in', 'Disability support', 'income', '♿', 'Government and support'], ['grants_in', 'Student grants and bursaries', 'income', '🎓', 'Government and support'],
+  ['family_in', 'Money from family', 'income', '👪', 'Family and gifts'], ['abroad_in', 'Money from family abroad', 'income', '🌍', 'Family and gifts'], ['contrib_in', 'Contributions received', 'income', '🤲', 'Family and gifts'],
+  ['rewards_in', 'Rewards cashed in', 'income', '⭐', 'Other'], ['sale_in', 'Sale of personal items', 'income', '🏷️', 'Other'], ['insurance_in', 'Insurance payouts', 'income', '🛡️', 'Other'], ['support_in', 'Child support received', 'income', '🧒', 'Other'], ['winnings_in', 'Winnings', 'income', '🎲', 'Other'],
+  ['proptax', 'Property tax and rates', 'expense', '🏛️', 'Home'], ['homeins', 'Home or tenant insurance', 'expense', '🏡', 'Home'], ['furniture', 'Furniture and appliances', 'expense', '🛋️', 'Home'], ['household', 'Household supplies', 'expense', '🧻', 'Home'], ['cleaning', 'Cleaning services', 'expense', '🧹', 'Home'], ['security', 'Security and estate dues', 'expense', '🔐', 'Home'],
+  ['electricity', 'Electricity', 'expense', '⚡', 'Bills'], ['water', 'Water', 'expense', '🚰', 'Bills'], ['heating', 'Heating and gas', 'expense', '🔥', 'Bills'], ['internet', 'Internet', 'expense', '🌐', 'Bills'], ['waste', 'Waste collection', 'expense', '🗑️', 'Bills'],
+  ['market', 'Market and fresh food', 'expense', '🥬', 'Food'], ['takeout', 'Takeout and delivery', 'expense', '🥡', 'Food'], ['coffee', 'Coffee and snacks', 'expense', '☕', 'Food'], ['drinks', 'Drinks and alcohol', 'expense', '🍹', 'Food'],
+  ['carins', 'Car insurance', 'expense', '🚗', 'Transport'], ['carrepair', 'Car repairs', 'expense', '🔧', 'Transport'], ['parking', 'Parking and tolls', 'expense', '🅿️', 'Transport'], ['taxi', 'Taxi and rideshare', 'expense', '🚕', 'Transport'], ['licence', 'Licence and registration', 'expense', '🪪', 'Transport'], ['carwash', 'Car wash', 'expense', '🧽', 'Transport'],
+  ['pharmacy', 'Pharmacy', 'expense', '💊', 'Health'], ['dental', 'Dental', 'expense', '🦷', 'Health'], ['eyecare', 'Eye care', 'expense', '👓', 'Health'], ['healthins', 'Health insurance', 'expense', '🩹', 'Health'], ['gym', 'Gym and fitness', 'expense', '🏋️', 'Health'], ['counselling', 'Counselling', 'expense', '🧠', 'Health'],
+  ['hair', 'Hair and barber', 'expense', '💇', 'Personal'], ['beauty', 'Beauty and cosmetics', 'expense', '💄', 'Personal'], ['shoes', 'Shoes', 'expense', '👟', 'Personal'], ['laundry', 'Laundry', 'expense', '🧺', 'Personal'],
+  ['schoolfees', 'School fees', 'expense', '🏫', 'Family and kids'], ['kidsact', 'Kids’ activities', 'expense', '⚽', 'Family and kids'], ['pocket', 'Pocket money', 'expense', '💵', 'Family and kids'], ['baby', 'Baby supplies', 'expense', '🍼', 'Family and kids'], ['pets', 'Pets', 'expense', '🐾', 'Family and kids'],
+  ['books', 'Books and supplies', 'expense', '📚', 'Education and career'], ['courses', 'Courses and exams', 'expense', '📝', 'Education and career'], ['dues', 'Professional dues', 'expense', '🎖️', 'Education and career'],
+  ['gifts_out', 'Gifts given', 'expense', '🎁', 'Family and giving'], ['tithe', 'Tithes and offerings', 'expense', '🙏', 'Family and giving'], ['funeral', 'Funeral contributions', 'expense', '🕯️', 'Family and giving'], ['wedding', 'Wedding contributions', 'expense', '💍', 'Family and giving'],
+  ['momofees', 'MoMo and transfer fees', 'expense', '📲', 'Money and fees'], ['cardint', 'Card interest', 'expense', '💳', 'Money and fees'], ['latefees', 'Late fees and penalties', 'expense', '⏰', 'Money and fees'], ['accounting', 'Accounting and tax help', 'expense', '🧮', 'Money and fees'],
+  ['lifeins', 'Life insurance', 'expense', '❤️', 'Insurance and taxes'], ['levies', 'Other taxes and levies', 'expense', '🧾', 'Insurance and taxes'],
+  ['events', 'Movies and events', 'expense', '🎟️', 'Leisure'], ['hobbies', 'Hobbies', 'expense', '🎨', 'Leisure'], ['sports', 'Sports', 'expense', '🏅', 'Leisure'], ['booksmusic', 'Books and music', 'expense', '🎧', 'Leisure'],
+  ['flights', 'Flights', 'expense', '🛫', 'Travel'], ['hotels', 'Hotels', 'expense', '🏨', 'Travel'], ['travelins', 'Travel insurance', 'expense', '🧳', 'Travel'],
+  ['electronics', 'Electronics', 'expense', '💻', 'Shopping'], ['online', 'Online shopping', 'expense', '📦', 'Shopping'],
+  ['permits', 'Immigration and permit fees', 'expense', '🛂', 'Immigration and documents'], ['passport', 'Passports and travel visas', 'expense', '📘', 'Immigration and documents'], ['docfees', 'Document fees', 'expense', '🗂️', 'Immigration and documents'],
+  ['cash_out', 'Cash spending', 'expense', '💵', 'Other'],
+];
+const PERSONAL_KEYS = new Set(['business', ...DEFAULT_CATS.map(d => d[0]), ...CAT_LIBRARY.map(d => d[0])]);
+function libMissing(kind) {
+  const names = new Set(S.categories.map(c => normText(c.name))), keys = new Set(S.categories.map(c => c.key).filter(Boolean));
+  return CAT_LIBRARY.filter(d => d[2] === kind && !keys.has(d[0]) && !names.has(normText(d[1])));
+}
+// Extra choices for any category menu: Sika's lines the member doesn't have yet, and a way to make a new one
+function libOptions(kind) {
+  const miss = libMissing(kind), groups = [...new Set(miss.map(d => d[4]))], word = kind === 'income' ? 'money-in' : 'spending';
+  return groups.map(g => `<optgroup label="Add from Sika’s list: ${esc(g)}">${miss.filter(d => d[4] === g).map(d => `<option value="lib:${d[0]}">${d[3]} ${esc(d[1])}</option>`).join('')}</optgroup>`).join('') + `<optgroup label="Not in the list?"><option value="new:${kind}">＋ Add a new ${word} line…</option></optgroup>`;
+}
+async function addLibCat(key) {
+  const d = CAT_LIBRARY.find(x => x[0] === key); if (!d) return null;
+  const c = { id: uuid(), key: d[0], name: d[1], kind: d[2], icon: d[3], color: PALETTE[S.categories.length % PALETTE.length], archived: false };
+  await save('category', c); return c;
+}
+const LINE_ICONS = ['🏷️', '💵', '🧾', '📦', '🛒', '🚗', '🏠', '🍽️', '🎓', '🩺', '🎁', '🤝', '💼', '🛠️', '✈️', '📱'];
+function newLineForm(kind, done, prefill = '') {
+  let icon = LINE_ICONS[0], finished = false;
+  const m = openModal(`${sheetHead(kind === 'income' ? 'Add a money-in line' : 'Add a spending line')}<div class="sheet-b">
+    <label class="field"><span>Name</span><input id="nl-name" maxlength="60" value="${esc(prefill)}" placeholder="${kind === 'income' ? 'For example: Catering orders' : 'For example: Blocks and cement'}"></label>
+    <div class="field"><span>Icon</span><div class="chips" id="nl-icon">${LINE_ICONS.map((x, i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-i="${x}">${x}</button>`).join('')}</div></div>
+    <p class="small muted">You can rename it, change its icon or hide it later in Categories and rules.</p><p class="err" id="nl-err"></p></div>
+    <div class="sheet-f"><button class="btn" data-ok>Add line</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('#nl-icon').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; icon = b.dataset.i; s.querySelectorAll('#nl-icon .chip').forEach(x => x.classList.toggle('on', x === b)); });
+      const go = async () => {
+        const name = s.querySelector('#nl-name').value.trim(), err = s.querySelector('#nl-err');
+        if (!name) { err.textContent = 'Give the line a name.'; return; }
+        const same = S.categories.find(c => c.kind === kind && normText(c.name) === normText(name));
+        if (same) { if (same.archived) await save('category', { ...same, archived: false }); finished = true; close(); done(same); return; }
+        const c = { id: uuid(), key: null, name, kind, icon, color: PALETTE[S.categories.length % PALETTE.length], archived: false };
+        await save('category', c); finished = true; close(); done(c);
+      };
+      s.querySelector('[data-ok]').onclick = go; s.querySelector('#nl-name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+      setTimeout(() => s.querySelector('#nl-name').focus(), 50);
+    },
+  });
+  m.onClose(() => { if (!finished) done(null); });
+}
+// Any menu offering "lib:" or "new:" choices: add the line, then choose it, so the form carries on as if it had been there
+document.addEventListener('focusin', e => { if (e.target.tagName === 'SELECT') e.target.dataset.prev = e.target.value; }, true);
+document.addEventListener('change', e => {
+  const el = e.target; if (el.tagName !== 'SELECT' || !/^(lib|new):/.test(el.value)) return;
+  e.stopPropagation(); const v = el.value; el.value = el.dataset.prev || '';
+  (async () => {
+    const c = v.startsWith('lib:') ? await addLibCat(v.slice(4)) : await new Promise(r => newLineForm(v.slice(4), r));
+    if (!c) return;
+    const lib = [...el.options].find(o => o.value === v); if (lib) lib.remove();
+    if (![...el.options].some(o => o.value === c.id)) { const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.icon} ${c.name}`; const host = el.querySelector('optgroup') || el; host.insertBefore(o, host.firstChild); }
+    el.value = c.id; el.dataset.prev = c.id; el.dispatchEvent(new Event('change', { bubbles: true })); toast(`“${c.name}” added`);
+  })();
+}, true);
+// In business and project forms: show the lines that fit first, the rest behind "Show all", and never the personal catch-all
+function markLinePicks(s, sug = new Set(), used = new Set(), bizForm = false) {
+  s.querySelectorAll('.lp .biz-pick').forEach(l => {
+    const inp = l.querySelector('input[type=checkbox]'), id = inp && (inp.dataset.inc || inp.dataset.cost), c = id && CAT.get(id); if (!c) return;
+    l.classList.toggle('pers', !sug.has(id) && !used.has(id)); l.classList.toggle('sug', sug.has(id)); l.classList.toggle('never', bizForm && c.key === 'business');
+  });
+  s.querySelectorAll('.lp').forEach(box => {
+    const word = box.classList.contains('lp-in') ? 'money-in' : 'spending';
+    if (!box.dataset.toggled) box.classList.toggle('showall', !sug.size);   // nothing to suggest yet: show every line
+    let b = box.nextElementSibling && box.nextElementSibling.matches('[data-lpall]') ? box.nextElementSibling : null;
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'link small'; b.dataset.lpall = '1'; b.style.margin = '8px 0 0'; box.after(b); b.onclick = () => { box.dataset.toggled = '1'; box.classList.toggle('showall'); markLinePicks(s, sug, used, bizForm); }; }
+    const hidden = [...box.querySelectorAll('.biz-pick')].filter(l => l.classList.contains('pers') && !l.classList.contains('on') && !l.classList.contains('never')).length;
+    b.textContent = box.classList.contains('showall') ? (sug.size ? 'Show only the lines that fit' : '') : hidden ? `Show all ${word} lines (${hidden} more)` : '';
+    b.hidden = !b.textContent;
+  });
+}
+const addLineBox = p => `<div class="add-line"><input id="${p}-nl" maxlength="60" placeholder="Not listed? Type a new line"><select id="${p}-nlk" aria-label="Kind of line"><option value="income">Money in</option><option value="expense">Spending</option></select><button type="button" class="btn sm" data-addline>${ic('plus', 16)}Add</button></div>`;
+function suggestFor(K) {
+  const out = { inc: [], cost: [], missing: [] }; if (!K) return out;
+  const find = (kw, kind) => S.categories.find(c => c.kind === kind && !c.archived && c.key !== 'business' && kw.some(w => (' ' + normText(c.name) + ' ').includes(' ' + w)));
+  for (const [name, icon, kw] of K.inc || []) { const c = find(kw, 'income'); if (c) out.inc.push(c.id); else out.missing.push({ name, icon, kind: 'income' }); }
+  for (const [name, icon, kw, cos] of K.cost || []) { const c = find(kw, 'expense'); if (c) out.cost.push({ id: c.id, cos: !!cos }); else out.missing.push({ name, icon, kind: 'expense', cos: !!cos }); }
+  return out;
+}
+
 const PALETTE = ['#1C2042', '#3B5BDB', '#1E7D57', '#2F9E44', '#0C8599', '#1971C2', '#7048E8', '#9C36B5', '#C2255C', '#E03131', '#E8590C', '#F08C00', '#E8A400', '#B88A2E', '#66A80F', '#495057', '#868E96'];
 
 /* ---------- Currencies & exchange rates ---------- */
@@ -1738,36 +1855,67 @@ async function undoImport(imp) {
 
 /* ---------- Businesses: profit or loss of a side gig, rideshare driving or self-employment ---------- */
 const businesses = () => (S.settings.businesses || []);
-/* Kinds of business. Each suggests the money-in and cost lines it usually has; lines marked true are cost of sales.
-   Keywords find a matching category the person already has, so nothing is duplicated. */
+/* Kinds of business. Each suggests its money-in and cost lines; cost lines marked true are cost of sales.
+   Keywords find a matching line the member already has, so nothing is duplicated. */
 const BIZ_KINDS = {
-  goods: { label: 'Buying and selling goods', hint: 'A shop, online sales or trading', icon: '🛍️',
-    inc: [['Sales', '🛍️', ['sales', 'sold']]],
-    cost: [['Cost of goods sold', '📦', ['cost of goods', 'stock', 'inventory', 'goods for resale'], true], ['Packaging and shipping', '🚚', ['shipping', 'packaging', 'postage']], ['Shop rent', '🏬', ['shop rent', 'store rent', 'stall']], ['Card and platform fees', '💳', ['platform fee', 'merchant', 'card fee', 'processing']], ['Advertising', '📣', ['advertis', 'marketing']]] },
-  services: { label: 'Services', hint: 'Hair, cleaning, tutoring, consulting or freelancing', icon: '🧰',
-    inc: [['Service fees', '🧾', ['service fee', 'freelance', 'consult', 'tutor', 'client']]],
-    cost: [['Materials and supplies', '🧴', ['materials', 'supplies'], true], ['Tools and equipment', '🛠️', ['tools', 'equipment']], ['Software and subscriptions', '💻', ['software', 'subscription']], ['Travel for work', '🚌', ['travel for work', 'work travel']], ['Advertising', '📣', ['advertis', 'marketing']]] },
+  goods: { label: 'Shop or online selling', hint: 'A shop, market stall, online store or trading', icon: '🛍️',
+    inc: [['Sales', '🛍️', ['sales', 'sold']], ['Online sales', '🛒', ['online sales']], ['Wholesale sales', '📦', ['wholesale']], ['Delivery fees charged', '🚚', ['delivery fee']]],
+    cost: [['Stock for resale', '📦', ['stock', 'cost of goods', 'inventory', 'goods for resale'], true], ['Packaging', '🥡', ['packaging'], true], ['Shipping and delivery', '🚚', ['shipping', 'postage', 'delivery cost']], ['Shop rent', '🏬', ['shop rent', 'store rent', 'stall']], ['Market tolls', '🎫', ['market toll']], ['Platform and card fees', '💳', ['platform fee', 'merchant', 'card fee', 'processing']], ['Advertising', '📣', ['advertis', 'marketing']], ['Staff wages', '👥', ['wages', 'staff']], ['Licences and permits', '📄', ['licence', 'license', 'permit']]] },
+  services: { label: 'Services and consulting', hint: 'Consulting, cleaning, repairs or freelancing', icon: '🧰',
+    inc: [['Service fees', '🧾', ['service fee', 'client', 'freelance', 'consult']], ['Retainers', '📅', ['retainer']], ['Expenses repaid by clients', '🔁', ['expenses repaid', 'reimburs']]],
+    cost: [['Materials and supplies', '🧴', ['materials', 'supplies'], true], ['Subcontractors', '🤝', ['subcontract', 'contract labour', 'helper'], true], ['Software and subscriptions', '💻', ['software', 'subscription']], ['Office or co-working rent', '🏢', ['office rent', 'co-working', 'cowork']], ['Business insurance', '🛡️', ['business insurance', 'liability insurance']], ['Professional dues and licences', '🎖️', ['professional dues', 'dues']], ['Training', '🎓', ['training', 'courses']], ['Travel for work', '🚌', ['travel for work', 'work travel']], ['Advertising', '📣', ['advertis', 'marketing']]] },
   food: { label: 'Food and catering', hint: 'Catering, a food stall, baking or a restaurant', icon: '🍲',
-    inc: [['Food sales', '🍲', ['food sales', 'catering']]],
-    cost: [['Ingredients', '🥬', ['ingredient', 'food stock'], true], ['Packaging', '🥡', ['packaging'], true], ['Transport and delivery', '🚚', ['delivery']], ['Kitchen equipment', '🍳', ['kitchen', 'equipment']], ['Stall or kitchen rent', '🏬', ['stall', 'kitchen rent']]] },
+    inc: [['Food sales', '🍲', ['food sales']], ['Catering orders', '🍱', ['catering']], ['Delivery charges', '🛵', ['delivery charge']]],
+    cost: [['Ingredients', '🥬', ['ingredient', 'food stock'], true], ['Packaging', '🥡', ['packaging'], true], ['Cooking gas', '🔥', ['cooking gas', 'lpg', 'gas refill'], true], ['Kitchen equipment', '🍳', ['kitchen']], ['Stall or kitchen rent', '🏬', ['stall', 'kitchen rent']], ['Staff wages', '👥', ['wages', 'staff']], ['Transport and delivery', '🚚', ['delivery', 'transport']], ['Health permits', '📄', ['health permit', 'food permit']]] },
   driving: { label: 'Driving and delivery', hint: 'Rideshare, food delivery or courier work', icon: '🚗',
-    inc: [['Rideshare and delivery earnings', '🚗', ['uber', 'lyft', 'doordash', 'skip the dishes', 'rideshare', 'ride', 'delivery earnings', 'courier']]],
-    cost: [['Fuel', '⛽', ['fuel', 'gas']], ['Car repairs and maintenance', '🔧', ['repair', 'maintenance']], ['Car insurance', '🛡️', ['car insurance', 'vehicle insurance', 'auto insurance']], ['Phone and data', '📱', ['phone', 'data']], ['Platform fees', '💳', ['platform fee']]] },
+    inc: [['Rideshare earnings', '🚗', ['uber', 'lyft', 'bolt', 'rideshare', 'ride']], ['Delivery earnings', '🛵', ['doordash', 'skip', 'glovo', 'delivery earnings', 'courier']], ['Tips', '🪙', ['tips']], ['Bonuses and promotions', '🎉', ['bonus', 'promotion', 'quest']]],
+    cost: [['Fuel', '⛽', ['fuel', 'gas']], ['Car repairs and maintenance', '🔧', ['repair', 'maintenance']], ['Car insurance', '🛡️', ['car insurance', 'vehicle insurance', 'auto insurance']], ['Platform fees', '💳', ['platform fee', 'service fee', 'commission']], ['Phone and data', '📱', ['phone', 'data']], ['Parking and tolls', '🅿️', ['parking', 'toll']], ['Car wash', '🧽', ['car wash']], ['Inspections and licences', '🪪', ['inspection', 'licence', 'license', 'registration']]] },
   rental: { label: 'Rentals and property', hint: 'Renting out a house, rooms, land or equipment', icon: '🏠',
-    inc: [['Rent received', '🏠', ['rent received', 'rental income', 'tenant']]],
-    cost: [['Property repairs', '🔨', ['property repair', 'repairs']], ['Property tax and rates', '🏛️', ['property tax', 'rates']], ['Property insurance', '🛡️', ['property insurance', 'home insurance']], ['Utilities for the property', '💡', ['utilit']], ['Agent and management fees', '🤝', ['agent', 'management fee']]] },
+    inc: [['Rent received', '🏠', ['rent received', 'rental income', 'tenant']], ['Short-stay income', '🛏️', ['airbnb', 'short-stay', 'short stay']], ['Late fees received', '⏰', ['late fees received']]],
+    cost: [['Property repairs', '🔨', ['property repair', 'repairs']], ['Property tax and rates', '🏛️', ['property tax', 'rates']], ['Property insurance', '🛡️', ['property insurance', 'home insurance', 'home or tenant']], ['Utilities for the property', '💡', ['utilit']], ['Agent and management fees', '🤝', ['agent', 'management fee']], ['Cleaning', '🧹', ['cleaning']], ['Mortgage interest', '🏦', ['mortgage interest']], ['Legal and documents', '📄', ['legal', 'document']]] },
+  beauty: { label: 'Hair, beauty and fashion', hint: 'A salon, barbering, make-up, tailoring or fashion', icon: '💇',
+    inc: [['Service fees', '✂️', ['service fee', 'salon']], ['Product sales', '🧴', ['product sales']], ['Tips', '🪙', ['tips']]],
+    cost: [['Products and supplies', '🧴', ['products', 'supplies'], true], ['Fabrics and materials', '🧵', ['fabric', 'materials'], true], ['Chair or shop rent', '💺', ['chair rent', 'shop rent']], ['Equipment', '💈', ['equipment']], ['Staff wages', '👥', ['wages', 'staff']], ['Utilities', '💡', ['utilit', 'electricity']], ['Advertising', '📣', ['advertis', 'marketing']]] },
+  farming: { label: 'Farming', hint: 'Crops, livestock, poultry or fish', icon: '🌾',
+    inc: [['Produce sales', '🌽', ['produce', 'crop sales', 'harvest']], ['Livestock sales', '🐐', ['livestock', 'poultry sales', 'egg sales']]],
+    cost: [['Seeds and seedlings', '🌱', ['seed'], true], ['Fertilizer and chemicals', '🧪', ['fertili', 'chemical', 'pesticide', 'spray'], true], ['Animal feed', '🌾', ['feed'], true], ['Farm labour', '👨‍🌾', ['farm labour', 'labour', 'labor']], ['Land rent and clearing', '🚜', ['land rent', 'clearing', 'ploughing']], ['Tools and equipment', '🛠️', ['tools', 'equipment']], ['Irrigation and water', '💧', ['irrigation']], ['Transport to market', '🚚', ['transport to market']], ['Vet services', '🩺', ['vet']]] },
+  trades: { label: 'Construction and trades', hint: 'Building, plumbing, electrical, carpentry or masonry', icon: '🔨',
+    inc: [['Contract payments', '🧾', ['contract payment']], ['Labour charges', '🛠️', ['labour charge', 'workmanship']], ['Materials recharged', '📦', ['materials recharged']]],
+    cost: [['Building materials', '🧱', ['building materials', 'materials', 'cement', 'blocks'], true], ['Subcontractors', '🤝', ['subcontract', 'helper'], true], ['Tools', '🛠️', ['tools']], ['Equipment hire', '🚜', ['equipment hire', 'equipment rental']], ['Transport', '🚚', ['transport']], ['Safety gear', '🦺', ['safety']], ['Licences', '📄', ['licence', 'license', 'permit']]] },
+  transport: { label: 'Transport business', hint: 'Owning a taxi, trotro, truck or delivery van', icon: '🚐',
+    inc: [['Driver’s daily sales', '💵', ['daily sales', 'driver sales']], ['Hire charges', '🚐', ['hire charge', 'hiring']], ['Delivery fees', '🚚', ['delivery fee']]],
+    cost: [['Fuel', '⛽', ['fuel']], ['Driver wages', '👨‍✈️', ['driver wage']], ['Repairs and maintenance', '🔧', ['repair', 'maintenance']], ['Vehicle insurance', '🛡️', ['vehicle insurance', 'car insurance', 'insurance']], ['Roadworthy and licences', '🪪', ['roadworthy', 'licence', 'license', 'registration']], ['Station and union dues', '🎫', ['station', 'union']]] },
+  creative: { label: 'Creative and media', hint: 'Photography, video, design, music or content', icon: '📸',
+    inc: [['Bookings', '📅', ['booking']], ['Content and print sales', '🖼️', ['content sales', 'print sales']], ['Sponsorships and ads', '📣', ['sponsor', 'ad revenue']]],
+    cost: [['Equipment', '🎥', ['equipment', 'camera']], ['Software', '💻', ['software', 'subscription']], ['Props and materials', '🎭', ['props']], ['Assistants', '🤝', ['assistant']], ['Travel for shoots', '🚌', ['travel for shoots']]] },
+  education: { label: 'Tutoring, school or daycare', hint: 'Lessons, a school, a training centre or childcare', icon: '🎓',
+    inc: [['Fees received', '🧾', ['fees received', 'tuition received']], ['Registration fees', '📝', ['registration fee']]],
+    cost: [['Teaching materials', '📚', ['teaching', 'books and supplies']], ['Rent', '🏫', ['premises rent', 'rent and housing']], ['Staff wages', '👥', ['wages', 'staff']], ['Meals and snacks', '🍎', ['meals', 'snacks']]] },
   other: { label: 'Something else', hint: 'Choose the lines yourself', icon: '💼', inc: [], cost: [] },
 };
-// For a kind, which existing categories match each suggestion, and which suggestions are missing
-function bizSuggest(kind) {
-  const K = BIZ_KINDS[kind]; if (!K) return { inc: [], cost: [], missing: [] };
-  const find = (kw, catKind) => S.categories.find(c => c.kind === catKind && !c.archived && kw.some(w => normText(c.name).includes(' ' + w) || normText(c.name).includes(w + ' ')));
-  const out = { inc: [], cost: [], missing: [] };
-  for (const [name, icon, kw] of K.inc) { const c = find(kw, 'income'); if (c) out.inc.push(c.id); else out.missing.push({ name, icon, kind: 'income' }); }
-  for (const [name, icon, kw, cos] of K.cost) { const c = find(kw, 'expense'); if (c) out.cost.push({ id: c.id, cos: !!cos }); else out.missing.push({ name, icon, kind: 'expense', cos: !!cos }); }
-  return out;
-}
-const bizHasCos = b => ['goods', 'food', 'services'].includes(b.kind) || (b.costCats || []).some(c => c.cos);
+const bizSuggest = kind => suggestFor(BIZ_KINDS[kind]);
+const bizHasCos = b => !!(BIZ_KINDS[b.kind] && BIZ_KINDS[b.kind].cost.some(c => c[3])) || (b.costCats || []).some(c => c.cos);
+// Kinds of project, each with the lines it usually has
+const PROJECT_KINDS = {
+  building: { label: 'Building or renovation', icon: '🏗️', inc: [['Family contributions', '👪', ['family contribution']]],
+    cost: [['Land and documents', '📜', ['land', 'documents']], ['Plans and permits', '📐', ['plans', 'permit']], ['Blocks, cement and sand', '🧱', ['blocks', 'cement', 'sand']], ['Iron rods and roofing', '🏚️', ['iron rod', 'roofing', 'roof']], ['Labour', '👷', ['labour', 'labor', 'mason', 'carpenter']], ['Plumbing', '🚿', ['plumbing']], ['Electrical', '💡', ['electrical', 'wiring']], ['Windows and doors', '🚪', ['window', 'door']], ['Tiles and finishing', '🧩', ['tiles', 'finishing']], ['Painting', '🎨', ['paint']], ['Transport of materials', '🚚', ['transport of materials']], ['Site security', '🔐', ['site security']]] },
+  event: { label: 'Wedding or event', icon: '💍', inc: [['Contributions and gifts', '🎁', ['contributions and gifts', 'contributions received']], ['Ticket sales', '🎟️', ['ticket']]],
+    cost: [['Venue', '🏛️', ['venue']], ['Catering and drinks', '🍽️', ['catering', 'drinks']], ['Decor and canopy hire', '🎪', ['decor', 'canopy']], ['Music and MC', '🎵', ['music']], ['Photo and video', '📸', ['photo', 'video']], ['Outfits', '👗', ['outfit']], ['Printing', '🖨️', ['printing', 'invitation']], ['Transport', '🚐', ['event transport']], ['Rings', '💍', ['ring']], ['Souvenirs', '🎀', ['souvenir']]] },
+  funeral: { label: 'Funeral', icon: '🕯️', inc: [['Donations received', '🤲', ['donations received']]],
+    cost: [['Mortuary', '🏥', ['mortuary']], ['Coffin', '⚱️', ['coffin', 'casket']], ['Venue and canopy hire', '🎪', ['venue', 'canopy']], ['Food and drinks', '🍽️', ['food and drinks']], ['Printing', '🖨️', ['printing', 'brochure']], ['Cloth', '🧣', ['cloth']], ['Transport', '🚐', ['funeral transport']], ['Church fees', '⛪', ['church fee']], ['Music', '🎵', ['music']]] },
+  school: { label: 'School term', icon: '🎒', inc: [],
+    cost: [['Tuition', '🎓', ['tuition', 'school fees']], ['Boarding', '🛏️', ['boarding']], ['Books and supplies', '📚', ['books and supplies']], ['Uniform', '👕', ['uniform']], ['School transport', '🚌', ['school transport']], ['Exam fees', '📝', ['exam']], ['Pocket money', '💵', ['pocket money']]] },
+  farm: { label: 'Farm season', icon: '🌾', inc: [['Produce sales', '🌽', ['produce', 'harvest']]],
+    cost: [['Land clearing', '🚜', ['clearing']], ['Seeds', '🌱', ['seed']], ['Fertilizer', '🧪', ['fertili']], ['Farm labour', '👨‍🌾', ['farm labour']], ['Spraying', '💦', ['spray']], ['Harvesting', '🧺', ['harvesting']], ['Storage', '🏚️', ['storage']], ['Transport to market', '🚚', ['transport to market']]] },
+  client: { label: 'Client job or contract', icon: '🧾', inc: [['Deposit', '💵', ['deposit']], ['Progress payments', '🧾', ['progress payment']], ['Final payment', '✅', ['final payment']]],
+    cost: [['Materials', '📦', ['materials']], ['Subcontractors', '🤝', ['subcontract', 'contract labour']], ['Equipment hire', '🚜', ['equipment hire', 'equipment rental']], ['Labour', '👷', ['labour']], ['Job transport', '🚚', ['job transport']]] },
+  trip: { label: 'Trip or holiday', icon: '✈️', inc: [],
+    cost: [['Flights', '🛫', ['flights']], ['Accommodation', '🏨', ['hotels', 'accommodation']], ['Visas', '🛂', ['visa']], ['Travel insurance', '🧳', ['travel insurance']], ['Local transport', '🚕', ['local transport', 'taxi']], ['Meals', '🍽️', ['meals', 'dining']], ['Activities', '🎟️', ['activities']]] },
+  moving: { label: 'Moving or relocating', icon: '📦', inc: [],
+    cost: [['Movers', '🚚', ['movers']], ['Packing materials', '📦', ['packing']], ['Deposits', '🔑', ['rent deposit']], ['Immigration fees', '📄', ['immigration']], ['Flights', '🛫', ['flights']], ['Temporary housing', '🏨', ['temporary housing']]] },
+  other: { label: 'Something else', icon: '📁', inc: [], cost: [] },
+};
+
 function businessResult(b, from, to) {
   const f = flows(from, to);
   const inc = (b.incomeCats || []).filter(id => CAT.has(id)).map(id => ({ id, name: CAT.get(id).name, icon: CAT.get(id).icon, amt: f.byCat.get(id) || 0 }));
@@ -2156,7 +2304,7 @@ const catOptionsFor = (sel, dir) => {
   const opt = c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`;
   const list = k => S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel));
   const eq = main === 'income' ? 'capital' : 'drawings';
-  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup><optgroup label="Equity (${main === 'income' ? 'not income' : 'not spending'})"><option value="eq:${eq}" ${sel === 'eq:' + eq ? 'selected' : ''}>⚖️ ${EQUITY[eq].choice}</option></optgroup>`;
+  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup><optgroup label="Equity (${main === 'income' ? 'not income' : 'not spending'})"><option value="eq:${eq}" ${sel === 'eq:' + eq ? 'selected' : ''}>⚖️ ${EQUITY[eq].choice}</option></optgroup>${libOptions(main)}`;
 };
 const catOptions = (sel, kind) => ['expense', 'income'].filter(k => !kind || k === kind).map(k => `<optgroup label="${k === 'income' ? 'Money in' : 'Spending'}">${S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel)).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
 function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = true } = {}) {
@@ -2476,7 +2624,7 @@ function bulkCategory() {
   openModal(`${sheetHead(`Change category or type for ${plural(ok.length, 'transaction')}`)}<div class="sheet-b">
     <p class="small muted">${plural(nIn, 'entry', 'entries')} brought money in and ${plural(nOut, 'entry', 'entries')} took money out. Each keeps its direction and amount, so no balance changes. Balance updates can be filed here too.</p>
     <label class="field"><span>File them under</span><select id="bc-cat"><option value="">Choose</option>
-      <optgroup label="Equity (not income or spending)"><option value="eq:auto">⚖️ Capital introduced for money in, Drawings for money out</option><option value="eq:capital">⚖️ Capital introduced (money in only)</option><option value="eq:drawings">⚖️ Drawings (money out only)</option></optgroup>${catOptions()}</select></label>
+      ${libOptions('expense')}${libOptions('income')}<optgroup label="Equity (not income or spending)"><option value="eq:auto">⚖️ Capital introduced for money in, Drawings for money out</option><option value="eq:capital">⚖️ Capital introduced (money in only)</option><option value="eq:drawings">⚖️ Drawings (money out only)</option></optgroup>${catOptions()}</select></label>
     <div class="notice info small" id="bc-prev"></div>
     <p class="small muted">A spending category on money in records it as a refund that reduces that spending. A money-in category on money out reduces that income.${skip ? ` ${plural(skip, 'transfer or split', 'transfers or splits')} in your selection ${skip === 1 ? 'stays' : 'stay'} as ${skip === 1 ? 'it is' : 'they are'}.` : ''} Anything waiting in Review is posted.</p><p class="err" id="bc-err"></p></div>
     <div class="sheet-f"><button class="btn" data-save>Change</button></div>`, {
@@ -3532,7 +3680,7 @@ function budgetForm(b) {
   const avg = id => { let s = 0; for (let i = 1; i <= 3; i++) { const ms = monthStart(addMonths(today(), -i)); s += flows(ms, monthEnd(ms)).byCat.get(id) || 0; } return s / 3; };
   const opt = c => `<option value="${c.id}" ${c.id === b.categoryId ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`;
   openModal(`${sheetHead(isNew ? 'Add budget' : 'Edit budget')}<div class="sheet-b">
-    <label class="field"><span>Category</span><select id="bf-cat"><option value="">Choose a category</option><optgroup label="Spending limit">${pick('expense').map(opt).join('')}</optgroup><optgroup label="Money in target">${pick('income').map(opt).join('')}</optgroup></select></label>
+    <label class="field"><span>Category</span><select id="bf-cat"><option value="">Choose a category</option><optgroup label="Spending limit">${pick('expense').map(opt).join('')}</optgroup><optgroup label="Money in target">${pick('income').map(opt).join('')}</optgroup>${libOptions('expense')}${libOptions('income')}</select></label>
     <label class="amount-in"><b>${base()}</b><input id="bf-amt" inputmode="decimal" placeholder="Monthly amount" value="${esc(b.amount)}"></label>
     <p class="small muted" id="bf-hint"></p><p class="err" id="bf-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add budget' : 'Save changes'}</button></div>`, {
@@ -3642,7 +3790,7 @@ function bizMonthTable(h, selK) {
       return `<button type="button" class="bm-item ${x.k === selK ? 'on' : ''}" data-bm="${x.k}" ${x.k === selK ? 'aria-current="true"' : ''}><span class="bm-l"><b>${fmtMonthLong(x.k)}${x.k === nowK ? ' <span class="tiny faint">so far</span>' : ''}</b><span class="tiny faint">Income ${money(x.r.tInc)}, costs ${money(x.r.tCost)}</span><span class="tiny ${Math.abs(d) < 0.005 ? 'faint' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? `Same profit as ${pk}` : `Profit ${d > 0 ? 'up' : 'down'} ${money(Math.abs(d))} on ${pk}`}</span></span><span class="bm-r"><b class="${x.r.profit >= 0 ? 'pos' : 'neg'}">${money(x.r.profit, base(), { sign: true })}</b></span></button>`; }).join('')}
       <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, costs ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
 }
-const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '🧰', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾'];
+const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '🧰', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾', '💇', '🌾', '🔨', '🚐', '🎓'];
 function bizForm(b, opts = {}) {
   const isNew = !b || !!opts.isNew;
   b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '💼', kind: '', incomeCats: [], costCats: [], costAccounts: [] };
@@ -3661,9 +3809,10 @@ function bizForm(b, opts = {}) {
     <label class="field"><span>What kind of business is it?</span><select id="bz-kind"><option value="">Choose</option>${Object.entries(BIZ_KINDS).map(([k, K]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${K.icon} ${esc(K.label)}: ${esc(K.hint)}</option>`).join('')}</select><small>Sika ticks the lines this kind of business usually has. You can change any of them.</small></label>
     <div id="bz-miss"></div>
     <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
-    <div class="field"><span>Income from this business</span><div class="biz-picks">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
-    <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share. For goods you sell, tick <b>Cost of sales</b> on what you paid for them, so Sika can show your gross profit.</small><div class="biz-picks costs ${bizHasCos(b) ? '' : 'nocos'}" id="bz-costs">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
-    ${accs.length ? `<div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
+    <div class="field"><span>Income from this business</span><small>The lines that fit this kind of business. Tick each one that belongs to it.</small><div class="biz-picks lp lp-in">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
+    <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share. For goods you sell, tick <b>Cost of sales</b> on what you paid for them, so Sika can show your gross profit.</small><div class="biz-picks lp costs ${bizHasCos(b) ? '' : 'nocos'}" id="bz-costs">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
+    ${accs.length ? `${addLineBox('bz')}
+    <div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
       return `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-acc="${a.id}" ${on ? 'checked' : ''}><span>${acctMeta(a.type).icon} <b>${esc(a.name)}</b><br><span class="tiny faint">${payInfo(a)}</span></span><span class="biz-share" ${on ? '' : 'hidden'}>${hasT ? `<select data-mode-acc="${a.id}" aria-label="What to count"><option value="interest" ${mode === 'interest' ? 'selected' : ''}>Interest only</option><option value="full" ${mode === 'full' ? 'selected' : ''}>Full payment</option></select>` : `<span class="tiny faint" style="max-width:150px">Full payment. Add loan details on the account page to count only interest.</span>`}<input inputmode="numeric" data-share-acc="${a.id}" value="${shareOf(b.costAccounts, a.id)}" aria-label="Business share percent">%</span></label>`; }).join('')}</div></div>` : ''}
     <p class="err" id="bz-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add business' : 'Save changes'}</button></div>`, {
@@ -3687,15 +3836,26 @@ function bizForm(b, opts = {}) {
         };
       };
       const kindSel = s.querySelector('#bz-kind');
+      const sugOf = k => { const g = bizSuggest(k); return new Set([...g.inc, ...g.cost.map(c => c.id)]); };
       if (b.kind) showMissing(b.kind);
+      const usedB = new Set(businesses().filter(x => x.id !== b.id).flatMap(x => [...(x.incomeCats || []), ...(x.costCats || []).map(c => c.id)]));
+      markLinePicks(s, sugOf(b.kind), usedB, true);
+      s.querySelector('[data-addline]').onclick = async () => {
+        const name = s.querySelector('#bz-nl').value.trim(), kind = s.querySelector('#bz-nlk').value; if (!name) { s.querySelector('#bz-nl').focus(); return; }
+        grab(); let c = S.categories.find(x => x.kind === kind && normText(x.name) === normText(name));
+        if (!c) { c = { id: uuid(), key: null, name, kind, icon: kind === 'income' ? '💵' : '🏷️', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); }
+        else if (c.archived) await save('category', { ...c, archived: false });
+        if (kind === 'income') { if (!b.incomeCats.includes(c.id)) b.incomeCats.push(c.id); } else if (!b.costCats.some(x => x.id === c.id)) b.costCats.push({ id: c.id, share: 100 });
+        close(); toast(`“${name}” added`); setTimeout(() => bizForm(b, { isNew }), 0);
+      };
       kindSel.addEventListener('change', () => {
-        const k = kindSel.value, K = BIZ_KINDS[k]; s.querySelector('#bz-costs').classList.toggle('nocos', !['goods', 'food', 'services'].includes(k));
+        const k = kindSel.value, K = BIZ_KINDS[k]; s.querySelector('#bz-costs').classList.toggle('nocos', !(K && K.cost.some(c => c[3])));
         if (!K) { s.querySelector('#bz-miss').innerHTML = ''; return; }
         const g = bizSuggest(k);
         for (const id of g.inc) tick(`[data-inc="${id}"]`, true);
         for (const c of g.cost) { tick(`[data-cost="${c.id}"]`, true); if (c.cos) { const x = s.querySelector(`[data-cos="${c.id}"]`); if (x) x.checked = true; } }
         if (isNew && !s.querySelector('#bz-name').value.trim()) { b.icon = K.icon; s.querySelectorAll('#bz-icon .chip').forEach(x => x.classList.toggle('on', x.dataset.i === K.icon)); }
-        showMissing(k);
+        showMissing(k); markLinePicks(s, sugOf(k), usedB, true);
       });
       s.querySelector('[data-save]').onclick = async () => {
         const name = s.querySelector('#bz-name').value.trim(), err = s.querySelector('#bz-err');
@@ -3734,21 +3894,24 @@ VIEWS.projects = () => {
         ${r.rows.length ? `<div class="rows">${shown.map(x => `<div class="pj-tx">${txRow(x.t)}<button type="button" class="link small" data-act="proj-remove" data-id="${pr.id}" data-t="${x.t.id}" aria-label="Remove from ${esc(pr.name)}">Remove</button></div>`).join('')}</div>${r.rows.length > shown.length ? `<p class="small faint" style="margin-top:8px">Showing the latest ${shown.length}. The totals above include all ${r.rows.length}.</p>` : ''}` : `<p class="small faint">Nothing in this project yet. Tick its money-in and money-out lines in Edit, or add transactions to it.</p>`}</details></section>`;
   }).join('') + `<p class="small faint">To add several transactions at once, go to Transactions, tap Select, choose them and tap Project. You can also open any transaction and pick its project.</p>`;
 };
-const PROJ_ICONS = ['🏗️', '🏠', '🔨', '🎉', '💍', '⛪', '🎓', '🌾', '🚚', '🚗', '✈️', '🧾'];
-function projForm(pr) {
-  const isNew = !pr;
-  pr = pr ? JSON.parse(JSON.stringify(pr)) : { id: uuid(), name: '', icon: '🏗️', start: monthStart(today()), end: '', budget: '', note: '', incomeCats: [], costCats: [], accounts: [], exclude: [] };
+const PROJ_ICONS = ['💍', '🕯️', '🎒', '🌾', '🧾', '✈️', '📦', '📁', '🏗️', '🏠', '🔨', '🎉', '💍', '⛪', '🎓', '🌾', '🚚', '🚗', '✈️', '🧾'];
+function projForm(pr, opts = {}) {
+  const isNew = !pr || !!opts.isNew;
+  pr = pr ? JSON.parse(JSON.stringify(pr)) : { id: uuid(), name: '', kind: '', icon: '🏗️', start: monthStart(today()), end: '', budget: '', note: '', incomeCats: [], costCats: [], accounts: [], exclude: [] };
   const incs = S.categories.filter(c => c.kind === 'income' && (!c.archived || pr.incomeCats.includes(c.id))).sort(byName);
   const exps = S.categories.filter(c => c.kind === 'expense' && (!c.archived || pr.costCats.includes(c.id))).sort(byName);
   const accs = S.accounts.filter(a => (!a.archived && ['bank', 'savings', 'cash', 'mobile', 'credit_card'].includes(a.type)) || pr.accounts.includes(a.id));
   const pick = (name, id, on, label) => `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-${name}="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
   openModal(`${sheetHead(isNew ? 'Add a project' : 'Edit project')}<div class="sheet-b">
     <label class="field"><span>Name</span><input id="pj-name" placeholder="For example: Kitchen renovation" value="${esc(pr.name)}"></label>
+    <label class="field"><span>What kind of project is it?</span><select id="pj-kind"><option value="">Choose</option>${Object.entries(PROJECT_KINDS).map(([k, K]) => `<option value="${k}" ${pr.kind === k ? 'selected' : ''}>${K.icon} ${esc(K.label)}</option>`).join('')}</select><small>Sika ticks the lines this kind of project usually has. You can change any of them.</small></label>
+    <div id="pj-miss"></div>
     <div class="field"><span>Icon</span><div class="chips" id="pj-icon">${PROJ_ICONS.map(i => `<button type="button" class="chip ${i === pr.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
     <div class="grid2"><label class="field"><span>Starts</span><input type="date" id="pj-start" value="${esc(pr.start || '')}"></label><label class="field"><span>Ends (optional)</span><input type="date" id="pj-end" value="${esc(pr.end || '')}"></label></div>
     <label class="field"><span>Budget for money out, in ${base()} (optional)</span><input id="pj-budget" inputmode="decimal" value="${esc(pr.budget ?? '')}" placeholder="Leave empty for no budget"></label>
-    <div class="field"><span>Where its money comes from</span><small>Money in from these lines counts while the project runs. Leave them all unticked if the project has no income.</small><div class="biz-picks">${incs.map(c => pick('inc', c.id, pr.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
-    <div class="field"><span>What it spends on</span><small>Spending on these lines counts while the project runs. For costs that are only partly for the project, such as some groceries for an event, leave the line unticked and add those transactions to the project instead.</small><div class="biz-picks">${exps.map(c => pick('cost', c.id, pr.costCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
+    <div class="field"><span>Where its money comes from</span><small>Money in from these lines counts while the project runs. Leave them all unticked if the project has no income.</small><div class="biz-picks lp lp-in">${incs.map(c => pick('inc', c.id, pr.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
+    <div class="field"><span>What it spends on</span><small>Spending on these lines counts while the project runs. For costs that are only partly for the project, such as some groceries for an event, leave the line unticked and add those transactions to the project instead.</small><div class="biz-picks lp">${exps.map(c => pick('cost', c.id, pr.costCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
+    ${addLineBox('pj')}
     ${accs.length ? `<div class="field"><span>Accounts used only for this project (optional)</span><small>Everything in these accounts counts while the project runs. Money moved in from your other accounts shows as what you put in.</small><div class="biz-picks wide">${accs.map(a => pick('acc', a.id, pr.accounts.includes(a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`)).join('')}</div></div>` : ''}
     <label class="field"><span>Note (optional)</span><input id="pj-note" value="${esc(pr.note || '')}" placeholder="For example: contractor, address or goal"></label>
     <p class="err" id="pj-err"></p></div>
@@ -3757,6 +3920,36 @@ function projForm(pr) {
       s.querySelector('#pj-icon').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; pr.icon = c.dataset.i; s.querySelectorAll('#pj-icon .chip').forEach(x => x.classList.toggle('on', x === c)); });
       s.addEventListener('change', e => { const lab = e.target.closest('.biz-pick'); if (lab && e.target.type === 'checkbox') lab.classList.toggle('on', e.target.checked); });
       const read = name => [...s.querySelectorAll(`[data-${name}]:checked`)].map(x => x.dataset[name]);
+      const grabP = () => Object.assign(pr, { name: s.querySelector('#pj-name').value.trim(), kind: s.querySelector('#pj-kind').value, start: s.querySelector('#pj-start').value, end: s.querySelector('#pj-end').value, budget: s.querySelector('#pj-budget').value.trim(), note: s.querySelector('#pj-note').value.trim(), incomeCats: read('inc'), costCats: read('cost'), accounts: read('acc') });
+      const sugP = k => { const g = suggestFor(PROJECT_KINDS[k]); return new Set([...g.inc, ...g.cost.map(c => c.id)]); };
+      const tickP = (sel, on) => { const x = s.querySelector(sel); if (x && x.checked !== on) { x.checked = on; x.dispatchEvent(new Event('change', { bubbles: true })); } };
+      const missP = k => {
+        const g = suggestFor(PROJECT_KINDS[k]), box = s.querySelector('#pj-miss');
+        box.innerHTML = g.missing.length ? `<div class="notice info small" style="margin:-4px 0 14px">${ic('tag', 18)}<span>Lines this kind of project usually has that you don’t have yet: ${g.missing.map(m => `<b>${m.icon} ${esc(m.name)}</b>`).join(', ')}.</span><button type="button" class="btn sm" data-addmiss style="margin-left:auto">Add them</button></div>` : '';
+        const add = box.querySelector('[data-addmiss]'); if (add) add.onclick = async () => {
+          grabP(); const made = g.missing.map((m, i) => ({ id: uuid(), key: null, name: m.name, kind: m.kind, icon: m.icon, color: PALETTE[(S.categories.length + i) % PALETTE.length], archived: false }));
+          await save('category', made); for (const m of made) (m.kind === 'income' ? pr.incomeCats : pr.costCats).push(m.id);
+          close(); toast(`${plural(made.length, 'line')} added`); setTimeout(() => projForm(pr, { isNew }), 0);
+        };
+      };
+      const kindP = s.querySelector('#pj-kind');
+      if (pr.kind) missP(pr.kind);
+      const usedP = new Set(projects().filter(x => x.id !== pr.id).flatMap(x => [...(x.incomeCats || []), ...(x.costCats || [])]));
+      markLinePicks(s, sugP(pr.kind), usedP);
+      kindP.addEventListener('change', () => {
+        const k = kindP.value, g = suggestFor(PROJECT_KINDS[k]);
+        for (const id of g.inc) tickP(`[data-inc="${id}"]`, true); for (const c of g.cost) tickP(`[data-cost="${c.id}"]`, true);
+        if (isNew && PROJECT_KINDS[k] && !s.querySelector('#pj-name').value.trim()) { pr.icon = PROJECT_KINDS[k].icon; s.querySelectorAll('#pj-icon .chip').forEach(x => x.classList.toggle('on', x.dataset.i === pr.icon)); }
+        missP(k); markLinePicks(s, sugP(k), usedP);
+      });
+      s.querySelector('[data-addline]').onclick = async () => {
+        const name = s.querySelector('#pj-nl').value.trim(), kind = s.querySelector('#pj-nlk').value; if (!name) { s.querySelector('#pj-nl').focus(); return; }
+        grabP(); let c = S.categories.find(x => x.kind === kind && normText(x.name) === normText(name));
+        if (!c) { c = { id: uuid(), key: null, name, kind, icon: kind === 'income' ? '💵' : '🏷️', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); }
+        else if (c.archived) await save('category', { ...c, archived: false });
+        const list = kind === 'income' ? pr.incomeCats : pr.costCats; if (!list.includes(c.id)) list.push(c.id);
+        close(); toast(`“${name}” added`); setTimeout(() => projForm(pr, { isNew }), 0);
+      };
       s.querySelector('[data-save]').onclick = async () => {
         const err = s.querySelector('#pj-err'), name = s.querySelector('#pj-name').value.trim(), start = s.querySelector('#pj-start').value, end = s.querySelector('#pj-end').value;
         const bRaw = s.querySelector('#pj-budget').value.trim(), budget = bRaw ? parseAmount(bRaw) : '';
@@ -3765,7 +3958,7 @@ function projForm(pr) {
         if (bRaw && !(budget > 0)) { err.textContent = 'Enter the budget as an amount above zero, or leave it empty.'; return; }
         const inc = read('inc'), cost = read('cost'), acc = read('acc');
         if (!start && (inc.length || cost.length || acc.length)) { err.textContent = 'Choose a start date, so Sika knows which transactions on these lines belong to the project.'; return; }
-        Object.assign(pr, { name, start, end, budget: budget || '', note: s.querySelector('#pj-note').value.trim(), incomeCats: inc, costCats: cost, accounts: acc });
+        Object.assign(pr, { name, kind: s.querySelector('#pj-kind').value, start, end, budget: budget || '', note: s.querySelector('#pj-note').value.trim(), incomeCats: inc, costCats: cost, accounts: acc });
         const list = projects().filter(x => x.id !== pr.id); list.push(pr);
         close(); await save('settings', { ...S.settings, projects: list }); toast(isNew ? 'Project added' : 'Changes saved'); renderView();
       };
@@ -4346,7 +4539,7 @@ VIEWS.categories = () => {
   const ruleTxt = r => { const tgt = r.equity ? (EQUITY[r.equity] || {}).label : r.transferTo ? `transfer ${r.dir === 'in' ? 'from' : 'to'} ${esc((ACC.get(r.transferTo) || {}).name || 'a deleted account')}` : esc((CAT.get(r.categoryId) || {}).name || 'a deleted category'); return `When the description ${r.match === 'starts' ? 'starts with' : r.match === 'equals' ? 'is' : 'contains'} “${esc(r.text)}”${r.dir === 'in' ? ' (money in)' : r.dir === 'out' ? ' (money out)' : ''}, file it as ${tgt}`; };
   after(() => $('#ct-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { CT = b.dataset.v; renderView(); } }));
   return `<div class="page-h"><div><h1>Categories and rules</h1><p class="muted">Categories organize your reports. Rules tell Sika how to sort imported transactions.</p></div></div>
-  <div class="dash"><section class="panel s6"><div class="panel-h"><h3>Categories</h3><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></div>
+  <div class="dash"><section class="panel s6"><div class="panel-h"><h3>Categories</h3><span class="hstack" style="gap:6px"><button class="btn sm ghost" data-act="cat-lib">${ic('tag', 16)}Sika’s list</button><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></span></div>
     <div class="seg" id="ct-seg" style="margin-bottom:10px"><button type="button" data-v="expense" class="${CT === 'expense' ? 'on' : ''}">Spending</button><button type="button" data-v="income" class="${CT === 'income' ? 'on' : ''}">Money in</button></div>
     <div class="rows">${list.map(c => `<button class="row" data-act="edit-cat" data-id="${c.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(c.name)}</span><span class="row-s">${plural(usage.get(c.id) || 0, 'transaction')}${c.archived ? ', hidden' : ''}</span></span></button>`).join('')}</div></section>
   <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack">${S.rules.length ? `<button class="btn sm ghost" data-act="del-all-rules">${ic('trash', 16)}Delete all</button>` : ''}<button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
@@ -4395,7 +4588,7 @@ function ruleForm(r) {
   openModal(`${sheetHead(isNew ? 'Add rule' : 'Edit rule')}<div class="sheet-b">
     <div class="grid2"><label class="field"><span>When the description</span><select id="rl-match"><option value="contains" ${r.match === 'contains' ? 'selected' : ''}>contains</option><option value="starts" ${r.match === 'starts' ? 'selected' : ''}>starts with</option><option value="equals" ${r.match === 'equals' ? 'selected' : ''}>is exactly</option></select></label><label class="field"><span>This text</span><input id="rl-text" value="${esc(r.text)}" placeholder="for example: tim hortons"></label></div>
     <label class="field"><span>For</span><select id="rl-dir"><option value="any" ${r.dir === 'any' ? 'selected' : ''}>Money in or out</option><option value="out" ${r.dir === 'out' ? 'selected' : ''}>Money out only</option><option value="in" ${r.dir === 'in' ? 'selected' : ''}>Money in only</option></select></label>
-    <label class="field"><span>File it as</span><select id="rl-cat"><option value="">Choose a category</option>${catOptions(r.categoryId)}<optgroup label="Equity"><option value="eq:capital" ${r.equity === 'capital' ? 'selected' : ''}>⚖️ Capital introduced (money in, not income)</option><option value="eq:drawings" ${r.equity === 'drawings' ? 'selected' : ''}>⚖️ Drawings (money out, not spending)</option></optgroup><optgroup label="A transfer with">${S.accounts.filter(a => !a.archived).map(a => `<option value="acc:${a.id}" ${r.transferTo === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup></select></label>
+    <label class="field"><span>File it as</span><select id="rl-cat"><option value="">Choose a category</option>${catOptions(r.categoryId)}${libOptions('expense')}${libOptions('income')}<optgroup label="Equity"><option value="eq:capital" ${r.equity === 'capital' ? 'selected' : ''}>⚖️ Capital introduced (money in, not income)</option><option value="eq:drawings" ${r.equity === 'drawings' ? 'selected' : ''}>⚖️ Drawings (money out, not spending)</option></optgroup><optgroup label="A transfer with">${S.accounts.filter(a => !a.archived).map(a => `<option value="acc:${a.id}" ${r.transferTo === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup></select></label>
     <label class="field"><span>Show the payee as (optional)</span><input id="rl-rename" value="${esc(r.rename || '')}" placeholder="Leave empty to keep the cleaned-up name"></label>
     <p class="err" id="rl-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add rule' : 'Save changes'}</button></div>`, {
@@ -5161,6 +5354,38 @@ const DEMO_COUNTRIES = [
     rec: [['Rent', 'chq', 1100, 'housing', 1], ['Council Tax', 'chq', 165, 'taxes', 1], ['Car finance', 'chq', 245, null, 3, { to: 'loan' }], ['EE', 'chq', 25, 'phone', 8], ['Energy bill', 'chq', 135, 'utilities', 16, { auto: false }]],
     budgets: [['groceries', 380], ['dining', 120], ['transport', 220], ['shopping', 100], ['subscriptions', 40], ['utilities', 200]], rule: ['octopus energy', 'utilities'] },
 
+  { code: 'DE', flag: '🇩🇪', name: 'Germany', cur: 'EUR', person: 'Lena', order: 'DMY',
+    accounts: { chq: ['Girokonto', 'bank', 2400, 'Sparkasse'], sav: ['Tagesgeld savings', 'savings', 5200, 'ING'], cash: ['Cash', 'cash', 120, ''],
+      card: ['Visa card', 'credit_card', 290, 'DKB', { limit: 3000 }], inv: ['ETF savings plan', 'investment', 7400, 'Trade Republic'], loan: ['Car loan', 'loan', 8600, 'Santander'] },
+    salary: { amt: 3100, freq: 'monthly', day: 27, payee: 'Salary' },
+    m: [[1, 'chq', 980, 'housing', 'Rent (Miete)'], [3, 'chq', 260, null, 'Car loan payment', { to: 'loan' }], [3, 'chq', 32, 'interest_out', 'Car loan interest'], [4, 'chq', 18.36, 'subscriptions', 'Rundfunkbeitrag'],
+      [5, 'chq', 62, 'insurance', 'HUK-Coburg car insurance'], [6, 'chq', 300, null, 'Monthly saving', { to: 'sav' }], [7, 'chq', 150, null, 'ETF savings plan', { to: 'inv' }], [8, 'chq', 20, 'phone', 'Telekom mobile'], [9, 'chq', 40, 'phone', 'Vodafone internet'],
+      [10, 'chq', 50, null, 'Cash machine', { to: 'cash' }], [12, 'card', 13.99, 'subscriptions', 'Netflix'], [14, 'card', 10.99, 'subscriptions', 'Spotify'], [15, 'chq', 24.9, 'health', 'McFit'],
+      [16, 'chq', [85, 120], 'utilities', 'Stadtwerke electricity'], [18, 'chq', 36, 'utilities', 'Stadtwerke water'], [20, 'chq', 255, 'benefits', 'Kindergeld', { type: 'income' }], [22, 'chq', 15, 'giving', 'UNICEF'],
+      [11, 'card', [20, 60], 'kids', ['Thalia', 'Swimming lessons', 'School trip']], [19, 'card', [30, 90], 'clothing', ['H&M', 'Zalando', 'C&A'], { every: 2 }], [28, 'sav', [8, 12], 'interest_in', 'Interest', { type: 'income' }], [9, 'chq', [80, 240], 'side', 'Kleinanzeigen sales', { type: 'income' }]],
+    reval: ['inv', -80, 180], cardPay: 'DKB Visa payment',
+    d: [[6, 1, 'card', [40, 95], 'groceries', ['REWE', 'Aldi', 'Lidl', 'Edeka']], [3, 0.7, 'card', [4, 20], 'groceries', ['Bäckerei', 'Netto', 'dm']],
+      [null, 0.3, 'card', [4, 30], 'dining', ['Döner', 'Café', 'Lieferando', 'Vapiano']], [1, 0.6, 'card', [45, 75], 'transport', ['Aral', 'Shell', 'JET']],
+      [null, 0.25, 'chq', [3, 9], 'transit', ['Deutsche Bahn', 'BVG', 'MVV']], [null, 0.06, 'card', [8, 60], 'shopping', ['Amazon', 'MediaMarkt', 'IKEA']], [null, 0.02, 'cash', [15, 25], 'personal', ['Friseur']], [null, 0.04, 'cash', [3, 12], 'dining', ['Wochenmarkt', 'Kiosk']]],
+    review: [[1, 'card', 29.99, 'Amazon Marketplace', 'AMZN MKTP DE*2K4L9', 'shopping', 'amazon'], [2, 'card', 42.5, 'Vapiano', 'SUMUP *VAPIANO BERLIN'], [3, 'chq', 60, 'M. Schmidt', 'UEBERWEISUNG AN M SCHMIDT', 'transfer', 'ueberweisung']],
+    rec: [['Rent', 'chq', 980, 'housing', 1], ['Car loan', 'chq', 260, null, 3, { to: 'loan' }], ['Telekom', 'chq', 20, 'phone', 8], ['Electricity', 'chq', 100, 'utilities', 16, { auto: false }], ['Rundfunkbeitrag', 'chq', 18.36, 'subscriptions', 4]],
+    budgets: [['groceries', 420], ['dining', 140], ['transport', 200], ['shopping', 120], ['subscriptions', 45], ['utilities', 180]], rule: ['stadtwerke', 'utilities'] },
+  { code: 'FR', flag: '🇫🇷', name: 'France', cur: 'EUR', person: 'Camille', order: 'DMY',
+    accounts: { chq: ['Compte courant', 'bank', 2200, 'BNP Paribas'], sav: ['Livret A', 'savings', 6100, 'BNP Paribas'], cash: ['Cash', 'cash', 90, ''],
+      card: ['Visa card', 'credit_card', 240, 'Boursorama', { limit: 2500 }], inv: ['PEA', 'investment', 5600, 'Fortuneo'], loan: ['Car loan', 'loan', 7200, 'Cetelem'] },
+    salary: { amt: 2650, freq: 'monthly', day: 28, payee: 'Salary' },
+    m: [[1, 'chq', 890, 'housing', 'Rent (loyer)'], [3, 'chq', 230, null, 'Car loan payment', { to: 'loan' }], [3, 'chq', 28, 'interest_out', 'Car loan interest'], [4, 'chq', 45, 'health', 'Mutuelle santé'],
+      [5, 'chq', 48, 'insurance', 'MAIF insurance'], [6, 'chq', 250, null, 'Livret A saving', { to: 'sav' }], [7, 'chq', 150, null, 'PEA contribution', { to: 'inv' }], [8, 'chq', 15.99, 'phone', 'Free Mobile'], [9, 'chq', 29.99, 'phone', 'Orange Livebox'],
+      [10, 'chq', 40, null, 'Cash machine', { to: 'cash' }], [12, 'card', 13.49, 'subscriptions', 'Netflix'], [14, 'card', 10.99, 'subscriptions', 'Deezer'], [15, 'chq', 29.99, 'health', 'Basic-Fit'],
+      [16, 'chq', [70, 110], 'utilities', 'EDF electricity'], [18, 'chq', 30, 'utilities', 'Veolia water'], [20, 'chq', 139, 'benefits', 'CAF family allowance', { type: 'income' }], [22, 'chq', 10, 'giving', 'Restos du Cœur'],
+      [11, 'card', [20, 60], 'kids', ['Fnac', 'Swimming lessons', 'School trip']], [19, 'card', [30, 90], 'clothing', ['Zara', 'Kiabi', 'Decathlon'], { every: 2 }], [28, 'sav', [6, 10], 'interest_in', 'Livret A interest', { type: 'income' }], [9, 'chq', [70, 200], 'side', 'Leboncoin sales', { type: 'income' }]],
+    reval: ['inv', -60, 140], cardPay: 'Boursorama card payment',
+    d: [[6, 1, 'card', [40, 90], 'groceries', ['Carrefour', 'E.Leclerc', 'Lidl', 'Intermarché']], [3, 0.7, 'card', [4, 18], 'groceries', ['Monoprix', 'Franprix', 'Boulangerie']],
+      [null, 0.3, 'card', [4, 32], 'dining', ['Brasserie', 'Café', 'Uber Eats', 'Paul']], [1, 0.6, 'card', [45, 75], 'transport', ['TotalEnergies', 'Esso', 'Intermarché fuel']],
+      [null, 0.25, 'chq', [2.15, 15], 'transit', ['RATP', 'SNCF', 'Navigo']], [null, 0.06, 'card', [8, 60], 'shopping', ['Amazon', 'Fnac', 'Darty', 'IKEA']], [null, 0.02, 'cash', [15, 25], 'personal', ['Coiffeur']], [null, 0.04, 'cash', [3, 12], 'dining', ['Marché', 'Tabac']]],
+    review: [[1, 'card', 27.9, 'Amazon Marketplace', 'AMAZON PAYMENTS EU SARL', 'shopping', 'amazon'], [2, 'card', 36.5, 'Le Comptoir', 'SUMUP *LE COMPTOIR PARIS'], [3, 'chq', 50, 'J. Martin', 'VIR SEPA M. JEAN MARTIN', 'transfer', 'vir sepa']],
+    rec: [['Rent', 'chq', 890, 'housing', 1], ['Car loan', 'chq', 230, null, 3, { to: 'loan' }], ['Free Mobile', 'chq', 15.99, 'phone', 8], ['EDF', 'chq', 90, 'utilities', 16, { auto: false }], ['Mutuelle', 'chq', 45, 'health', 4]],
+    budgets: [['groceries', 380], ['dining', 150], ['transport', 180], ['shopping', 100], ['subscriptions', 35], ['utilities', 150]], rule: ['edf', 'utilities'] },
   { code: 'GH', flag: '🇬🇭', name: 'Ghana', cur: 'GHS', person: 'Kofi', order: 'DMY',
     accounts: { chq: ['Current Account', 'bank', 16000, 'GCB Bank'], sav: ['Savings Account', 'savings', 12000, 'Fidelity Bank'], cash: ['Cash', 'cash', 600, ''], wallet: ['MTN MoMo', 'mobile', 1450, 'MTN Ghana'],
       inv: ['Treasury bills', 'investment', 15000, 'Databank'], loan: ['Salary loan', 'loan', 18000, 'Ecobank'] },
@@ -5252,7 +5477,7 @@ function guessDemoCountry() {
   const has = c => DEMO_COUNTRIES.some(x => x.code === c);
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    const byTz = { 'Africa/Accra': 'GH', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Europe/London': 'GB', 'Europe/Belfast': 'GB',
+    const byTz = { 'Africa/Accra': 'GH', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Europe/London': 'GB', 'Europe/Belfast': 'GB', 'Europe/Berlin': 'DE', 'Europe/Busingen': 'DE', 'Europe/Paris': 'FR',
       'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Edmonton': 'CA', 'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/St_Johns': 'CA', 'America/Regina': 'CA', 'America/Moncton': 'CA',
       'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US', 'America/Detroit': 'US' };
     if (byTz[tz]) return byTz[tz];
@@ -5417,6 +5642,22 @@ const ACT = {
   'add-budget': () => budgetForm(),
   'edit-budget': el => budgetForm(S.budgets.find(b => b.id === el.dataset.id)),
   'add-cat': () => catForm(),
+  'cat-lib': () => {
+    const kind = typeof CT !== 'undefined' ? CT : 'expense', miss = libMissing(kind), groups = [...new Set(miss.map(d => d[4]))];
+    if (!miss.length) { toast(`You already have every ${kind === 'income' ? 'money-in' : 'spending'} line on Sika’s list. Tap Add to make your own.`); return; }
+    openModal(`${sheetHead(kind === 'income' ? 'Money-in lines from Sika’s list' : 'Spending lines from Sika’s list')}<div class="sheet-b"><p class="small muted">Tick the lines you want, then add them. You can rename or hide any of them later.</p>
+      ${groups.map(g => `<h4 class="dr-h" style="margin-top:14px">${esc(g)}</h4><div class="biz-picks">${miss.filter(d => d[4] === g).map(d => `<label class="biz-pick"><input type="checkbox" data-lib="${d[0]}"><span>${d[3]} ${esc(d[1])}</span></label>`).join('')}</div>`).join('')}</div>
+      <div class="sheet-f"><button class="btn" data-add>Add ticked lines</button></div>`, {
+      onMount: (s, close) => {
+        s.addEventListener('change', e => { const l = e.target.closest('.biz-pick'); if (l) l.classList.toggle('on', e.target.checked); });
+        s.querySelector('[data-add]').onclick = async () => {
+          const keys = [...s.querySelectorAll('[data-lib]:checked')].map(x => x.dataset.lib); if (!keys.length) { toast('Tick at least one line.'); return; }
+          const made = keys.map((k, i) => { const d = CAT_LIBRARY.find(x => x[0] === k); return { id: uuid(), key: d[0], name: d[1], kind: d[2], icon: d[3], color: PALETTE[(S.categories.length + i) % PALETTE.length], archived: false }; });
+          await save('category', made); close(); toast(`${plural(made.length, 'line')} added`); renderView();
+        };
+      },
+    });
+  },
   'edit-cat': el => catForm(CAT.get(el.dataset.id)),
   'add-rule': () => ruleForm(),
   'del-all-rules': async () => {
