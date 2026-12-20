@@ -581,7 +581,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -3811,8 +3811,8 @@ function bizForm(b, opts = {}) {
     <div class="field"><span>Icon</span><div class="chips" id="bz-icon">${BIZ_ICONS.map(i => `<button type="button" class="chip ${i === b.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div></div>
     <div class="field"><span>Income from this business</span><small>The lines that fit this kind of business. Tick each one that belongs to it.</small><div class="biz-picks lp lp-in">${incs.map(c => pick('inc', c.id, b.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`, null)).join('')}</div></div>
     <div class="field"><span>Costs of this business</span><small>Tick each cost line. If a cost is shared with personal use, such as fuel for a car you also drive privately, set the business share. For goods you sell, tick <b>Cost of sales</b> on what you paid for them, so Sika can show your gross profit.</small><div class="biz-picks lp costs ${bizHasCos(b) ? '' : 'nocos'}" id="bz-costs">${exps.map(c => pick('cost', c.id, b.costCats.some(x => x.id === c.id), `${c.icon} ${esc(c.name)}`, shareOf(b.costCats, c.id))).join('')}</div></div>
-    ${accs.length ? `${addLineBox('bz')}
-    <div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
+    ${addLineBox('bz')}
+    ${accs.length ? `    <div class="field"><span>Loan payments to count as costs (optional)</span><small>For example, your car loan. With loan details set up, choose <b>Interest only</b> (how accountants count it) or <b>Full payment</b> (the cash you pay). Credit cards aren’t listed because their purchases already count as costs above.</small><div class="biz-picks wide">${accs.map(a => { const on = b.costAccounts.find(x => x.id === a.id), hasT = !!loanTerms(a), mode = on ? (on.mode || 'full') : (hasT ? 'interest' : 'full');
       return `<label class="biz-pick ${on ? 'on' : ''}"><input type="checkbox" data-acc="${a.id}" ${on ? 'checked' : ''}><span>${acctMeta(a.type).icon} <b>${esc(a.name)}</b><br><span class="tiny faint">${payInfo(a)}</span></span><span class="biz-share" ${on ? '' : 'hidden'}>${hasT ? `<select data-mode-acc="${a.id}" aria-label="What to count"><option value="interest" ${mode === 'interest' ? 'selected' : ''}>Interest only</option><option value="full" ${mode === 'full' ? 'selected' : ''}>Full payment</option></select>` : `<span class="tiny faint" style="max-width:150px">Full payment. Add loan details on the account page to count only interest.</span>`}<input inputmode="numeric" data-share-acc="${a.id}" value="${shareOf(b.costAccounts, a.id)}" aria-label="Business share percent">%</span></label>`; }).join('')}</div></div>` : ''}
     <p class="err" id="bz-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add business' : 'Save changes'}</button></div>`, {
@@ -3840,7 +3840,7 @@ function bizForm(b, opts = {}) {
       if (b.kind) showMissing(b.kind);
       const usedB = new Set(businesses().filter(x => x.id !== b.id).flatMap(x => [...(x.incomeCats || []), ...(x.costCats || []).map(c => c.id)]));
       markLinePicks(s, sugOf(b.kind), usedB, true);
-      s.querySelector('[data-addline]').onclick = async () => {
+      const addBtnB = s.querySelector('[data-addline]'); if (addBtnB) addBtnB.onclick = async () => {
         const name = s.querySelector('#bz-nl').value.trim(), kind = s.querySelector('#bz-nlk').value; if (!name) { s.querySelector('#bz-nl').focus(); return; }
         grab(); let c = S.categories.find(x => x.kind === kind && normText(x.name) === normText(name));
         if (!c) { c = { id: uuid(), key: null, name, kind, icon: kind === 'income' ? '💵' : '🏷️', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); }
@@ -3942,7 +3942,7 @@ function projForm(pr, opts = {}) {
         if (isNew && PROJECT_KINDS[k] && !s.querySelector('#pj-name').value.trim()) { pr.icon = PROJECT_KINDS[k].icon; s.querySelectorAll('#pj-icon .chip').forEach(x => x.classList.toggle('on', x.dataset.i === pr.icon)); }
         missP(k); markLinePicks(s, sugP(k), usedP);
       });
-      s.querySelector('[data-addline]').onclick = async () => {
+      const addBtnP = s.querySelector('[data-addline]'); if (addBtnP) addBtnP.onclick = async () => {
         const name = s.querySelector('#pj-nl').value.trim(), kind = s.querySelector('#pj-nlk').value; if (!name) { s.querySelector('#pj-nl').focus(); return; }
         grabP(); let c = S.categories.find(x => x.kind === kind && normText(x.name) === normText(name));
         if (!c) { c = { id: uuid(), key: null, name, kind, icon: kind === 'income' ? '💵' : '🏷️', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); }
