@@ -426,6 +426,11 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .help-code{font:600 20px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--paper-2,#F4F5FA);border:1px dashed var(--hair);border-radius:14px;padding:14px 16px;word-break:break-all;user-select:all}
 .fix-row{cursor:pointer;align-items:flex-start;gap:10px}
 .help-row{align-items:flex-start;flex-wrap:wrap}
+.dr-h{margin:0 0 6px;font-size:14px}
+.dr-row{padding-top:6px;padding-bottom:6px}
+.dr-bar{display:block;height:6px;border-radius:3px;background:var(--hair2,#ECEDF3);margin-top:5px;overflow:hidden}
+.dr-bar i{display:block;height:100%;background:var(--brass);border-radius:3px}
+.dr-link{margin-top:16px;padding-top:14px;border-top:1px solid var(--hair)}
 .help-acts{gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .stars{color:#C9921A;letter-spacing:1px}
 .acct-pick{display:grid;gap:10px;margin-top:10px}
@@ -568,6 +573,8 @@ const CONFIG = {
   SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: 'Sika opens on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
+  METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -1847,6 +1854,38 @@ function usageContext() {
   const device = /iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'phone' : 'computer';
   return { p_tz: tz.slice(0, 64), p_region: region, p_device: device, p_lang: lang };
 }
+/* ---------- Demo reach: anonymous counts of who tries the demo ----------
+   A random visitor number kept in this browser, the rough region (time zone), the kind of device, where the link was
+   opened from (?src=…), which demo pages were opened and how long the visit lasted. Never names, emails or amounts. */
+const DemoStats = {
+  t0: Date.now(), client: null, seen: new Set(), visitor: null, sentVisit: false,
+  on() { return CONFIG.TEASER ? !!(CONFIG.METRICS_URL && CONFIG.METRICS_KEY) : CLOUD; },
+  async db() {
+    if (this.client) return this.client;
+    if (!CONFIG.TEASER && typeof sb !== 'undefined' && sb) return (this.client = sb);
+    await loadLib('supabase', 'supabase');
+    this.client = window.supabase.createClient(CONFIG.TEASER ? CONFIG.METRICS_URL : CONFIG.SUPABASE_URL, CONFIG.TEASER ? CONFIG.METRICS_KEY : CONFIG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    return this.client;
+  },
+  id() {
+    if (this.visitor) return this.visitor;
+    try { this.visitor = localStorage.getItem('sika-demo-visitor'); if (!this.visitor) { this.visitor = 'v' + uuid().replace(/-/g, '').slice(0, 20); localStorage.setItem('sika-demo-visitor', this.visitor); } }
+    catch { this.visitor = 'v' + uuid().replace(/-/g, '').slice(0, 20); }
+    return this.visitor;
+  },
+  source() {
+    const q = new URLSearchParams(BOOT.search).get('src'); if (q) return q.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40);
+    try { const r = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; return !r || r === location.hostname ? 'direct' : r.slice(0, 40); } catch { return 'direct'; }
+  },
+  async log(event, detail = '', seconds = null) {
+    if (!this.on()) return;
+    if (event === 'page') { if (this.seen.has(detail)) return; this.seen.add(detail); }
+    if (event === 'visit') { if (this.sentVisit) return; this.sentVisit = true; }
+    try { const c = await this.db(), u = usageContext(); await c.rpc('log_demo_event', { p_visitor: this.id(), p_event: event, p_detail: String(detail || '').slice(0, 60), p_region: u.p_region, p_device: u.p_device, p_source: this.source(), p_place: CONFIG.TEASER ? 'teaser' : 'site', p_seconds: seconds }); }
+    catch { /* counts are best-effort and never get in the way */ }
+  },
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && (S.mode === 'demo' || (CONFIG.TEASER && DemoStats.sentVisit))) DemoStats.log('leave', location.hash.slice(1, 40), Math.round((Date.now() - DemoStats.t0) / 1000)); });
 const flagOf = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(ch => 127397 + ch.charCodeAt(0))) : '🌐';
 const regionName = cc => { if (!cc || cc === '??') return 'Unknown'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc; } catch { return cc; } };
 const cityOfTz = tz => (tz || '').split('/').pop().replace(/_/g, ' ') || 'Unknown';
@@ -2044,6 +2083,7 @@ function route() {
 }
 function renderView() {
   const v = $('#view'); if (!v || !S.settings) return;
+  if (S.mode === 'demo') DemoStats.log('page', route().name);
   let { name, arg } = route();
   if (!VIEWS[name] || (name === 'admin' && !S.isAdmin)) name = 'home';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'account' && a.dataset.nav === 'accounts')));
@@ -4073,6 +4113,56 @@ function applyForm(me, code) {
 }
 
 // ----- Administrator: accountants, applications, invites, ratings and requests -----
+let DEMO_DAYS = 30;
+function demoReachSample(days) {
+  const t = new Date(), by_day = [];
+  for (let i = days - 1; i >= 0; i--) { const d = new Date(t - i * 864e5).toISOString().slice(0, 10); by_day.push({ d, n: i > 9 ? Math.max(0, Math.round(3 + Math.sin(i) * 2)) : Math.round(6 + (10 - i) * 2.6 + (i % 3) * 2) }); }
+  return { visits: 412, visitors: 287, today: 31, returning: 58, opened: 203, avg_seconds: 214, by_day,
+    regions: [{ k: 'GH', n: 121 }, { k: 'CA', n: 94 }, { k: 'NG', n: 23 }, { k: 'GB', n: 19 }, { k: 'US', n: 17 }, { k: '??', n: 13 }],
+    sources: [{ k: 'whatsapp', n: 168 }, { k: 'linkedin', n: 41 }, { k: 'facebook', n: 33 }, { k: 'direct', n: 29 }, { k: 'instagram', n: 16 }],
+    devices: [{ k: 'phone', n: 231 }, { k: 'computer', n: 49 }, { k: 'tablet', n: 7 }],
+    starts: [{ k: 'sample:GH', n: 96 }, { k: 'sample:CA', n: 61 }, { k: 'empty:GH', n: 19 }, { k: 'sample:NG', n: 14 }, { k: 'empty:CA', n: 13 }],
+    pages: [{ k: 'home', n: 189 }, { k: 'accounts', n: 102 }, { k: 'businesses', n: 77 }, { k: 'reports', n: 64 }, { k: 'projects', n: 51 }, { k: 'budgets', n: 40 }],
+    places: [{ k: 'teaser', n: 251 }, { k: 'site', n: 36 }] };
+}
+async function loadDemoReach() {
+  const box = $('#adm-demo'); if (!box) return;
+  let r;
+  try { if (S.mode === 'demo') r = demoReachSample(DEMO_DAYS); else { const { data, error } = await sb.rpc('admin_demo_stats', { p_days: DEMO_DAYS }); if (error) throw error; r = data || {}; } }
+  catch (e) { box.innerHTML = `<div class="notice small s12">${ic('flag', 18)}<span>Demo reach needs its database setup: run <b>demo-metrics.sql</b> in Supabase. ${esc(String((e && e.message) || ''))}</span></div>`; return; }
+  const num = v => Number(v || 0), tot = list => Math.max(1, ...((list || []).map(x => num(x.n))));
+  const bars = (list, label) => (list || []).length ? `<div class="rows">${list.map(x => `<div class="row dr-row" style="cursor:default"><span class="row-m"><span class="row-t">${label(x.k)}</span><span class="dr-bar"><i style="width:${Math.round(num(x.n) / tot(list) * 100)}%"></i></span></span><span class="row-a">${num(x.n)}</span></div>`).join('')}</div>` : '<p class="small faint">Nothing yet.</p>';
+  const page = k => { const n = (NAV.find(x => x[0] === k) || [])[1]; return n || (k === 'welcome' ? 'Welcome' : k === 'prefs' ? 'Settings' : k); };
+  const start = k => { const [how, cc] = String(k || '').split(':'); return `${flagOf(cc)} ${esc(regionName(cc))} · ${how === 'empty' ? 'empty Sika' : 'sample data'}`; };
+  const src = k => k === 'direct' ? 'Direct, or no source known' : esc(k);
+  const mins = sec => sec >= 60 ? `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s` : `${Math.round(sec)} s`;
+  const days = (() => { const m = new Map((r.by_day || []).map(x => [x.d, num(x.n)])), out = []; for (let i = DEMO_DAYS - 1; i >= 0; i--) { const d = addDays(today(), -i); out.push([d, m.get(d) || 0]); } return out; })();
+  const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'demo/';
+  box.innerHTML = `<section class="panel s12"><div class="panel-h"><div><h3>Demo reach</h3><p class="small muted">Who is trying the public demo and the demo on this site. Anonymous counts only: no names, emails or amounts.</p></div>
+      <label class="field" style="margin:0;min-width:140px"><span>Period</span><select id="dr-days">${[7, 30, 90].map(d => `<option value="${d}" ${d === DEMO_DAYS ? 'selected' : ''}>Last ${d} days</option>`).join('')}</select></label></div>
+    <div class="ratio-strip" style="margin:6px 0 16px">
+      <div class="ratio"><span class="small muted">Visitors</span><b>${num(r.visitors)}</b><span class="tiny faint">${num(r.today)} today</span></div>
+      <div class="ratio"><span class="small muted">Visits</span><b>${num(r.visits)}</b></div>
+      <div class="ratio"><span class="small muted">Opened the demo</span><b>${num(r.opened)}</b><span class="tiny faint">${num(r.visitors) ? Math.round(num(r.opened) / num(r.visitors) * 100) : 0}% of visitors</span></div>
+      <div class="ratio"><span class="small muted">Came back</span><b>${num(r.returning)}</b><span class="tiny faint">on more than one day</span></div>
+      <div class="ratio"><span class="small muted">Average visit</span><b>${mins(num(r.avg_seconds))}</b></div>
+    </div>
+    <div class="chartbox" style="height:200px"><canvas id="c-demoreach" role="img" aria-label="Demo visitors each day"></canvas></div>
+    <div class="dash" style="margin-top:16px">
+      <div class="s4"><h4 class="dr-h">Where visitors are</h4>${bars(r.regions, k => `${flagOf(k)} ${esc(regionName(k))}`)}</div>
+      <div class="s4"><h4 class="dr-h">Where they opened the link</h4>${bars(r.sources, src)}</div>
+      <div class="s4"><h4 class="dr-h">Devices</h4>${bars(r.devices, k => esc(k.charAt(0).toUpperCase() + k.slice(1)))}</div>
+      <div class="s6"><h4 class="dr-h">How they started</h4>${bars(r.starts, start)}</div>
+      <div class="s6"><h4 class="dr-h">Most opened pages</h4>${bars(r.pages, page)}</div>
+    </div>
+    <div class="dr-link"><h4 class="dr-h">Make a tracked link</h4><p class="small muted" style="margin:0 0 8px">Add where you’re sharing it, so you can see which places bring visitors. For example: whatsapp, linkedin, church-group.</p>
+      <div class="hstack" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:200px;margin:0"><span>Where you’ll share it</span><input id="dr-src" placeholder="whatsapp" maxlength="40"></label><button class="btn sm" data-act="dr-copy" data-base="${esc(link)}">${ic('copy', 16)}Copy link</button></div>
+      <p class="tiny faint" id="dr-preview" style="margin-top:6px">${esc(link)}?src=whatsapp</p></div></section>`;
+  mkChart('c-demoreach', () => ({ type: 'bar', data: { labels: days.map(([d]) => fmtDate(d, { day: 'numeric', month: 'short' })), datasets: [{ label: 'Visitors', data: days.map(([, n]) => n), backgroundColor: cssv('--brass'), borderRadius: 4, maxBarThickness: 18 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} visitor${c.raw === 1 ? '' : 's'}` } } }, scales: { x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 5 } } } } }));
+  const sel = $('#dr-days'); if (sel) sel.onchange = () => { DEMO_DAYS = Number(sel.value); loadDemoReach(); };
+  const inp = $('#dr-src'); if (inp) inp.oninput = () => { $('#dr-preview').textContent = `${link}?src=${(inp.value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'whatsapp')}`; };
+}
 async function loadAdminHelp() {
   const box = $('#adm-help'); if (!box) return;
   let accs, invites, reviews, shares;
@@ -4174,6 +4264,7 @@ const HELP_ACTS = {
     await helpCopy(location.origin + location.pathname + '#apply-accountant-' + data, 'Invite link copied. Send it to them from your Sika email.'); loadAdminHelp();
   },
   'adm-acc-copy': el => helpCopy(el.dataset.link, 'Invite link copied'),
+  'dr-copy': el => { const v = ($('#dr-src').value || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, ''); if (!v) { toast('Type where you’ll share it, for example whatsapp.', 'warn'); return; } helpCopy(`${el.dataset.base}?src=${v}`, 'Tracked link copied'); },
   'adm-acc-general': el => helpCopy(el.dataset.link, 'General application link copied'),
   'adm-help-stop': async el => { if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; } if (!(await ask('Stop this request?', 'Its encrypted copy and messages are deleted straight away.', { ok: 'Stop', danger: true }))) return; const { error } = await sb.rpc('admin_revoke_help_share', { p_id: el.dataset.id }); if (error) { toast(helpErr(error), 'err'); return; } toast('Request stopped'); loadAdminHelp(); },
 };
@@ -4656,8 +4747,8 @@ async function loadAdmin() {
       <div style="margin-top:10px"><button class="btn ghost sm" data-act="adm-ann">Save announcement</button></div></section>
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
-    </div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
-    drawAdminAnalytics(ov); loadAdminHelp();
+    </div><div class="dash" id="adm-demo" style="margin-top:18px"></div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
+    drawAdminAnalytics(ov); loadDemoReach(); loadAdminHelp();
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
@@ -4786,7 +4877,7 @@ function authCard() {
   switch (v) {
     case 'loading': return `<div class="center-screen" style="min-height:40vh"><div class="spinner"></div></div>`;
     case 'demo-only': return CONFIG.TEASER
-      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you do here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p>`
+      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p>`
       : `<h2>Explore ${esc(CONFIG.APP_NAME)}</h2>${m}<p class="muted">This copy isn’t connected to a database yet, so it runs as a demo. Sample data is created and stays only on this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Setting it up for real? Follow the README to connect a free Supabase project. Then people can create private, encrypted accounts.</p>`;
     case 'signin': return `${sw('signin')}${m}<form id="a-form" class="stack" novalidate>
       <label class="field"><span>Email</span><input type="email" id="a-email" autocomplete="email" required></label>${pwField('Password')}
@@ -4961,6 +5052,7 @@ async function enterCloud(init) {
 }
 async function enterDemo(code, start = 'sample') {
   S.mode = 'demo'; Backend = Demo; S.user = { id: 'demo', email: 'demo' };
+  DemoStats.log('visit'); DemoStats.log('start', `${start}:${code || 'CA'}`);
   let recs = await Demo.load();
   if (!recs || !recs.length) { recs = start === 'empty' ? emptyDemo(code || 'CA') : buildDemo(code || 'CA'); await Demo.put(recs); }
   applyRecords(recs);
@@ -5193,7 +5285,7 @@ function pickDemoStart(code, current) {
         <button type="button" class="cty start${current !== 'empty' ? ' on' : ''}" data-start="sample"><span class="cty-f" aria-hidden="true">📊</span><span class="cty-n">Explore with sample data</span><span class="cty-c">A filled-in Sika for ${esc(c.name)} with accounts, a few months of spending and budgets. See everything working straight away.</span></button>
         <button type="button" class="cty start${current === 'empty' ? ' on' : ''}" data-start="empty"><span class="cty-f" aria-hidden="true">✏️</span><span class="cty-n">Start with an empty Sika</span><span class="cty-c">Uses ${esc(c.cur)} and Sika’s categories, but no accounts or entries, so you can add your own and see how it works.</span></button>
       </div>
-      <p class="small faint" style="margin-top:12px">You can switch between the two at any time from the demo banner. Everything stays on this device.</p></div>`, {
+      <p class="small faint" style="margin-top:12px">You can switch between the two at any time from the demo banner. Everything you add stays on this device.</p></div>`, {
       onMount: (s, close) => s.querySelectorAll('[data-start]').forEach(b => b.onclick = () => { picked = b.dataset.start; close(); }),
     });
     m.onClose(() => resolve(picked));
@@ -5382,7 +5474,7 @@ async function boot() {
   loadLib('chart', 'Chart').catch(() => {});
   if (!window.isSecureContext || !crypto.subtle) { $('#root').innerHTML = `<div class="center-screen"><div style="max-width:420px"><h2>Open ${esc(CONFIG.APP_NAME)} over https</h2><p class="muted" style="margin-top:8px">Encryption only works on a secure address (https). If you opened the file directly, put it on GitHub Pages as the README explains.</p></div></div>`; return; }
   const inv = new URLSearchParams(BOOT.search).get('invite'); if (inv) AUTH.invite = inv.toUpperCase();
-  if (!CLOUD) { showAuth('demo-only'); return; }
+  if (!CLOUD) { showAuth('demo-only'); DemoStats.log('visit'); return; }
   $('#root').innerHTML = loadingScreen('Starting…');
   try { await loadLib('supabase', 'supabase'); }
   catch { showAuth('signin', `${CONFIG.APP_NAME} couldn’t reach its sign-in service. Check your connection, then refresh the page.`); return; }
