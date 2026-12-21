@@ -431,6 +431,8 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .legal p,.legal li{font-size:14px}
 .legal-links{text-align:center;margin-top:14px}
 .legal-links a,.consent a,.check a{color:inherit;text-decoration:underline}
+.home-acts{flex-wrap:wrap;justify-content:flex-end}
+.guide-note{align-items:center;flex-wrap:wrap;margin:0 0 16px}
 .or-line{display:flex;align-items:center;gap:10px;color:var(--faint,#8A8DA3);font-size:13px;margin:14px 0 4px}
 .or-line:before,.or-line:after{content:'';flex:1;border-top:1px solid var(--hair,#E6E1D4)}
 .vh-user{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;overflow:hidden}
@@ -600,11 +602,19 @@ const CONFIG = {
   APP_NAME: 'Sika',
   TEASER: 'Sika opens on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
 const BOOT = { hash: location.hash || '', search: location.search || '' };
+// The teaser has no sign-in, but can still show the published user guide
+function teaserGuide() {
+  if (!CONFIG.TEASER || !CONFIG.METRICS_URL || !CONFIG.METRICS_KEY) return;
+  const h = { 'Content-Type': 'application/json', apikey: CONFIG.METRICS_KEY }; if (/^eyJ/.test(CONFIG.METRICS_KEY)) h.Authorization = 'Bearer ' + CONFIG.METRICS_KEY;
+  fetch(CONFIG.METRICS_URL.replace(/\/$/, '') + '/rest/v1/rpc/get_public_settings', { method: 'POST', headers: h, body: '{}', credentials: 'omit' })
+    .then(r => r.ok ? r.json() : null).then(j => { if (j && j.guide_version) { S.pub = { ...(S.pub || {}), ...j }; if (!S.mode && typeof AUTH !== 'undefined' && AUTH.view) showAuth(AUTH.view); } }, () => {});
+}
+setTimeout(teaserGuide, 1200);
 // iPhones zoom in when a small box is tapped and stay zoomed. This stops that zoom while still allowing pinch-to-zoom.
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vm = document.querySelector('meta[name=viewport]'); if (vm && !/maximum-scale/.test(vm.content)) vm.content += ', maximum-scale=1'; }
 const CLOUD = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_KEY);
@@ -2427,7 +2437,7 @@ VIEWS.home = () => {
 
   return `
 <div class="page-h"><div><h1>${greet}</h1><p class="muted">${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
-  <div class="hstack dsk-only"><button class="btn ghost" data-act="home-pdf" title="Save this dashboard as a PDF">${ic('download', 18)}Download PDF</button><a class="btn ghost" href="#import">${ic('upload', 18)}Import statement</a><button class="btn" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
+  <div class="hstack home-acts"><button class="btn ghost" data-act="home-pdf" title="Save this dashboard as a PDF">${ic('download', 18)}Download PDF</button><span class="hstack dsk-only"><a class="btn ghost" href="#import">${ic('upload', 18)}Import statement</a><button class="btn" data-act="add">${ic('plus', 18)}Add transaction</button></span></div></div>${guideNotice()}
 <div class="print-h"><b>${esc(CONFIG.APP_NAME)}</b> · Dashboard for ${esc(S.settings.name || '')} · ${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · All figures in ${base()}</div>
 <div class="dash">
   <section class="hero s12">
@@ -4102,6 +4112,30 @@ function ensureTermsAccepted() {
   });
 }
 
+/* ---------- The member user guide (a PDF the administrator publishes) ---------- */
+const guideBase = () => (CONFIG.SUPABASE_URL || CONFIG.METRICS_URL || '').replace(/\/$/, '');
+const guideURL = () => S.pub && S.pub.guide_version && guideBase() ? `${guideBase()}/storage/v1/object/public/guides/sika-user-guide.pdf?v=${encodeURIComponent(S.pub.guide_version)}` : '';
+function guidePanel() {
+  const url = guideURL();
+  return `<section class="panel s12"><div class="panel-h"><div><h3>User guide</h3><p class="small muted" style="max-width:70ch">${url ? `The official Sika guide, version ${esc(S.pub.guide_version)}${S.pub.guide_updated_at ? `, updated ${fmtDate(String(S.pub.guide_updated_at).slice(0, 10))}` : ''}. Step-by-step help with pictures for everything in Sika.` : 'The official Sika guide will appear here once it’s published.'}</p></div>
+    ${url ? `<a class="btn sm" href="${url}" target="_blank" rel="noopener" data-guide-open>${ic('download', 16)}Download the guide (PDF)</a>` : ''}</div></section>`;
+}
+function guideNotice() {
+  const url = guideURL(); if (!url || !S.settings || S.settings.guideSeen === S.pub.guide_version) return '';
+  return `<div class="notice info guide-note">${ic('file', 20)}<span><b>${S.settings.guideSeen ? 'The Sika user guide has been updated' : 'The Sika user guide is here'}</b> (version ${esc(S.pub.guide_version)}).${S.pub.guide_note ? ' ' + esc(S.pub.guide_note) : ''}</span>
+    <span class="hstack" style="margin-left:auto;gap:6px"><a class="btn sm" href="${url}" target="_blank" rel="noopener" data-guide-open>Download</a><button class="btn sm ghost" data-act="guide-seen">Dismiss</button></span></div>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-guide-open]') && S.settings && S.pub && S.settings.guideSeen !== S.pub.guide_version && S.mode) setTimeout(() => save('settings', { ...S.settings, guideSeen: S.pub.guide_version }).then(() => { if (location.hash === '#home' || !location.hash) renderView(); }), 400); });
+// Administrators publish a new version from the Admin page
+function adminGuidePanel() {
+  return `<section class="panel s12"><div class="panel-h"><div><h3>Member user guide</h3><p class="small muted" style="max-width:72ch">Publish the PDF guide members download from Settings. Uploading a new version replaces the old one for everyone and shows members a notice on Home.</p></div></div>
+    <p class="small">${S.pub && S.pub.guide_version ? `Published: <b>version ${esc(S.pub.guide_version)}</b>${S.pub.guide_updated_at ? ` on ${fmtDate(String(S.pub.guide_updated_at).slice(0, 10))}` : ''}. ${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">Open it</a>` : ''}` : 'No guide published yet.'}</p>
+    <div class="grid2" style="margin-top:10px"><label class="field"><span>The PDF</span><input type="file" id="ag-file" accept="application/pdf"></label><label class="field"><span>Version</span><input id="ag-ver" placeholder="For example: 1.1" value="${esc(nextGuideVersion())}"></label></div>
+    <label class="field"><span>What’s new (shown to members, optional)</span><input id="ag-note" maxlength="200" placeholder="For example: New chapter on Face ID unlock."></label>
+    <p class="err" id="ag-err"></p><button class="btn" data-act="guide-publish">${ic('upload', 16)}Publish to members</button></section>`;
+}
+const nextGuideVersion = () => { const v = (S.pub && S.pub.guide_version) || ''; const m = /^(\d+)\.(\d+)$/.exec(v); return m ? `${m[1]}.${Number(m[2]) + 1}` : v ? '' : '1.0'; };
+
 /* ---------- Help from an accountant ----------
    A person creates a help code. Sika encrypts a copy of their records with a fresh key that exists only inside the code,
    and stores the scrambled copy in the database. An accountant who is given the code opens the copy in a private workspace.
@@ -4660,6 +4694,24 @@ const HELP_ACTS = {
   'adm-acc-copy': el => helpCopy(el.dataset.link, 'Invite link copied'),
   'dr-copy': el => { const v = ($('#dr-src').value || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, ''); if (!v) { toast('Type where you’ll share it, for example whatsapp.', 'warn'); return; } helpCopy(`${el.dataset.base}?src=${v}`, 'Tracked link copied'); },
   'adm-acc-general': el => helpCopy(el.dataset.link, 'General application link copied'),
+  'guide-seen': async () => { await save('settings', { ...S.settings, guideSeen: S.pub.guide_version }); renderView(); },
+  'guide-publish': async el => {
+    if (S.mode !== 'cloud') { toast('In the demo, nothing is published.'); return; }
+    const f = ($('#ag-file').files || [])[0], ver = $('#ag-ver').value.trim(), note = $('#ag-note').value.trim(), err = $('#ag-err'); err.textContent = '';
+    if (!f) { err.textContent = 'Choose the PDF to publish.'; return; }
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { err.textContent = 'The guide must be a PDF file.'; return; }
+    if (f.size > 50 * 1024 * 1024) { err.textContent = 'The PDF is larger than 50 MB.'; return; }
+    if (!ver) { err.textContent = 'Give this version a number, for example 1.1.'; return; }
+    if (S.pub.guide_version === ver && !(await ask('Replace this version?', `Version ${ver} is already published. Publish this file as version ${ver} again?`, { ok: 'Replace' }))) return;
+    el.disabled = true; const done = busy('Publishing the guide…');
+    try {
+      const { error } = await sb.storage.from('guides').upload('sika-user-guide.pdf', f, { upsert: true, contentType: 'application/pdf', cacheControl: '60' }); if (error) throw error;
+      for (const [k, v] of [['guide_version', ver], ['guide_note', note]]) { const r = await sb.rpc('admin_set_setting', { p_key: k, p_value: v }); if (r.error) throw r.error; }
+      const { data } = await sb.rpc('get_public_settings'); if (data) S.pub = { ...S.pub, ...data };
+      toast(`Guide version ${ver} published. Members will see a notice on Home.`, 'ok', 5000); renderView();
+    } catch (e) { err.textContent = /UNKNOWN_SETTING|bucket|not found|row-level/i.test(String(e.message || e)) ? 'Run member-guide.sql in Supabase first, then try again.' : (e.message || String(e)); el.disabled = false; }
+    finally { done(); }
+  },
   'bio-on': async el => {
     el.disabled = true;
     try { await Bio.setup(); toast('Done. Next time Sika locks, tap “Unlock with Face ID or fingerprint”.', 'ok', 5000); }
@@ -4882,6 +4934,7 @@ VIEWS.prefs = () => {
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Recovery key</span><span class="row-s">Make a new one if you’ve lost it. The old one stops working.</span></span><button class="btn sm ghost" data-act="st-recovery">New key</button></div>
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Other devices</span><span class="row-s">Sign out everywhere, including this device.</span></span><button class="btn sm ghost" data-act="st-global">Sign out all</button></div>
       <a class="link" href="#security">How Sika protects your records</a></div>` : `<p class="muted" style="margin-top:10px">In the demo, nothing leaves this device. With a real account, your records are encrypted before they’re saved. <a class="link" href="#security">See how</a>.</p>`}</section>
+    ${guidePanel()}
     ${legalPanel()}
     ${helpPanel()}
     <section class="panel s12"><h3>Your data</h3><p class="small muted" style="margin:4px 0 14px">It’s yours. Take a copy any time, move it elsewhere, or remove it.</p>
@@ -5193,8 +5246,8 @@ async function loadAdmin() {
       <div style="margin-top:10px"><button class="btn ghost sm" data-act="adm-ann">Save announcement</button></div></section>
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
-    </div><div class="dash" id="adm-demo" style="margin-top:18px"></div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
-    drawAdminAnalytics(ov); loadDemoReach(); loadAdminHelp();
+    </div><div class="dash" id="adm-guide" style="margin-top:18px"></div><div class="dash" id="adm-demo" style="margin-top:18px"></div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
+    drawAdminAnalytics(ov); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
@@ -5323,11 +5376,11 @@ function authCard() {
   switch (v) {
     case 'loading': return `<div class="center-screen" style="min-height:40vh"><div class="spinner"></div></div>`;
     case 'demo-only': return CONFIG.TEASER
-      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p><p class="tiny faint legal-links">${legalLinks()}</p>`
+      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()}</p>`
       : `<h2>Explore ${esc(CONFIG.APP_NAME)}</h2>${m}<p class="muted">This copy isn’t connected to a database yet, so it runs as a demo. Sample data is created and stays only on this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Setting it up for real? Follow the README to connect a free Supabase project. Then people can create private, encrypted accounts.</p>`;
     case 'signin': return `${sw('signin')}${m}<form id="a-form" class="stack" novalidate>
       <label class="field"><span>Email</span><input type="email" id="a-email" name="username" autocomplete="username" required></label>${pwField('Password')}
-      <p class="err" id="a-err"></p><button class="btn block" type="submit">Sign in</button></form><p class="tiny faint legal-links">${legalLinks()}</p>
+      <p class="err" id="a-err"></p><button class="btn block" type="submit">Sign in</button></form><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()}</p>
       <button type="button" class="link" data-auth="forgot">Forgot your password?</button>${demoBtn}`;
     case 'signup': {
       const inv = S.pub.registration_mode !== 'open' && !S.pub.setup;
