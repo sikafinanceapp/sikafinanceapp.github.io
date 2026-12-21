@@ -426,6 +426,18 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .help-code{font:600 20px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--paper-2,#F4F5FA);border:1px dashed var(--hair);border-radius:14px;padding:14px 16px;word-break:break-all;user-select:all}
 .fix-row{cursor:pointer;align-items:flex-start;gap:10px}
 .help-row{align-items:flex-start;flex-wrap:wrap}
+.legal h4{margin:14px 0 4px;font-size:14px}
+.legal ul{margin:4px 0 8px 18px;line-height:1.55}
+.legal p,.legal li{font-size:14px}
+.legal-links{text-align:center;margin-top:14px}
+.legal-links a,.consent a,.check a{color:inherit;text-decoration:underline}
+.or-line{display:flex;align-items:center;gap:10px;color:var(--faint,#8A8DA3);font-size:13px;margin:14px 0 4px}
+.or-line:before,.or-line:after{content:'';flex:1;border-top:1px solid var(--hair,#E6E1D4)}
+.vh-user{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;overflow:hidden}
+.consent{margin:12px 0 4px;align-items:flex-start}
+.acct-rv{grid-column:2 / 4;justify-self:start;margin-top:2px}
+.acct-rvbox{grid-column:2 / 4;display:grid;gap:6px;font-size:13px}
+.acct-rvbox .rv{background:var(--hair2,#F1F2F7);border-radius:10px;padding:6px 10px}
 .dr-h{margin:0 0 6px;font-size:14px}
 .biz-pickbar{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:0 0 16px}
 .biz-pickbar .field{margin:0;flex:0 1 420px;min-width:240px}
@@ -584,7 +596,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -2965,7 +2977,7 @@ function loanForm(a) {
     <label class="field" id="ln-ti-w"><span>Total interest over the whole loan</span><input id="ln-ti" inputmode="decimal" placeholder="e.g. 16078.74" value="${esc(L.totalInterest)}"></label>
     <label class="field" id="ln-rate-w"><span>Annual interest rate (%)</span><input id="ln-rate" inputmode="decimal" placeholder="e.g. 7.78" value="${esc(L.rate)}"></label>
     <label class="field"><span>Payments made before your first one in Sika</span><input id="ln-before" inputmode="numeric" value="${esc(L.paidBefore)}"><small>${fp ? `Your first payment in Sika is on ${fmtDate(fp.date)}. If that was the loan’s first payment, leave 0.` : 'Leave 0 if Sika will have every payment.'}</small></label>
-    <label class="field"><span>Count the interest as spending under</span><select id="ln-cat">${(() => { const cur = L.interestCat && CAT.has(L.interestCat) ? L.interestCat : (S.categories.find(c => c.kind === 'expense' && !c.archived && /loan interest/i.test(c.name)) || {}).id; return `${cur ? '' : '<option value="_new" selected>Loan interest (a new category)</option>'}${catOptions(cur, 'expense')}`; })()}</select><small>Each payment is split: the interest goes here as spending, and the principal comes off the loan.</small></label>
+    <label class="field"><span>Count the interest as spending under</span><select id="ln-cat">${(() => { const cur = L.interestCat && CAT.has(L.interestCat) ? L.interestCat : (S.categories.find(c => c.kind === 'expense' && !c.archived && /loan interest/i.test(c.name)) || {}).id; return `${cur ? '' : '<option value="_new" selected>Loan interest (a new category)</option>'}${catOptions(cur, 'expense')}${libOptions('expense')}`; })()}</select><small>Each payment is split: the interest goes here as spending, and the principal comes off the loan.</small></label>
     <div class="notice small" id="ln-prev" style="display:none"></div><p class="err" id="ln-err"></p></div>
     <div class="sheet-f">${a.loan ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Remove</button>` : ''}<button class="btn" data-save>Save loan details</button></div>`, {
     onMount: (s, close) => {
@@ -3054,7 +3066,7 @@ function accountForm(a, preset = {}) {
     <label class="check" id="af-liq-w"><input type="checkbox" id="af-liq"> <span>Count this in my available cash</span></label>
     <label class="field"><span>Note (optional)</span><input id="af-note" value="${esc(a.note || '')}"></label>
     <p class="err" id="af-err"></p></div>
-    <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${hasTx ? (a.archived ? 'Restore account' : 'Archive') : 'Delete'}</button>` : ''}<button class="btn" data-save>${isNew ? 'Add account' : 'Save changes'}</button></div>`, {
+    <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${hasTx ? (a.archived ? 'Restore account' : 'Archive') : 'Delete'}</button>` : ''}${isNew ? '<button class="btn ghost" data-another>Add and create another</button>' : ''}<button class="btn" data-save>${isNew ? 'Add account' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
       const q = id => s.querySelector('#' + id);
       const refresh = () => {
@@ -3067,15 +3079,17 @@ function accountForm(a, preset = {}) {
       q('af-liq').checked = isLiquid(a);
       q('af-type').addEventListener('change', () => { q('af-liq').checked = !!acctMeta(q('af-type').value).liquid; refresh(); });
       refresh();
-      s.querySelector('[data-save]').onclick = async () => {
+      const doSave = async again => {
         const name = q('af-name').value.trim(); if (!name) { q('af-err').textContent = 'Give the account a name.'; return; }
         const op = q('af-open').value.trim() === '' ? 0 : parseAmount(q('af-open').value); if (isNaN(op)) { q('af-err').textContent = 'Enter the balance as a number.'; return; }
         const tp = q('af-type').value;
         const out = { ...a, name, type: tp, currency: q('af-cur').value, opening: round2(Math.abs(op) * (acctMeta(tp).group === 'asset' && op < 0 ? -1 : 1)), openedOn: q('af-date').value || null, institution: q('af-inst').value.trim(), limit: tp === 'credit_card' ? (parseAmount(q('af-limit').value) || '') : '', liquid: acctMeta(tp).group === 'asset' ? q('af-liq').checked : false, note: q('af-note').value.trim() };
-        close(); await save('account', out); toast(isNew ? 'Account added' : 'Changes saved');
+        if (!again) close(); await save('account', out); toast(isNew ? `“${out.name}” added` : 'Changes saved');
+        if (again) { const cur = q('af-cur').value; ['af-name', 'af-open', 'af-inst', 'af-limit', 'af-note'].forEach(id => { if (q(id)) q(id).value = ''; }); q('af-date').value = today(); q('af-date').dispatchEvent(new Event('change', { bubbles: true })); q('af-cur').value = cur; q('af-err').textContent = ''; if (!S.settings.onboarded) await save('settings', { ...S.settings, onboarded: true }); q('af-name').focus(); return; }
         if (isNew && !S.settings.onboarded) { await save('settings', { ...S.settings, onboarded: true }); }
         renderView();
       };
+      s.querySelector('[data-save]').onclick = () => doSave(false); const another = s.querySelector('[data-another]'); if (another) another.onclick = () => doSave(true);
       const del = s.querySelector('[data-del]');
       if (del) del.onclick = async () => {
         if (hasTx) { close(); await save('account', { ...a, archived: !a.archived }); toast(a.archived ? 'Account restored' : 'Account archived. Its history stays in your reports.'); renderView(); return; }
@@ -4015,6 +4029,79 @@ function bulkProject() {
   });
 }
 
+/* ---------- Terms, privacy and the agreements for accountant help ----------
+   Plain-language documents shown in Sika. Members accept the Terms and Privacy Notice at sign-up (recorded with the
+   version and date on their account); members accept the Accountant Help Terms each time they share records; accountants
+   accept the Confidentiality Agreement when they join and confirm it each time they open a member's records. */
+const LEGAL_VERSION = '2026-12-21';
+const LEGAL = {
+  terms: { title: 'Terms of Use', body: `
+<p><b>Effective December 21, 2026.</b> These terms are an agreement between you and Sika, the personal finance service at sikafinanceapp.github.io. By creating an account or using Sika, you agree to them.</p>
+<h4>1. What Sika is</h4><p>Sika helps you record and understand your own money: accounts, income, spending, budgets, businesses, projects and reports. Sika is free for members. Sika is a record-keeping tool. It is not a bank, does not hold or move money, and does not give financial, tax, legal or investment advice. Decisions you make using Sika are your own.</p>
+<h4>2. Who can use Sika</h4><p>You must have reached the minimum age required in the country where you live to use online services like Sika on your own and to accept these terms. If you are below that age, you may not create an account. You must give a real email address you control.</p>
+<h4>3. Your account and your password</h4><p>Your records are encrypted on your own device with a key protected by your password. Sika cannot see your password or read your records, so <b>Sika cannot recover them if you lose both your password and your recovery key</b>. Keep your recovery key safe and private. You are responsible for activity under your account, for keeping your password secret, and for the accuracy of what you record.</p>
+<h4>4. Your records belong to you</h4><p>You own everything you put into Sika. You can download a full backup at any time and delete your account and records from Settings. Sika does not sell your information and shows no advertising.</p>
+<h4>5. Help from an accountant</h4><p>Sika lets you ask an approved accountant for help. Sharing is always your choice, for each request, under the <b>Accountant Help Terms</b> you accept at the time. Accountants are independent members who have agreed to Sika’s Confidentiality Agreement and are approved by Sika’s administrator. Sika checks applicants but does not employ accountants and is not responsible for their advice. You decide which suggested fixes to apply. You can rate accountants; ratings and comments must be honest and respectful.</p>
+<h4>6. Representatives</h4><p>Where Sika offers it, you may give another Sika member access to act on your behalf. Anyone you give access can see all your records. You can remove their access at any time. You are responsible for whom you choose.</p>
+<h4>7. Fair use</h4><p>Do not misuse Sika: no attempts to access other members’ data, break security, overload the service, use it for anything unlawful, or harass other members or accountants. All contact between members and accountants must stay inside Sika. Sika may suspend accounts that break these terms.</p>
+<h4>8. Availability and changes</h4><p>Sika is provided “as is”. We work hard to keep it running and accurate but cannot promise it will always be available or error-free, so keep your own backups. Sika may change features. If these terms change, you will be asked to accept the new version before continuing.</p>
+<h4>9. Liability</h4><p>To the extent the law allows, Sika is not liable for indirect losses, lost data you did not back up, or decisions made using Sika. Nothing in these terms removes rights you have under consumer law in your country that cannot be removed.</p>
+<h4>10. Law</h4><p>These terms are governed by the laws of the Province of Ontario and the federal laws of Canada that apply there, except where the law of your country gives you rights that cannot be waived.</p>
+<h4>11. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
+  privacy: { title: 'Privacy Notice', body: `
+<p><b>Effective December 21, 2026.</b> This notice explains what Sika knows about you, and what it cannot know.</p>
+<h4>1. Encrypted on your device</h4><p>Your financial records (accounts, transactions, budgets, notes and settings) are encrypted on your device before they are saved. Sika’s database stores only scrambled text. Without your password or recovery key, nobody can read your records: not Sika, not its administrator, not the database provider.</p>
+<h4>2. What Sika does store</h4><ul><li><b>Your email address</b>, to sign you in and send messages you need, such as password resets and help-request notices.</li><li><b>Account facts</b>: when you joined, when you last used Sika, the version of these documents you accepted, and whether you are an administrator or accountant.</li><li><b>Basic usage counts</b>: for example how many records and imports an account has, the kind of device, and the rough region from your device’s time zone. These help keep Sika running. They never include amounts or what you spent on.</li><li><b>Demo visits</b>: the public demo counts anonymous visits (a random number kept in the visitor’s browser, the rough region, the device type, where the link was opened from and which demo pages were viewed). No names, emails, IP addresses or amounts.</li></ul>
+<h4>3. Help from an accountant</h4><p>When you ask an accountant for help, Sika makes an encrypted copy of the records you choose, either all of them or part, that only that accountant can open, for 14 days. Account names, business names and project names are partly hidden, and your name and email are never shown. The accountant sees you only as an anonymous member number. Sika’s system keeps a private link between that number and your account so the administrator can check which accountant handled which request if there is ever a complaint. Messages are encrypted for you and your accountant only. You can withdraw at any time, which deletes the copy and the messages.</p>
+<h4>4. Ratings</h4><p>Ratings and comments you give accountants are shown to other members choosing an accountant, without your name. Sika’s administrator can see who wrote a rating, to deal with abuse.</p>
+<h4>5. Emails</h4><p>Sika sends emails from sika.finance.app@gmail.com only for things you need: sign-in, password resets, invitations and help-request updates. Emails never contain your financial details.</p>
+<h4>6. Who processes data for Sika</h4><p>Sika uses Supabase (database and sign-in), GitHub Pages (website hosting) and Google’s Gmail service (email). They process the limited information above on Sika’s behalf. Exchange rates are fetched from a public rates service without any personal information.</p>
+<h4>7. How long data is kept</h4><p>Your data stays until you delete your account. Deleting your account removes your records, keys and profile. Help-request copies are deleted when you withdraw them and stop working after 14 days.</p>
+<h4>8. Your rights</h4><p>You can see and export your records at any time, correct them, and delete your account. You can also contact Sika about your personal information. Depending on where you live, you may have extra rights under local privacy laws, such as Canada’s PIPEDA or Ghana’s Data Protection Act; Sika respects them.</p>
+<h4>9. Contact</h4><p>Privacy questions: sika.finance.app@gmail.com.</p>` },
+  help: { title: 'Accountant Help Terms', body: `
+<p>These terms apply each time you share records with an accountant through Sika. You accept them before sending a request.</p>
+<h4>What is shared</h4><ul><li>An <b>encrypted copy</b> of the records you choose: <b>all of them</b>, or <b>part</b> (the accounts and dates you pick).</li><li>Balances, transactions, categories and amounts are shown so the accountant can help.</li><li><b>Account, business and project names are partly hidden</b>, like a card number. Your name and email are <b>never</b> shown. The accountant sees you as an anonymous member number.</li></ul>
+<h4>Who can see it, and for how long</h4><ul><li>Only the accountant you choose. Not other accountants, not Sika’s administrator, not the database.</li><li>The copy works for <b>14 days</b>, or until you withdraw the request, whichever comes first. Withdrawing deletes the copy and the messages.</li></ul>
+<h4>What the accountant has agreed to</h4><p>Every accountant on Sika has accepted Sika’s <b>Confidentiality Agreement</b>: to keep what they see private, use it only to help you, not try to identify you, not keep or copy records outside Sika, and not contact you outside Sika. They confirm this again each time they open a request.</p>
+<h4>Your control</h4><ul><li>The accountant can only <b>suggest</b> fixes. Nothing changes in your records until you approve each fix.</li><li>You can message them only through Sika, rate them, and send the request to someone else at any time.</li></ul>
+<h4>Please note</h4><p>The accountant is an independent professional, not an employee of Sika. Sika approves accountants after checking them but is not responsible for their advice. Anything already seen cannot be “unseen”, which is why you choose exactly what to share. Sika keeps a record of when you accepted these terms, what you chose to share and which accountant handled the request.</p>` },
+  accountant: { title: 'Accountant Confidentiality Agreement', body: `
+<p>To help members on Sika, you agree to the following. Breaking it can lead to your accountant access being blocked or removed.</p>
+<h4>Confidentiality</h4><ul><li>Keep everything you see in a member’s records private. Use it only to help that member with their request.</li><li>Do not copy, download, photograph, screenshot or keep any part of a member’s records outside Sika, and do not share it with anyone.</li><li>Do not try to find out who a member is. Members appear as anonymous member numbers, and names are partly hidden on purpose.</li></ul>
+<h4>Contact</h4><ul><li>Talk to members only through Sika’s messages. Do not ask for or share phone numbers, emails, social media or meeting details, and do not contact members any other way.</li></ul>
+<h4>Professional conduct</h4><ul><li>Reply within two days, be respectful, and give honest, careful help within your competence.</li><li>Suggest fixes; never pressure a member to accept them. Do not ask for payment or offer paid services through Sika.</li></ul>
+<h4>Records of your work</h4><p>Sika keeps a private record of which requests you opened and when, so its administrator can review complaints. Members rate every request, and ratings are shown to other members.</p>
+<h4>Your status</h4><p>You are an independent member, not an employee or agent of Sika. Your accountant access can be paused or removed by Sika’s administrator at any time, for example after poor ratings or a breach of this agreement. Your own Sika records are not affected.</p>` },
+};
+function showLegal(key, after) {
+  const d = LEGAL[key]; if (!d) return;
+  const m = openModal(`${sheetHead(d.title)}<div class="sheet-b legal"><p class="tiny faint">Version ${LEGAL_VERSION}</p>${d.body}</div><div class="sheet-f"><button class="btn" data-close>Close</button></div>`);
+  if (after) m.onClose(after);
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-legal]'); if (!a) return; e.preventDefault(); e.stopPropagation(); showLegal(a.dataset.legal); }, true);
+const legalLinks = () => `<a href="#" data-legal="terms">Terms of Use</a> and <a href="#" data-legal="privacy">Privacy Notice</a>`;
+// Members who joined before the documents existed, or before a new version, accept once before continuing
+function ensureTermsAccepted() {
+  const meta = (S.user && S.user.user_metadata) || {};
+  if (S.mode !== 'cloud' || meta.terms_version === LEGAL_VERSION) return Promise.resolve(true);
+  let pending = null; try { pending = localStorage.getItem('sika-terms-pending'); } catch { /* private mode */ }
+  const record = async () => { const { data } = await sb.auth.updateUser({ data: { terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString() } }); if (data && data.user) S.user = data.user; try { localStorage.removeItem('sika-terms-pending'); } catch {} };
+  if (pending === LEGAL_VERSION) return record().then(() => true, () => true);
+  return new Promise(resolve => {
+    openModal(`${sheetHead(meta.terms_version ? 'Our terms have been updated' : 'Terms and privacy')}<div class="sheet-b">
+      <p>Before you continue, please read and accept Sika’s ${legalLinks()}.</p>
+      <ul class="small muted" style="margin:10px 0 14px 18px;line-height:1.6"><li>Your records stay encrypted on your device. Sika can’t read them.</li><li>Sika stores only your email and basic account facts.</li><li>Sharing with an accountant or a representative is always your choice.</li></ul>
+      <label class="check"><input type="checkbox" id="tl-ok"> <span>I have read and accept the Terms of Use and Privacy Notice.</span></label><p class="err" id="tl-err"></p></div>
+      <div class="sheet-f"><button class="btn quiet left" data-out>Sign out</button><button class="btn" data-ok>Accept and continue</button></div>`, {
+      onMount: (s, close) => {
+        s.querySelector('[data-ok]').onclick = async () => { if (!s.querySelector('#tl-ok').checked) { s.querySelector('#tl-err').textContent = 'Tick the box to accept.'; return; } try { await record(); } catch { /* the acceptance is retried next time */ } close(); resolve(true); };
+        s.querySelector('[data-out]').onclick = async () => { close(); resolve(false); try { await sb.auth.signOut(); } catch {} location.reload(); };
+      },
+    });
+  });
+}
+
 /* ---------- Help from an accountant ----------
    A person creates a help code. Sika encrypts a copy of their records with a fresh key that exists only inside the code,
    and stores the scrambled copy in the database. An accountant who is given the code opens the copy in a private workspace.
@@ -4044,7 +4131,7 @@ const HelpCode = {
   },
 };
 const helpCopy = async (text, what = 'Copied') => { try { await navigator.clipboard.writeText(text); toast(what); } catch { prompt('Copy this:', text); } };
-const helpErr = e => { const m = String((e && (e.message || e.details)) || e || ''); return /NOT_ACCOUNTANT/.test(m) ? 'Only approved accountants can do this.' : /CODE_NOT_FOUND/.test(m) ? 'That request doesn’t exist any more: it ended or was withdrawn.' : /NOT_AVAILABLE/.test(m) ? 'That accountant isn’t taking requests right now. Please choose someone else.' : /TOO_MANY/.test(m) ? 'You already have 5 open requests. Withdraw one before sending another.' : /OWN_REQUEST/.test(m) ? 'You can’t send a request to yourself.' : /BLOCKED/.test(m) ? 'Your accountant access has been paused by Sika’s administrator.' : /NO_KEY/.test(m) ? 'Your accountant key isn’t on this device yet. Sign out and in again, then try once more.' : /NO_SUCH_MEMBER/.test(m) ? 'No member has that email yet. They need a Sika account first.' : /function|does not exist|schema cache/i.test(m) ? 'The accountant network isn’t switched on yet: the administrator needs to run its database setup.' : m || 'Something went wrong. Try again.'; };
+const helpErr = e => { const m = String((e && (e.message || e.details)) || e || ''); return /CONSENT_REQUIRED/.test(m) ? 'Please accept the Accountant Help Terms to send your request.' : /AGREEMENT_REQUIRED/.test(m) ? 'Please accept the Accountant Confidentiality Agreement first.' : /ACK_REQUIRED/.test(m) ? 'Please confirm before opening the records.' : /NOT_ACCOUNTANT/.test(m) ? 'Only approved accountants can do this.' : /CODE_NOT_FOUND/.test(m) ? 'That request doesn’t exist any more: it ended or was withdrawn.' : /NOT_AVAILABLE/.test(m) ? 'That accountant isn’t taking requests right now. Please choose someone else.' : /TOO_MANY/.test(m) ? 'You already have 5 open requests. Withdraw one before sending another.' : /OWN_REQUEST/.test(m) ? 'You can’t send a request to yourself.' : /BLOCKED/.test(m) ? 'Your accountant access has been paused by Sika’s administrator.' : /NO_KEY/.test(m) ? 'Your accountant key isn’t on this device yet. Sign out and in again, then try once more.' : /NO_SUCH_MEMBER/.test(m) ? 'No member has that email yet. They need a Sika account first.' : /function|does not exist|schema cache/i.test(m) ? 'The accountant network isn’t switched on yet: the administrator needs to run its database setup.' : m || 'Something went wrong. Try again.'; };
 
 // ----- The member asking for help (Settings) -----
 const myHelpShares = () => (S.settings && S.settings.helpShares) || [];
@@ -4081,12 +4168,17 @@ const AcctKeys = {
     return TD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(w.iv) }, k, b64d(w.ct)));
   },
 };
+function legalPanel() {
+  const meta = (S.user && S.user.user_metadata) || {};
+  return `<section class="panel s12"><h3>Terms and privacy</h3><p class="small muted" style="margin:4px 0 10px">${S.mode === 'cloud' && meta.terms_accepted_at ? `You accepted the current terms on ${fmtDate(String(meta.terms_accepted_at).slice(0, 10))}.` : 'How Sika works, what it stores and the agreements for accountant help.'}</p>
+    <p class="small"><a href="#" data-legal="terms">Terms of Use</a> · <a href="#" data-legal="privacy">Privacy Notice</a> · <a href="#" data-legal="help">Accountant Help Terms</a> · <a href="#" data-legal="accountant">Accountant Confidentiality Agreement</a></p></section>`;
+}
 function helpPanel() {
   const intro = `<p class="small muted" style="margin:4px 0 14px;max-width:74ch">Stuck with something in your records? Choose one of Sika’s accountants and send them a request. They see a private, encrypted copy of your records, find the problem and send back suggested fixes, and you talk to them only through Sika. Nothing changes until you approve each fix, and nobody else can read your records, not even Sika’s administrator.</p>`;
   if (AUDIT.on) return `<section class="panel s12"><h3>Help from an accountant</h3><p class="small muted">Not available while you’re reviewing someone else’s records.</p></section>`;
   if (S.mode !== 'cloud') return `<section class="panel s12"><h3>Help from an accountant</h3>${intro}<button class="btn ghost" data-act="help-demo">${ic('shield', 18)}Ask an accountant for help</button><p class="tiny faint" style="margin-top:8px">This works once you have a Sika account. In the demo, nothing leaves this device.</p></section>`;
   after(drawHelpList);
-  return `<section class="panel s12"><div class="panel-h"><h3>Help from an accountant</h3><button class="btn sm" data-act="help-new">${ic('shield', 16)}Ask an accountant for help</button></div>${intro}<div id="help-list" class="rows"><p class="small faint">Checking your requests…</p></div>
+  return `<section class="panel s12"><div class="panel-h"><h3>Help from an accountant</h3><button class="btn sm" data-act="help-new">${ic('shield', 16)}Ask an accountant for help</button></div>${intro}<p class="small" id="help-code-line" style="margin:-6px 0 12px"></p><div id="help-list" class="rows"><p class="small faint">Checking your requests…</p></div>
     <p class="tiny faint" style="margin-top:10px">Are you an accountant? <a class="link" href="#apply-accountant">Apply to help other members</a>.</p></section>`;
 }
 async function drawHelpList() {
@@ -4095,6 +4187,7 @@ async function drawHelpList() {
   try { const { data, error } = await sb.rpc('my_help_requests'); if (error) throw error; rows = data || []; }
   catch (e) { box.innerHTML = `<p class="small" style="color:var(--neg)">${esc(helpErr(e))}</p>`; return; }
   const mine = new Set(myHelpShares().map(h => h.id)); rows = rows.filter(r => mine.has(r.id));
+  sb.rpc('my_member_code').then(({ data }) => { const t = $('#help-code-line'); if (t && data) t.innerHTML = `Accountants see you only as <b>${esc(data)}</b>, never your name or email.`; }, () => {});
   if (!rows.length) { box.innerHTML = '<p class="small faint">You haven’t asked for help yet.</p>'; return; }
   const now = Date.now();
   box.innerHTML = rows.map(r => {
@@ -4104,36 +4197,121 @@ async function drawHelpList() {
       <span class="hstack help-acts">${!ended && r.fixes_at ? `<button class="btn sm" data-act="help-review" data-id="${r.id}">Review fixes</button>` : ''}${!ended ? `<button class="btn sm ghost" data-act="help-thread" data-id="${r.id}" data-role="owner">Messages${r.messages ? ` (${r.messages})` : ''}</button>` : ''}<button class="btn sm ghost" data-act="help-rate" data-id="${r.id}" data-name="${esc(r.accountant_name)}">${r.my_stars ? 'Change rating' : 'Rate'}</button>${!ended && !r.fixes_at ? `<button class="btn sm ghost" data-act="help-move" data-id="${r.id}">Send to someone else</button>` : ''}<button class="btn sm ghost" data-act="help-stop" data-id="${r.id}">${ended ? 'Remove' : 'Withdraw'}</button></span></div>`;
   }).join('');
 }
+// What an accountant may see: names partly hidden, like a card number; never the member's own name or email
+const maskName = n => { const t = String(n || '').trim(); if (t.length <= 4) return t ? t[0] + '•••' : ''; return t.slice(0, 2) + '••••••' + t.slice(-2); };
+function helpSnapshot({ accIds = null, from = '', to = '' } = {}) {
+  const full = JSON.parse(backupJSON()), inRange = d => (!from || d >= from) && (!to || d <= to);
+  const keep = accIds ? new Set(accIds) : null;
+  let txns = full.txns || [];
+  if (keep) txns = txns.filter(t => keep.has(t.accountId) || (t.toAccountId && keep.has(t.toAccountId)));
+  if (from || to) txns = txns.filter(t => inRange(t.date));
+  const used = new Set(txns.flatMap(t => [t.accountId, t.toAccountId].filter(Boolean)));
+  const accounts = (full.accounts || []).filter(a => !keep || keep.has(a.id) || used.has(a.id)).map(a => {
+    const stub = keep && !keep.has(a.id);   // the other side of a transfer, not shared
+    return { ...a, name: stub ? 'Other account (not shared)' : maskName(a.name), institution: a.institution ? maskName(a.institution) : '', note: '', ...(stub ? { opening: 0, stub: true } : {}) };
+  });
+  const s = { ...full.settings }; delete s.helpShares; delete s.acctKey; s.name = ''; delete s.email;
+  s.businesses = (s.businesses || []).map(b => ({ ...b, name: maskName(b.name) }));
+  s.projects = (s.projects || []).map(p => ({ ...p, name: maskName(p.name), note: '' }));
+  const accSet = new Set(accounts.map(a => a.id));
+  return { ...full, settings: s, accounts, txns,
+    recurring: (full.recurring || []).filter(r => !keep || accSet.has(r.accountId)),
+    imports: (full.imports || []).filter(i => !keep || accSet.has(i.accountId)),
+    budgets: full.budgets || [], rules: full.rules || [], categories: full.categories || [] };
+}
+// Fixes never bring hidden names back into the member's records
+function restoreHidden(c, cur) {
+  if (!cur || !c.data) return c.data;
+  if (c.kind === 'account') return { ...c.data, name: cur.name, institution: cur.institution, note: cur.note };
+  if (c.kind === 'settings') {
+    const byId = (list, id) => (list || []).find(x => x.id === id);
+    return { ...c.data, name: cur.name, email: cur.email, helpShares: cur.helpShares, acctKey: cur.acctKey,
+      businesses: (c.data.businesses || []).map(b => byId(cur.businesses, b.id) ? { ...b, name: byId(cur.businesses, b.id).name } : b),
+      projects: (c.data.projects || []).map(p => byId(cur.projects, p.id) ? { ...p, name: byId(cur.projects, p.id).name, note: byId(cur.projects, p.id).note } : p) };
+  }
+  return c.data;
+}
 async function newHelpRequest(prefill = {}) {
   let list = [];
   try { const { data, error } = await sb.rpc('accountant_directory'); if (error) throw error; list = (data || []).filter(a => a.user_id !== prefill.skip); }
   catch (e) { toast(helpErr(e), 'err', 6000); return; }
   if (!list.length) { await ask('No accountants available yet', 'Sika doesn’t have accountants ready to take requests right now. Please try again later.', { ok: 'OK', cancel: 'Close' }); return; }
+  const accs = S.accounts.filter(a => !a.archived);
   openModal(`${sheetHead('Ask an accountant for help')}<div class="sheet-b">
-    <p class="small muted">Choose who to send your request to. You’ll only ever talk to them through Sika: they won’t see your email address and you won’t see theirs.</p>
-    <div class="acct-pick">${list.map((a, i) => `<label class="acct-card ${i === 0 ? 'on' : ''}"><input type="radio" name="acct" value="${a.user_id}" ${i === 0 ? 'checked' : ''}><span class="acct-n">${esc(a.display_name || 'Accountant')}${a.is_admin ? ' <span class="tag brass">Administrator</span>' : ''}</span><span class="acct-d">${esc([a.designation, a.location].filter(Boolean).join(' · '))}</span><span class="acct-r">${stars(a.stars)}${a.reviews ? ` <span class="faint">(${a.reviews})</span>` : ''}</span>${a.bio ? `<span class="acct-b">${esc(a.bio)}</span>` : ''}</label>`).join('')}</div>
-    <label class="field" style="margin-top:14px"><span>What do you need help with?</span><textarea id="hn-note" rows="3" maxlength="500" placeholder="For example: my TD balance doesn’t match the bank">${esc(prefill.note || '')}</textarea><small>Sent with an encrypted copy of your records as they are now. Only this accountant can open it, for 14 days.</small></label>
+    <p class="small muted">Choose who to send your request to. You’ll only ever talk to them through Sika. They see you as an anonymous member number, never your name or email.</p>
+    <div class="acct-pick">${list.map((a, i) => `<label class="acct-card ${i === 0 ? 'on' : ''}"><input type="radio" name="acct" value="${a.user_id}" ${i === 0 ? 'checked' : ''}><span class="acct-n">${esc(a.display_name || 'Accountant')}${a.is_admin ? ' <span class="tag brass">Administrator</span>' : ''}</span><span class="acct-d">${esc([a.designation, a.location].filter(Boolean).join(' · '))}</span><span class="acct-r">${stars(a.stars)}${a.reviews ? ` <span class="faint">(${a.reviews})</span>` : ''}</span>${a.bio ? `<span class="acct-b">${esc(a.bio)}</span>` : ''}${Number(a.reviews) ? `<button type="button" class="link small acct-rv" data-reviews="${a.user_id}">Read ${plural(Number(a.reviews), 'review')}</button><span class="acct-rvbox" id="rv-${a.user_id}"></span>` : ''}</label>`).join('')}</div>
+    <label class="field" style="margin-top:14px"><span>What do you need help with?</span><textarea id="hn-note" rows="3" maxlength="500" placeholder="For example: my TD balance doesn’t match the bank">${esc(prefill.note || '')}</textarea></label>
+    <div class="field"><span>What to share</span>
+      <label class="check"><input type="radio" name="hn-scope" value="full" checked> <span><b>All my records</b></span></label>
+      <label class="check"><input type="radio" name="hn-scope" value="part"> <span><b>Only part</b>: the accounts and dates I choose</span></label>
+      <div id="hn-part" hidden style="margin:8px 0 0 26px">
+        <div class="biz-picks">${accs.map(a => `<label class="biz-pick"><input type="checkbox" data-hacc="${a.id}"><span>${acctMeta(a.type).icon} ${esc(a.name)}</span></label>`).join('')}</div>
+        <div class="grid2" style="margin-top:10px"><label class="field"><span>From (optional)</span><input type="date" id="hn-from"></label><label class="field"><span>To (optional)</span><input type="date" id="hn-to"></label></div>
+      </div>
+      <small>Account, business and project names are partly hidden, like a card number. Balances and transactions are shown so they can help.</small></div>
+    <label class="check consent"><input type="checkbox" id="hn-ok"> <span>I agree to the <a href="#" data-legal="help">Accountant Help Terms</a>: an encrypted copy of what I chose is shared with this accountant only, for 14 days or until I withdraw it.</span></label>
     <p class="err" id="hn-err"></p></div>
     <div class="sheet-f"><button class="btn" data-make>Send request</button></div>`, {
     onMount: (s, close) => {
-      s.addEventListener('change', e => { if (e.target.name === 'acct') s.querySelectorAll('.acct-card').forEach(c => c.classList.toggle('on', c.contains(e.target))); });
+      s.addEventListener('change', e => {
+        if (e.target.name === 'acct') s.querySelectorAll('.acct-card').forEach(c => c.classList.toggle('on', c.contains(e.target)));
+        if (e.target.name === 'hn-scope') s.querySelector('#hn-part').hidden = e.target.value !== 'part';
+        if (e.target.dataset && e.target.dataset.hacc) e.target.closest('.biz-pick').classList.toggle('on', e.target.checked);
+      });
+      s.querySelectorAll('[data-reviews]').forEach(b => b.onclick = async e => {
+        e.preventDefault(); e.stopPropagation(); const box = s.querySelector('#rv-' + b.dataset.reviews); if (box.dataset.loaded) { box.hidden = !box.hidden; return; }
+        try { const { data, error } = await sb.rpc('accountant_public_reviews', { p_user: b.dataset.reviews }); if (error) throw error;
+          box.innerHTML = (data || []).map(r => `<span class="rv"><span class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span> ${r.comment ? `“${esc(r.comment)}”` : '<span class="faint">No comment</span>'} <span class="faint">· ${fmtDate(String(r.created_at).slice(0, 10))}</span></span>`).join('') || '<span class="faint">No written reviews yet.</span>';
+          box.dataset.loaded = '1'; } catch (err) { box.textContent = helpErr(err); }
+      });
       s.querySelector('[data-make]').onclick = async e => {
-        const pick = s.querySelector('[name=acct]:checked'), a = list.find(x => x.user_id === (pick && pick.value)); if (!a) return;
+        const pick = s.querySelector('[name=acct]:checked'), a = list.find(x => x.user_id === (pick && pick.value)), err = s.querySelector('#hn-err'); if (!a) return;
+        const part = s.querySelector('[name=hn-scope]:checked').value === 'part', accIds = [...s.querySelectorAll('[data-hacc]:checked')].map(x => x.dataset.hacc), from = s.querySelector('#hn-from').value, to = s.querySelector('#hn-to').value;
+        if (part && !accIds.length && !from && !to) { err.textContent = 'Choose at least one account or a date range to share, or share all your records.'; return; }
+        if (from && to && from > to) { err.textContent = 'The start date is after the end date.'; return; }
+        if (!s.querySelector('#hn-ok').checked) { err.textContent = 'Please read and accept the Accountant Help Terms to send your request.'; return; }
         e.target.disabled = true; const done = busy('Encrypting a copy of your records…');
         try {
           const { id, key } = HelpCode.make(), note = s.querySelector('#hn-note').value.trim();
-          const snap = { ...JSON.parse(backupJSON()), help: { note, owner: S.settings.name || '', createdAt: new Date().toISOString() } };
-          delete snap.settings.helpShares; delete snap.settings.acctKey;
-          const { error } = await sb.rpc('send_help_request', { p_id: id, p_accountant: a.user_id, p_wrapped: await AcctKeys.wrap(a.public_key, key), p_snapshot: await HelpCode.pack(snap, key), p_owner_name: (S.settings.name || '').split(' ')[0] });
+          const snap = { ...helpSnapshot(part ? { accIds: accIds.length ? accIds : null, from, to } : {}), help: { note, createdAt: new Date().toISOString() } };
+          const scope = part ? `part: ${accIds.length ? plural(accIds.length, 'account') : 'all accounts'}${from || to ? `, ${from || 'start'} to ${to || 'today'}` : ''}` : 'all records';
+          const { error } = await sb.rpc('send_help_request', { p_id: id, p_accountant: a.user_id, p_wrapped: await AcctKeys.wrap(a.public_key, key), p_snapshot: await HelpCode.pack(snap, key), p_consent_version: LEGAL_VERSION, p_scope: scope });
           if (error) throw error;
-          await save('settings', { ...S.settings, helpShares: [...myHelpShares(), { id, key, note, to: a.display_name, createdAt: Date.now() }].slice(-20) });
+          await save('settings', { ...S.settings, helpShares: [...myHelpShares(), { id, key, note, to: a.display_name, scope, createdAt: Date.now() }].slice(-20) });
           notifySika('request', id); close(); toast(`Request sent to ${a.display_name}. You’ll get an email when they reply.`, 'ok', 5000); renderView();
-        } catch (err) { s.querySelector('#hn-err').textContent = helpErr(err); e.target.disabled = false; }
+        } catch (er) { err.textContent = helpErr(er); e.target.disabled = false; }
         finally { done(); }
       };
     },
   });
 }
+// Accountants accept the Confidentiality Agreement once, and confirm it for each request they open
+function accountantAgreement() {
+  return new Promise(resolve => {
+    let ok = false;
+    const m = openModal(`${sheetHead('Accountant Confidentiality Agreement')}<div class="sheet-b legal"><p class="small muted">Before you open members’ records, please read and accept Sika’s agreement for accountants.</p>${LEGAL.accountant.body}
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="aa-ok"> <span>I accept the Accountant Confidentiality Agreement.</span></label><p class="err" id="aa-err"></p></div>
+      <div class="sheet-f"><button class="btn" data-ok>Accept</button></div>`, {
+      onMount: (s, close) => s.querySelector('[data-ok]').onclick = async () => {
+        if (!s.querySelector('#aa-ok').checked) { s.querySelector('#aa-err').textContent = 'Tick the box to accept.'; return; }
+        const { error } = await sb.rpc('accept_accountant_agreement', { p_version: LEGAL_VERSION }); if (error) { s.querySelector('#aa-err').textContent = helpErr(error); return; }
+        ok = true; close();
+      },
+    });
+    m.onClose(() => resolve(ok));
+  });
+}
+function confirmOpen(label, scope) {
+  return new Promise(resolve => {
+    let ok = false;
+    const m = openModal(`${sheetHead('Open these records?')}<div class="sheet-b"><p>You’re about to open <b>${esc(label)}</b>’s records${scope ? ` (${esc(scope)})` : ''}.</p>
+      <ul class="small muted" style="margin:8px 0 12px 18px;line-height:1.6"><li>Use them only to help with this request, and keep them confidential.</li><li>Don’t copy, screenshot or keep anything, and don’t try to identify the member.</li><li>Talk to them only through Sika’s messages.</li></ul>
+      <p class="tiny faint">Sika records when you open a request, as the <a href="#" data-legal="accountant">Confidentiality Agreement</a> explains.</p></div>
+      <div class="sheet-f"><button class="btn" data-ok>I agree, open the records</button></div>`, { onMount: (s, close) => s.querySelector('[data-ok]').onclick = () => { ok = true; close(); } });
+    m.onClose(() => resolve(ok));
+  });
+}
+
 async function openThread(id, key, role, title) {
   const load = async () => { const { data, error } = await sb.rpc('help_messages_for', { p_id: id }); if (error) throw error; return Promise.all((data || []).map(async m => ({ ...m, text: await HelpCode.unpack(m.body, key).then(x => x.t, () => '(couldn’t be unlocked)') }))); };
   let msgs; try { msgs = await load(); } catch (e) { toast(helpErr(e), 'err'); return; }
@@ -4157,9 +4335,9 @@ async function openThread(id, key, role, title) {
 function rateAccountant(id, name) {
   let n = 0;
   openModal(`${sheetHead(`Rate ${name}`)}<div class="sheet-b">
-    <p class="small muted">How did ${esc(name)} handle your request? Sika’s administrator reads every rating and can remove accountants who don’t respond or behave unprofessionally. ${esc(name)} sees only the stars, not your comment.</p>
+    <p class="small muted">How did ${esc(name)} handle your request? Sika’s administrator reads every rating and can remove accountants who don’t respond or behave unprofessionally. Your stars and review help other members choose, and they’re shown without your name.</p>
     <div class="star-pick" role="radiogroup" aria-label="Stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" aria-label="${i} star${i > 1 ? 's' : ''}">☆</button>`).join('')}</div>
-    <label class="field"><span>What happened? (for the administrator)</span><textarea id="rt-c" rows="3" maxlength="1500" placeholder="For example: no reply after three days, or very helpful and clear"></textarea></label><p class="err" id="rt-err"></p></div>
+    <label class="field"><span>Your review (shown to members, without your name)</span><textarea id="rt-c" rows="3" maxlength="1500" placeholder="For example: no reply after three days, or very helpful and clear"></textarea></label><p class="err" id="rt-err"></p></div>
     <div class="sheet-f"><button class="btn" data-sendrate>Send rating</button></div>`, {
     onMount: (s, close) => {
       const paint = () => s.querySelectorAll('[data-star]').forEach(b => { b.textContent = Number(b.dataset.star) <= n ? '★' : '☆'; b.classList.toggle('on', Number(b.dataset.star) <= n); });
@@ -4218,7 +4396,7 @@ async function reviewHelpFixes(id) {
         try {
           for (const k of ['settings', 'account', 'category', 'rule', 'budget', 'recurring', 'import', 'txn']) {
             const ch = picked.filter(c => c.kind === k);
-            const saves = ch.filter(c => c.op !== 'delete').map(c => c.data), dels = ch.filter(c => c.op === 'delete').map(c => c.id);
+            const saves = ch.filter(c => c.op !== 'delete').map(c => restoreHidden(c, currentOf(c))), dels = ch.filter(c => c.op === 'delete').map(c => c.id);
             if (k === 'settings') { if (saves.length) await save('settings', { ...saves[saves.length - 1], helpShares: myHelpShares() }); continue; }
             if (saves.length) await save(k, saves);
             if (dels.length) await drop(k, dels);
@@ -4320,7 +4498,7 @@ function applyForm(me, code) {
     <label class="field"><span>Professional designation</span><input id="ap-des" maxlength="120" value="${esc(me.designation || '')}" placeholder="For example: CPA, Chartered Accountant (ICAG), ACCA"></label>
     <label class="field"><span>Where you’re based</span><input id="ap-loc" maxlength="80" value="${esc(me.location || '')}" placeholder="For example: Waterloo, Canada"></label>
     <label class="field"><span>About you</span><textarea id="ap-bio" rows="4" maxlength="600" placeholder="Your experience, what you help with and the languages you speak">${esc(me.bio || '')}</textarea></label>
-    <label class="check" style="margin:6px 0 14px"><input type="checkbox" id="ap-ok"> <span>I’ll keep all contact with members inside Sika, reply within two days, and treat every member’s records as confidential.</span></label>
+    <label class="check" style="margin:6px 0 14px"><input type="checkbox" id="ap-ok"> <span>I accept the <a href="#" data-legal="accountant">Accountant Confidentiality Agreement</a>: I’ll keep members’ records confidential, never try to identify them, contact them only through Sika and reply within two days.</span></label>
     <p class="err" id="ap-err"></p><button class="btn" data-act="apply-send" data-code="${esc(code)}">${code ? 'Join as an accountant' : 'Send application'}</button>
     <p class="tiny faint" style="margin-top:10px">Your email address stays private. Only Sika’s administrator sees it, to contact you about your application.</p></div>`;
 }
@@ -4394,10 +4572,10 @@ async function loadAdminHelp() {
       <h4 style="margin:16px 0 6px">Invite someone you’ve chosen</h4>
       <div class="hstack" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:200px;margin:0"><span>Their email (optional)</span><input id="ai-email" type="email" placeholder="Locks the link to this email"></label><label class="field" style="flex:1;min-width:160px;margin:0"><span>Note (optional)</span><input id="ai-note" placeholder="For example: CPA referred by Efua"></label><button class="btn sm" data-act="adm-acc-invite">Create invite link</button></div>
       ${invites.length ? `<div class="tablewrap" style="margin-top:10px"><table class="mini"><thead><tr><th>Invite</th><th>For</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><code>${esc(i.code)}</code><div class="tiny faint">${fmtStamp(i.created_at)}</div></td><td>${esc(i.email || i.note || 'Anyone with the link')}</td><td>${i.used_at ? `<span class="tag pos">Joined</span> <span class="tiny faint">${esc(i.used_email || '')}</span>` : new Date(i.expires_at) < new Date() ? '<span class="tag">Expired</span>' : '<span class="tag warn">Not used yet</span>'}</td><td>${!i.used_at ? `<button class="btn sm ghost" data-act="adm-acc-copy" data-link="${esc(app + '#apply-accountant-' + i.code)}">Copy link</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>
-    <section class="panel s6"><h3>Ratings from members</h3><p class="small muted" style="margin:4px 0 12px">Every rating, with the comment only you can see. Block or remove accountants who ignore members or act unprofessionally.</p>
-      ${reviews.length ? `<div class="rows">${reviews.map(r => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-m"><span class="row-t">${stars(r.stars)} <span class="small">for ${esc(r.accountant_name || '')}</span></span>${r.comment ? `<span class="row-s">“${esc(r.comment)}”</span>` : ''}<span class="row-s faint">${esc(r.reviewer_email || '')} · ${fmtStamp(r.created_at)}</span></span></div>`).join('')}</div>` : '<p class="small faint">No ratings yet.</p>'}</section>
+    <section class="panel s6"><h3>Ratings from members</h3><p class="small muted" style="margin:4px 0 12px">Every rating and review. Members see them too, without the reviewer’s name; hide any that break the rules. Block or remove accountants who ignore members or act unprofessionally.</p>
+      ${reviews.length ? `<div class="rows">${reviews.map(r => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-m"><span class="row-t">${stars(r.stars)} <span class="small">for ${esc(r.accountant_name || '')}</span></span>${r.comment ? `<span class="row-s">“${esc(r.comment)}”</span>` : ''}<span class="row-s faint">${esc(r.reviewer_email || '')}${r.reviewer_code ? ` (${esc(r.reviewer_code)})` : ''} · ${fmtStamp(r.created_at)}${r.hidden ? ' · <b>hidden from members</b>' : ''}</span></span>${r.id != null ? `<button class="btn sm ghost" data-act="adm-rev-hide" data-id="${r.id}" data-h="${r.hidden ? 0 : 1}">${r.hidden ? 'Show' : 'Hide'}</button>` : ''}</div>`).join('')}</div>` : '<p class="small faint">No ratings yet.</p>'}</section>
     <section class="panel s6"><h3>Help requests</h3><p class="small muted" style="margin:4px 0 12px">Who asked whom, and when. You never see the records or the messages, which are encrypted for the member and their accountant only.</p>
-      ${shares.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Member</th><th>Accountant</th><th>Status</th><th></th></tr></thead><tbody>${shares.map(s => { const live = new Date(s.expires_at) > new Date(); return `<tr><td>${esc(s.owner_email || '')}<div class="tiny faint">${fmtStamp(s.created_at)}</div></td><td>${esc(s.accountant_name || '')}</td><td>${!live ? '<span class="tag">Ended</span>' : s.fixes_at ? '<span class="tag pos">Fixes sent</span>' : s.opened_at ? '<span class="tag">Opened</span>' : '<span class="tag warn">Not opened</span>'}${Number(s.messages) ? `<div class="tiny faint">${plural(Number(s.messages), 'message')}</div>` : ''}</td><td>${live ? `<button class="btn sm ghost" data-act="adm-help-stop" data-id="${esc(s.id)}">Stop</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="small faint">No requests yet.</p>'}</section>`;
+      ${shares.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Member</th><th>Accountant</th><th>Status</th><th></th></tr></thead><tbody>${shares.map(s => { const live = new Date(s.expires_at) > new Date(); return `<tr><td>${esc(s.owner_email || '')}${s.member_code ? ` <span class="tiny faint">(${esc(s.member_code)})</span>` : ''}<div class="tiny faint">${fmtStamp(s.created_at)}${s.scope ? ' · ' + esc(s.scope) : ''}</div></td><td>${esc(s.accountant_name || '')}</td><td>${!live ? '<span class="tag">Ended</span>' : s.fixes_at ? '<span class="tag pos">Fixes sent</span>' : s.opened_at ? '<span class="tag">Opened</span>' : '<span class="tag warn">Not opened</span>'}${Number(s.messages) ? `<div class="tiny faint">${plural(Number(s.messages), 'message')}</div>` : ''}</td><td>${live ? `<button class="btn sm ghost" data-act="adm-help-stop" data-id="${esc(s.id)}">Stop</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="small faint">No requests yet.</p>'}</section>`;
 }
 function demoHelpAdmin() {
   const t = Date.now(), d = n => new Date(t + n * 864e5).toISOString();
@@ -4410,10 +4588,10 @@ function demoHelpAdmin() {
     ],
     invites: [{ code: 'Q7MX2KD9RTHA', email: 'akosua.d@example.com', note: '', created_at: d(-3), expires_at: d(27), used_at: null }],
     reviews: [
-      { accountant_name: 'Kofi Asare', reviewer_email: 'kwesi.b@example.com', stars: 1, comment: 'No reply after four days, so I sent my request to the administrator instead.', created_at: d(-2) },
-      { accountant_name: 'Efua Mensah, CPA', reviewer_email: 'ama.owusu@example.com', stars: 5, comment: 'Found the duplicate charges in an hour and explained everything clearly.', created_at: d(-5) },
+      { id: 1, reviewer_code: 'M-4K9T2QPX', hidden: false, accountant_name: 'Kofi Asare', reviewer_email: 'kwesi.b@example.com', stars: 1, comment: 'No reply after four days, so I sent my request to the administrator instead.', created_at: d(-2) },
+      { id: 2, reviewer_code: 'M-7Q2MD9XA', hidden: false, accountant_name: 'Efua Mensah, CPA', reviewer_email: 'ama.owusu@example.com', stars: 5, comment: 'Found the duplicate charges in an hour and explained everything clearly.', created_at: d(-5) },
     ],
-    shares: [{ id: 'K7Q2M9XD4R', owner_email: 'ama.owusu@example.com', accountant_name: 'Efua Mensah, CPA', created_at: d(-2), opened_at: d(-1.8), expires_at: d(12), fixes_at: d(-1), messages: 4 }, { id: 'P3TW8NZ6HC', owner_email: 'kwesi.b@example.com', accountant_name: 'Sika administrator', created_at: d(-0.4), opened_at: null, expires_at: d(13.6), fixes_at: null, messages: 0 }],
+    shares: [{ id: 'K7Q2M9XD4R', owner_email: 'ama.owusu@example.com', member_code: 'M-7Q2MD9XA', scope: 'part: 2 accounts',  accountant_name: 'Efua Mensah, CPA', created_at: d(-2), opened_at: d(-1.8), expires_at: d(12), fixes_at: d(-1), messages: 4 }, { id: 'P3TW8NZ6HC', owner_email: 'kwesi.b@example.com', member_code: 'M-4K9T2QPX', scope: 'all records',  accountant_name: 'Sika administrator', created_at: d(-0.4), opened_at: null, expires_at: d(13.6), fixes_at: null, messages: 0 }],
   };
 }
 const HELP_ACTS = {
@@ -4441,9 +4619,12 @@ const HELP_ACTS = {
     try { const key = AUDIT.on && AUDIT.id === id ? AUDIT.key : await AcctKeys.unwrap(r.wrapped_key); openThread(id, key, 'accountant', `Messages with ${r.owner_name || 'the member'}`); } catch (e) { toast(helpErr(e), 'err'); }
   },
   'help-open': async el => {
+    const r0 = ACCT_ROWS.find(x => x.id === el.dataset.id) || {};
+    try { const { data } = await sb.rpc('my_accountant_status'); const me = Array.isArray(data) ? data[0] : data; if (me && !me.agreement_version && !(await accountantAgreement())) return; } catch { /* checked again by the database */ }
+    if (!(await confirmOpen(r0.owner_name || 'this member', r0.scope || ''))) return;
     el.disabled = true; const done = busy('Opening and decrypting their copy…');
     try {
-      const { data, error } = await sb.rpc('open_help_request', { p_id: el.dataset.id }); if (error) throw error;
+      const { data, error } = await sb.rpc('open_help_request', { p_id: el.dataset.id, p_ack: true }); if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data; if (!row) throw new Error('CODE_NOT_FOUND');
       const key = await AcctKeys.unwrap(row.wrapped_key), snap = await HelpCode.unpack(row.snapshot, key);
       enterAudit({ id: el.dataset.id, key, email: row.owner_name || 'A Sika member', expires: row.expires_at, snap });
@@ -4453,10 +4634,10 @@ const HELP_ACTS = {
     const v = id => ($('#' + id).value || '').trim(), err = $('#ap-err');
     if (!v('ap-name')) { err.textContent = 'Enter the name members will see.'; return; }
     if (!v('ap-des')) { err.textContent = 'Enter your professional designation.'; return; }
-    if (!$('#ap-ok').checked) { err.textContent = 'Please agree to keep contact inside Sika and records confidential.'; return; }
+    if (!$('#ap-ok').checked) { err.textContent = 'Please accept the Accountant Confidentiality Agreement.'; return; }
     el.disabled = true;
     try {
-      const { data, error } = await sb.rpc('apply_accountant', { p_name: v('ap-name'), p_designation: v('ap-des'), p_location: v('ap-loc'), p_bio: v('ap-bio'), p_code: el.dataset.code || null }); if (error) throw error;
+      const { data, error } = await sb.rpc('apply_accountant', { p_name: v('ap-name'), p_designation: v('ap-des'), p_location: v('ap-loc'), p_bio: v('ap-bio'), p_code: el.dataset.code || null, p_agreement_version: LEGAL_VERSION }); if (error) throw error;
       if (data === 'approved') { S.isAccountant = true; await AcctKeys.ensure(); renderShell(); toast('Welcome. You’re now an accountant on Sika.'); go('clients'); return; }
       notifySika('application', null); toast('Application sent. Sika’s administrator will email you.', 'ok', 5000); renderView();
     } catch (e) { err.textContent = helpErr(e); el.disabled = false; }
@@ -4479,6 +4660,14 @@ const HELP_ACTS = {
   'adm-acc-copy': el => helpCopy(el.dataset.link, 'Invite link copied'),
   'dr-copy': el => { const v = ($('#dr-src').value || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, ''); if (!v) { toast('Type where you’ll share it, for example whatsapp.', 'warn'); return; } helpCopy(`${el.dataset.base}?src=${v}`, 'Tracked link copied'); },
   'adm-acc-general': el => helpCopy(el.dataset.link, 'General application link copied'),
+  'bio-on': async el => {
+    el.disabled = true;
+    try { await Bio.setup(); toast('Done. Next time Sika locks, tap “Unlock with Face ID or fingerprint”.', 'ok', 5000); }
+    catch (e) { toast(bioErr(e), 'err', 6000); }
+    renderView();
+  },
+  'bio-off': async () => { Bio.off(); toast('Biometric unlock turned off on this device'); renderView(); },
+  'adm-rev-hide': async el => { if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; } const { error } = await sb.rpc('admin_set_review_hidden', { p_id: Number(el.dataset.id), p_hidden: el.dataset.h === '1' }); if (error) { toast(helpErr(error), 'err'); return; } toast(el.dataset.h === '1' ? 'Review hidden from members' : 'Review shown to members'); loadAdminHelp(); },
   'adm-help-stop': async el => { if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; } if (!(await ask('Stop this request?', 'Its encrypted copy and messages are deleted straight away.', { ok: 'Stop', danger: true }))) return; const { error } = await sb.rpc('admin_revoke_help_share', { p_id: el.dataset.id }); if (error) { toast(helpErr(error), 'err'); return; } toast('Request stopped'); loadAdminHelp(); },
 };
 /* ---------- Recurring ---------- */
@@ -4693,6 +4882,7 @@ VIEWS.prefs = () => {
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Recovery key</span><span class="row-s">Make a new one if you’ve lost it. The old one stops working.</span></span><button class="btn sm ghost" data-act="st-recovery">New key</button></div>
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Other devices</span><span class="row-s">Sign out everywhere, including this device.</span></span><button class="btn sm ghost" data-act="st-global">Sign out all</button></div>
       <a class="link" href="#security">How Sika protects your records</a></div>` : `<p class="muted" style="margin-top:10px">In the demo, nothing leaves this device. With a real account, your records are encrypted before they’re saved. <a class="link" href="#security">See how</a>.</p>`}</section>
+    ${legalPanel()}
     ${helpPanel()}
     <section class="panel s12"><h3>Your data</h3><p class="small muted" style="margin:4px 0 14px">It’s yours. Take a copy any time, move it elsewhere, or remove it.</p>
       <div class="hstack">
@@ -4871,6 +5061,49 @@ const SETTINGS_ACTS = {
 };
 
 /* ---------- Security (trust centre) ---------- */
+/* ---------- Unlock with Face ID, Touch ID or fingerprint ----------
+   A passkey on this device produces a secret (the WebAuthn "PRF" extension) that wraps the key to your records. The
+   wrapped key stays on this device only. Your biometrics never leave the phone, and your password still works as before. */
+const Bio = {
+  slot: () => 'sika-bio:' + (S.user ? S.user.id : ''),
+  supported: () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext),
+  saved() { try { return S.user ? JSON.parse(localStorage.getItem(this.slot()) || 'null') : null; } catch { return null; } },
+  async keyFrom(secret) { const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: TE.encode('sika-bio-v1'), info: TE.encode('vault-key') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); },
+  async secret(credId, salt) {
+    const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: credId }], userVerification: 'required', timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+    const r = a && a.getClientExtensionResults ? a.getClientExtensionResults() : {}, out = r.prf && r.prf.results && r.prf.results.first;
+    if (!out) throw new Error('UNSUPPORTED'); return out;
+  },
+  async setup() {
+    if (!Vault.raw) throw new Error('Unlock Sika first.');
+    const salt = crypto.getRandomValues(new Uint8Array(32));
+    const cred = await navigator.credentials.create({ publicKey: { rp: { name: 'Sika', id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: S.user.email, displayName: S.user.email },
+      challenge: crypto.getRandomValues(new Uint8Array(32)), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' }, timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+    const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+    if (!ext.prf || ext.prf.enabled === false) throw new Error('UNSUPPORTED');
+    const credId = new Uint8Array(cred.rawId);
+    const out = (ext.prf.results && ext.prf.results.first) || await this.secret(credId, salt);   // some devices give the secret only when used
+    const k = await this.keyFrom(out), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: TE.encode(S.user.id) }, k, Vault.raw);
+    localStorage.setItem(this.slot(), JSON.stringify({ id: b64e(credId), salt: b64e(salt), iv: b64e(iv), ct: b64e(ct), at: Date.now() }));
+  },
+  async unlockKey() {
+    const sv = this.saved(); if (!sv) throw new Error('NONE');
+    const k = await this.keyFrom(await this.secret(b64d(sv.id), b64d(sv.salt)));
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(sv.iv), additionalData: TE.encode(S.user.id) }, k, b64d(sv.ct)));
+  },
+  off() { try { localStorage.removeItem(this.slot()); } catch { /* private mode */ } },
+};
+const bioErr = e => { const m = String((e && (e.message || e.name)) || e || ''); return /UNSUPPORTED/.test(m) ? 'This device or browser can’t unlock Sika with biometrics yet. Your password still works as always.' : /NotAllowed|abort|cancel/i.test(m) ? 'Cancelled. Try again, or use your password.' : 'Biometric unlock didn’t work this time. Use your password.'; };
+function bioPanel() {
+  if (S.mode !== 'cloud') return `<section class="panel" style="margin-top:18px"><h3>Unlock with Face ID or fingerprint</h3><p class="muted" style="margin-top:6px">When you have your own account, you can turn this on here to open Sika with Face ID, Touch ID or your fingerprint on each of your devices.</p></section>`;
+  const on = !!Bio.saved();
+  return `<section class="panel" style="margin-top:18px"><div class="panel-h"><div><h3>Unlock with Face ID or fingerprint</h3><p class="small muted" style="max-width:70ch">${on ? 'On for this device. When Sika locks, you can open it with Face ID, Touch ID or your fingerprint instead of typing your password.' : 'Open Sika on this device with Face ID, Touch ID or your fingerprint instead of typing your password. Your biometrics never leave your device, and your password keeps working.'}</p></div>
+    ${Bio.supported() ? (on ? `<button class="btn ghost sm" data-act="bio-off">Turn off on this device</button>` : `<button class="btn sm" data-act="bio-on">${ic('lock', 16)}Turn on for this device</button>`) : '<span class="small faint">Not available in this browser.</span>'}</div>
+    <p class="tiny faint" style="margin-top:8px">Set it up on each phone or computer you use. You’ll still need your password after signing out or on a new device.</p></section>`;
+}
+
 VIEWS.security = () => {
   const mins = Number((S.settings && S.settings.autoLock) || 15);
   const card = (icon, title, text) => `<div class="insight"><span class="bub" style="--c:#B88A2E">${ic(icon, 19)}</span><div><h4 style="margin-bottom:4px">${title}</h4><p class="muted">${text}</p></div></div>`;
@@ -4887,7 +5120,7 @@ VIEWS.security = () => {
   </div>
   <section class="panel" style="margin-top:18px"><h3>The one thing to keep safe: your recovery key</h3>
     <p class="muted" style="margin-top:6px;max-width:72ch">Because nobody else can open your records, nobody else can reset them either. If you forget your password, your recovery key lets you choose a new one and keep everything. If you lose both, the records can’t be recovered by anyone. That is the price of real privacy, so keep the key somewhere safe, like a password manager or a sealed note at home.</p>
-  </section>`;
+  </section>${bioPanel()}`;
 };
 
 /* ---------- Admin console ---------- */
@@ -5090,23 +5323,24 @@ function authCard() {
   switch (v) {
     case 'loading': return `<div class="center-screen" style="min-height:40vh"><div class="spinner"></div></div>`;
     case 'demo-only': return CONFIG.TEASER
-      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p>`
+      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p><p class="tiny faint legal-links">${legalLinks()}</p>`
       : `<h2>Explore ${esc(CONFIG.APP_NAME)}</h2>${m}<p class="muted">This copy isn’t connected to a database yet, so it runs as a demo. Sample data is created and stays only on this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Setting it up for real? Follow the README to connect a free Supabase project. Then people can create private, encrypted accounts.</p>`;
     case 'signin': return `${sw('signin')}${m}<form id="a-form" class="stack" novalidate>
-      <label class="field"><span>Email</span><input type="email" id="a-email" autocomplete="email" required></label>${pwField('Password')}
-      <p class="err" id="a-err"></p><button class="btn block" type="submit">Sign in</button></form>
+      <label class="field"><span>Email</span><input type="email" id="a-email" name="username" autocomplete="username" required></label>${pwField('Password')}
+      <p class="err" id="a-err"></p><button class="btn block" type="submit">Sign in</button></form><p class="tiny faint legal-links">${legalLinks()}</p>
       <button type="button" class="link" data-auth="forgot">Forgot your password?</button>${demoBtn}`;
     case 'signup': {
       const inv = S.pub.registration_mode !== 'open' && !S.pub.setup;
       return `${sw('signup')}${m}${S.pub.setup ? `<div class="notice small">${ic('shield', 18)}<span>You’re the first person here, so this account becomes the administrator. No invite code needed.</span></div>` : ''}<form id="a-form" class="stack" novalidate>
       ${inv ? `<label class="field"><span>Invite code</span><input id="a-code" value="${esc(AUTH.invite)}" autocomplete="off" placeholder="SIKA-XXXXXX" style="text-transform:uppercase" required><small>${esc(CONFIG.APP_NAME)} is invite only for now. Your code is in the link you were sent.</small></label>` : ''}
-      <label class="field"><span>Email</span><input type="email" id="a-email" autocomplete="email" required></label>
+      <label class="field"><span>Email</span><input type="email" id="a-email" name="username" autocomplete="username" required></label>
       ${pwField('Password', 'a-pw', 'new-password', true)}${pwField('Password again', 'a-pw2', 'new-password')}
       <label class="check small"><input type="checkbox" id="a-ack"><span>I understand that my password unlocks my encrypted records. If I forget it and lose my recovery key, nobody can recover them.</span></label>
+      <label class="check small"><input type="checkbox" id="a-terms"><span>I agree to Sika’s ${legalLinks()}, and I’m old enough in my country to use Sika on my own.</span></label>
       <p class="err" id="a-err"></p><button class="btn block" type="submit">Create account</button></form>${demoBtn}`;
     }
     case 'check-email': return `<h2>Check your email</h2>${m}<p class="muted">We sent a confirmation link. Open it on this device, then enter your password to finish setting up your vault.</p><button type="button" class="btn ghost block" data-auth="signin">Back to sign in</button>`;
-    case 'forgot': return `<h2>Reset your password</h2>${m}<p class="muted">Enter your email and we’ll send a reset link. You’ll need your recovery key to keep your records.</p><form id="a-form" class="stack" novalidate><label class="field"><span>Email</span><input type="email" id="a-email" autocomplete="email" required></label><p class="err" id="a-err"></p><button class="btn block" type="submit">Send reset link</button></form><button type="button" class="link" data-auth="signin">Back to sign in</button>`;
+    case 'forgot': return `<h2>Reset your password</h2>${m}<p class="muted">Enter your email and we’ll send a reset link. You’ll need your recovery key to keep your records.</p><form id="a-form" class="stack" novalidate><label class="field"><span>Email</span><input type="email" id="a-email" name="username" autocomplete="username" required></label><p class="err" id="a-err"></p><button class="btn block" type="submit">Send reset link</button></form><button type="button" class="link" data-auth="signin">Back to sign in</button>`;
     case 'reset': return `<h2>Choose a new password</h2>${m}<p class="muted">Your recovery key unlocks your records so they move to the new password.</p><form id="a-form" class="stack" novalidate>
       ${pwField('New password', 'a-pw', 'new-password', true)}${pwField('New password again', 'a-pw2', 'new-password')}
       <label class="field"><span>Recovery key</span><input id="a-rk" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase"></label>
@@ -5115,7 +5349,7 @@ function authCard() {
       ${pwField('New password', 'a-pw', 'new-password', true)}${pwField('New password again', 'a-pw2', 'new-password')}
       <label class="check small"><input type="checkbox" id="a-ack"><span>Delete my old records and start again</span></label>
       <p class="err" id="a-err"></p><button class="btn danger block" type="submit">Delete and start fresh</button></form><button type="button" class="link" data-auth="reset">Go back, I found my key</button>`;
-    case 'unlock': return `<h2>Welcome back</h2>${m}<p class="muted">Signed in as <b>${esc(S.user ? S.user.email : '')}</b>. Enter your password to unlock your records.</p><form id="a-form" class="stack" novalidate>${pwField('Password')}<p class="err" id="a-err"></p><button class="btn block" type="submit">${ic('lock', 18)}Unlock</button></form><button type="button" class="link" id="a-out">Not you? Sign out</button>`;
+    case 'unlock': return `<h2>Welcome back</h2>${m}<p class="muted">Signed in as <b>${esc(S.user ? S.user.email : '')}</b>. Enter your password to unlock your records.</p>${Bio.saved() ? `<button type="button" class="btn brass block" id="a-bio">${ic('lock', 18)}Unlock with Face ID or fingerprint</button><p class="or-line"><span>or use your password</span></p>` : ''}<form id="a-form" class="stack" novalidate><input type="email" name="username" autocomplete="username" value="${esc(S.user ? S.user.email : '')}" readonly tabindex="-1" aria-hidden="true" class="vh-user">${pwField('Password')}<p class="err" id="a-err"></p><button class="btn block" type="submit">${ic('lock', 18)}Unlock</button></form><button type="button" class="link" id="a-out">Not you? Sign out</button>`;
     case 'vault': return `<h2>Save your recovery key</h2>${m}<p class="muted">Your records will be encrypted with your password. If you ever forget it, this key is the only way back in. Save it now; it won’t be shown again.</p>
       <div class="code">${esc(PENDING.code)}</div><div class="hstack"><button type="button" class="btn ghost sm" id="a-copy">${ic('copy', 16)}Copy</button><button type="button" class="btn ghost sm" id="a-dl">${ic('download', 16)}Save as a file</button></div>
       <form id="a-form" class="stack" novalidate><label class="check small"><input type="checkbox" id="a-saved"><span>I’ve saved my recovery key somewhere safe</span></label>
@@ -5129,6 +5363,23 @@ function showAuth(view, msg = '') {
   destroyCharts(); $$('.scrim').forEach(x => x.remove()); document.body.classList.remove('noscroll', 'privacy');
   $('#root').innerHTML = `<div class="auth">${authArt()}<section class="auth-form"><div class="auth-card">${authCard()}</div></section></div>`;
   bindAuth();
+  if (view === 'unlock') {
+    const bb = $('#a-bio');
+    if (bb) bb.onclick = async () => {
+      const err = $('#a-err'); bb.disabled = true;
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) { err.textContent = 'Your sign-in ended, so enter your password this time.'; bb.disabled = false; return; }
+        const raw = await Bio.unlockKey(); await Vault.open(raw); await enterCloud();
+      } catch (e) { err.textContent = bioErr(e); bb.disabled = false; }
+    };
+    else fillSavedPassword();
+  }
+}
+// Android's password manager: offer the saved password on the Unlock screen, and save it properly after signing in
+const storeCred = async (id, password) => { try { if (window.PasswordCredential && navigator.credentials && id && password) await navigator.credentials.store(new PasswordCredential({ id, password, name: id })); } catch { /* not supported here */ } };
+function fillSavedPassword() {
+  try { if (!window.PasswordCredential || !navigator.credentials) return; navigator.credentials.get({ password: true, mediation: 'optional' }).then(c => { const f = $('#a-pw'); if (c && c.password && f && !f.value && (!S.user || c.id === S.user.email)) f.value = c.password; }, () => {}); } catch { /* not supported */ }
 }
 function bindAuth() {
   $$('[data-auth]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); showAuth(b.dataset.auth); }));
@@ -5165,6 +5416,7 @@ const AUTH_SUBMIT = {
     const { data, error } = await sb.auth.signInWithPassword({ email, password: k.authPassword });
     if (error) throw new Error(/confirm/i.test(error.message) ? 'Confirm your email first. The link is in your inbox.' : 'That email and password don’t match an account.');
     S.user = data.user;
+    storeCred(email, pw);
     await openVaultOrSetup(k.kek);
   },
   async signup() {
@@ -5174,8 +5426,10 @@ const AUTH_SUBMIT = {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email address.');
     const pw = checkNewPassword();
     if (!$('#a-ack').checked) throw new Error('Tick the box to confirm you understand how your password protects your records.');
+    if (!$('#a-terms').checked) throw new Error('Please read and accept the Terms of Use and Privacy Notice.');
+    try { localStorage.setItem('sika-terms-pending', LEGAL_VERSION); } catch { /* private mode */ }
     const k = await deriveFromPassword(pw, email);
-    const { data, error } = await sb.auth.signUp({ email, password: k.authPassword, options: { data: { invite_code: code }, emailRedirectTo: location.origin + location.pathname } });
+    const { data, error } = await sb.auth.signUp({ email, password: k.authPassword, options: { data: { invite_code: code, terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString() }, emailRedirectTo: location.origin + location.pathname } });
     if (error) {
       if (/database error|invite/i.test(error.message)) throw new Error('That invite code isn’t valid, has been used up, or has expired. Ask the person who invited you for a new one.');
       if (/registered|exists/i.test(error.message)) throw new Error('This email already has an account. Sign in instead.');
@@ -5234,7 +5488,7 @@ const AUTH_SUBMIT = {
     if (error) throw new Error(/permission denied/i.test(error.message) ? 'Sika couldn’t open your vault because the database refused access. Please tell Sika’s administrator. (' + error.message + ')' : error.message);
     if (!v) { const { error: e2 } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword }); if (e2) throw new Error('That password doesn’t match this account.'); startVaultSetup(k.kek); return; }
     let raw; try { raw = await unwrapKey(v.wrapped_dek, k.kek); } catch { throw new Error('That password doesn’t match this account.'); }
-    await Vault.open(raw); await enterCloud();
+    storeCred(S.user.email, pw); await Vault.open(raw); await enterCloud();
   },
   async vault() {
     if (!$('#a-saved').checked) throw new Error('Tick the box once your recovery key is saved somewhere safe.');
@@ -5259,6 +5513,7 @@ function startVaultSetup(kek) { PENDING = { kek, raw: crypto.getRandomValues(new
 /* ---------- Entering the app ---------- */
 async function enterCloud(init) {
   S.mode = 'cloud'; Backend = Cloud;
+  if (!(await ensureTermsAccepted())) return;
   $('#root').innerHTML = loadingScreen('Unlocking your records…');
   const recs = await Cloud.load();
   applyRecords(recs);
