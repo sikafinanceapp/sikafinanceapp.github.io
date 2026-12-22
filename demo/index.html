@@ -433,6 +433,14 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .legal-links a,.consent a,.check a{color:inherit;text-decoration:underline}
 .home-acts{flex-wrap:wrap;justify-content:flex-end}
 .guide-note{align-items:center;flex-wrap:wrap;margin:0 0 16px}
+.imp-match .imp-tot{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+.imp-match select,.imp-match input{min-width:0;width:100%}
+.imp-match td{vertical-align:top}
+.acct-search{display:flex;align-items:center;gap:10px;margin:0 0 14px;background:var(--card,#fff);border:1px solid var(--hair,#E6E1D4);border-radius:12px;padding:6px 12px}
+.acct-search input{border:0;background:transparent;flex:1;min-width:0;padding:8px 0;font-size:16px;outline:none}
+.acct-search-i{color:var(--faint,#8A8DA3);display:flex}
+.sel-search{width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid var(--hair,#E6E1D4);border-radius:10px;font-size:16px;background:var(--card,#fff)}
+.list-filter{width:100%;margin:0 0 8px;padding:8px 10px;border:1px solid var(--hair,#E6E1D4);border-radius:10px;font-size:16px}
 .or-line{display:flex;align-items:center;gap:10px;color:var(--faint,#8A8DA3);font-size:13px;margin:14px 0 4px}
 .or-line:before,.or-line:after{content:'';flex:1;border-top:1px solid var(--hair,#E6E1D4)}
 .vh-user{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;overflow:hidden}
@@ -602,11 +610,29 @@ const CONFIG = {
   APP_NAME: 'Sika',
   TEASER: 'Sika opens on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
 const BOOT = { hash: location.hash || '', search: location.search || '' };
+// A search field above any long account menu: typing narrows the list and picks the first match
+function addSelectSearch(sel) {
+  const real = [...sel.options].filter(o => o.value);
+  if (sel.dataset.srch || real.length <= 8) return;
+  sel.dataset.srch = '1'; const all = sel.innerHTML;
+  const inp = document.createElement('input'); inp.type = 'search'; inp.className = 'sel-search'; inp.placeholder = 'Search accounts'; inp.setAttribute('aria-label', 'Search accounts');
+  sel.parentNode.insertBefore(inp, sel);
+  inp.addEventListener('input', () => {
+    const words = normText(inp.value).trim().split(' ').filter(Boolean), keep = sel.value;
+    if (!words.length) { sel.innerHTML = all; sel.value = keep; return; }
+    const box = document.createElement('select'); box.innerHTML = all;
+    const hits = [...box.options].filter(o => !o.value || words.every(w => normText(o.textContent).includes(w)));
+    sel.innerHTML = ''; hits.forEach(o => sel.appendChild(o));
+    const first = hits.find(o => o.value); if (first && first.value !== keep) { sel.value = first.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+}
+new MutationObserver(() => document.querySelectorAll('select[data-acc-search]:not([data-srch])').forEach(addSelectSearch)).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('.list-filter'); if (!f) return; const box = document.getElementById(f.dataset.for); if (!box) return; const words = normText(f.value).trim().split(' ').filter(Boolean); box.querySelectorAll('label').forEach(l => { l.hidden = !!words.length && !words.every(w => normText(l.textContent).includes(w)); }); });
 // The teaser has no sign-in, but can still show the published user guide
 function teaserGuide() {
   if (!CONFIG.TEASER || !CONFIG.METRICS_URL || !CONFIG.METRICS_KEY) return;
@@ -624,6 +650,8 @@ const LIBS = {
   chart: ['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js'],
   papa: ['https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js', 'https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js'],
   xlsx: ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],
+  pdfjs: ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'],
+  pdfworker: ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
   supabase: ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js'],
 };
 const _libs = {};
@@ -705,7 +733,7 @@ function parseAmount(v) {
   let neg = false;
   if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
   if (/-\s*$/.test(s)) { neg = !neg; s = s.replace(/-\s*$/, ''); }
-  if (/\bdr\.?$/i.test(s)) neg = !neg;
+  if (/(\d|\s)dr\.?$/i.test(s) || /\bdr\.?$/i.test(s)) neg = !neg;
   s = s.replace(/[^\d,.\-]/g, '');
   if (s.startsWith('-')) neg = !neg;
   s = s.replace(/-/g, '');
@@ -1651,9 +1679,13 @@ function parseDate(v, order = 'MDY') {
 function detectOrder(vals, fallback) {
   let dmy = 0, mdy = 0;
   for (const v of vals) { const m = String(v ?? '').trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/); if (!m) continue; if (+m[1] > 12) dmy++; if (+m[2] > 12) mdy++; }
-  return dmy > mdy ? 'DMY' : mdy > dmy ? 'MDY' : fallback;
+  if (dmy !== mdy) return dmy > mdy ? 'DMY' : 'MDY';
+  // Every date fits both ways (like 02/12/2026): pick the reading with no future dates that keeps the dates in order
+  const score = order => { const ds = vals.map(v => parseDate(v, order)).filter(Boolean); if (!ds.length) return 1e9; const now = today(); let bad = ds.filter(d => d > now).length * 3, up = 0, down = 0; for (let k = 1; k < ds.length; k++) { if (ds[k] > ds[k - 1]) up++; else if (ds[k] < ds[k - 1]) down++; } return bad + Math.min(up, down); };
+  const a = score('DMY'), b = score('MDY');
+  return a < b ? 'DMY' : b < a ? 'MDY' : fallback;
 }
-function sheetDate(d) { const x = new Date(d.getTime() + 12 * 3600e3); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`; }
+function sheetDate(d) { const x = new Date(Math.round(d.getTime() / 60000) * 60000); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; }
 function toTable(rows, src) {
   rows = (rows || []).map(r => (Array.isArray(r) ? r : []).map(c => c == null ? '' : (c instanceof Date ? sheetDate(c) : typeof c === 'number' ? c : String(c).trim())));
   rows = rows.filter(r => r.some(c => c !== ''));
@@ -1661,7 +1693,10 @@ function toTable(rows, src) {
   rows = rows.map(r => { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
   const dateish = c => !!(parseDate(c, 'MDY') || parseDate(c, 'DMY'));
   const filled = r => r.filter(c => c !== '').length;
-  const first = rows.findIndex(r => filled(r) >= 2 && r.some(dateish));
+  const HEADS = /^(date|trans\.? ?date|transaction date|value date|posting date|posted date|date posted|description|narration|narrative|details|particulars|remarks|debit|debits|credit|credits|amount|balance|withdrawals?|deposits?|money in|money out|paid in|withdrawn|reference|ref|type|category|account|payee|memo|notes?|currency|status)\b/i;
+  const headRow = rows.slice(0, 60).findIndex(r => r.filter(c => typeof c === 'string' && HEADS.test(c.trim())).length >= 3);
+  const first = headRow >= 0 && rows.slice(headRow + 1).some(r => r.some(dateish)) ? headRow + 1 + rows.slice(headRow + 1).findIndex(r => filled(r) >= 2 && r.some(dateish)) : rows.findIndex(r => filled(r) >= 2 && r.some(dateish));
+  if (headRow >= 0 && first > headRow) { return { headers: rows[headRow].map((h, i) => String(h || `Column ${i + 1}`)), rows: rows.slice(first), src, currency: null }; }
   let headers, data;
   if (first > 0 && !rows[first - 1].some(dateish) && filled(rows[first - 1]) >= 2) { headers = rows[first - 1].map((h, i) => String(h || `Column ${i + 1}`)); data = rows.slice(first); }
   else if (first === -1) { headers = (rows[0] || []).map((h, i) => String(h || `Column ${i + 1}`)); data = rows.slice(1); }
@@ -1682,45 +1717,55 @@ function parseOFX(text) {
 async function readFile(file) {
   const name = (file.name || '').toLowerCase();
   if (/\.(ofx|qfx|qbo)$/.test(name)) return parseOFX(await file.text());
+  if (/\.qif$/.test(name)) return parseQIF(await file.text());
   if (/\.(xlsx|xlsm|xls|ods)$/.test(name)) {
     await loadLib('xlsx', 'XLSX');
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
     const sheetName = wb.SheetNames.find(n => wb.Sheets[n] && wb.Sheets[n]['!ref']) || wb.SheetNames[0];
     return toTable(XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' }), 'excel');
   }
-  if (/\.pdf$/.test(name)) throw new Error('PDF statements aren’t supported yet. Download the CSV or Excel version from your bank’s website; most banks offer it next to the PDF.');
+  if (/\.pdf$/.test(name)) return parsePDF(await file.arrayBuffer());
   const text = await file.text();
   if (/<STMTTRN>/i.test(text)) return parseOFX(text);
+  if (/^\s*!(type|account|option)/im.test(text.slice(0, 400))) return parseQIF(text);
   await loadLib('papa', 'Papa');
   return toTable(Papa.parse(text.replace(/^\uFEFF/, ''), { skipEmptyLines: 'greedy' }).data, 'csv');
 }
 const HINTS = {
-  date: ['transaction date', 'trans date', 'date', 'posted date', 'posting date', 'date posted', 'booking date', 'value date', 'txn date'],
-  desc: ['description', 'payee', 'merchant', 'description 1', 'transaction description', 'details', 'name', 'narrative', 'particulars', 'transaction details', 'memo'],
+  date: ['transaction date', 'trans date', 'trans. date', 'tran date', 'txn. date', 'date/time', 'date & time', 'transaction time', 'trans. time', 'completion time', 'date posted', 'date', 'posted date', 'posting date', 'date posted', 'booking date', 'value date', 'txn date', 'datum', 'buchungsdatum', 'fecha', 'data', 'date opération', 'date de l’opération'],
+  desc: ['description', 'narration', 'remarks', 'transaction remarks', 'transaction details', 'transaction detail', 'trans details', 'details', 'payee', 'merchant', 'beneficiary', 'to / from', 'description 1', 'transaction description', 'details', 'name', 'narrative', 'particulars', 'transaction details', 'memo', 'beschreibung', 'verwendungszweck', 'buchungstext', 'libellé', 'libelle', 'descripción', 'descripcion', 'concepto', 'descrizione', 'omschrijving', 'opis'],
   desc2: ['description 2', 'original description', 'original statement', 'sub description', 'sub-description'],
-  amount: ['amount', 'transaction amount', 'cad$', 'amount cad', 'amt', 'net amount', 'value'],
-  debit: ['debit', 'debits', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'outflow', 'debit amount', 'charges'],
-  credit: ['credit', 'credits', 'deposit', 'deposits', 'deposit amount', 'money in', 'paid in', 'inflow', 'credit amount', 'payments'],
-  type: ['transaction type', 'type of transaction', 'dr/cr', 'debit/credit', 'cr/dr', 'direction', 'type'],
-  category: ['category', 'category name', 'subcategory'],
-  account: ['account', 'account name', 'wallet'],
-  currency: ['currency', 'currency code', 'curr', 'ccy'],
-  notes: ['notes', 'note', 'memo', 'comment', 'comments', 'labels', 'tags'],
-  ref: ['reference', 'ref', 'transaction id', 'fitid', 'ref no'],
+  amount: ['amount', 'transaction amount', 'cad$', 'amount cad', 'amt', 'net amount', 'betrag', 'montant', 'importe', 'importo', 'valor', 'bedrag', 'kwota'],
+  debit: ['debit', 'debits', 'withdrawal', 'withdrawals', 'withdrawn', 'money out', 'dr amount', 'débit', 'debit amount', 'debit(₦)', 'debit (ghs)', 'withdrawals (ghs)', 'withdrawal amount', 'money out', 'paid out', 'outflow', 'debit amount', 'charges'],
+  credit: ['credit', 'credits', 'deposit', 'deposits', 'paid in', 'money in', 'lodgement', 'lodgements', 'cr amount', 'crédit', 'credit amount', 'credit(₦)', 'credit (ghs)', 'deposits (ghs)', 'deposit amount', 'money in', 'paid in', 'inflow', 'credit amount', 'payments'],
+  type: ['transaction type', 'type of transaction', 'income/expense', 'income / expense', 'dr/cr', 'debit/credit', 'cr/dr', 'direction', 'kind', 'flow', 'type'],
+  category: ['category', 'category name', 'kategorie', 'catégorie', 'categorie', 'categoría', 'categoria', 'subcategory'],
+  account: ['account', 'account name', 'wallet', 'konto', 'compte', 'cuenta', 'conto', 'rekening'],
+  currency: ['currency', 'currency code', 'curr', 'ccy', 'währung', 'devise', 'moneda', 'valuta'],
+  notes: ['notes', 'note', 'memo', 'comment', 'comments', 'labels', 'tags', 'notiz', 'nota', 'remarque'],
+  ref: ['reference', 'ref', 'transaction id', 'fitid', 'ref no', 'receipt no.', 'receipt no', 'transaction reference', 'trans. id', 'f_id'],
+  fee: ['fees', 'fee', 'fees (ghs)', 'fee amount', 'commission', 'charge amount', 'service fee'],
+  levy: ['e-levy', 'elevy', 'e levy', 'levy', 'tax', 'vat', 'stamp duty'],
+  balAfter: ['bal after', 'balance after', 'post balance', 'balance after(₦)', 'balance after (ghs)'],
+  balBefore: ['bal before', 'balance before', 'pre balance', 'opening balance'],
+  bal: ['balance', 'running balance', 'book balance', 'closing balance', 'available balance', 'balance (ghs)', 'balance(₦)', 'bal', 'solde'],
+  status: ['status', 'transaction status', 'trans status', 'state'],
 };
-const FIELD_ORDER = ['date', 'amount', 'debit', 'credit', 'desc', 'desc2', 'type', 'category', 'account', 'currency', 'ref', 'notes'];
-const TYPE_VALS = /^(debit|credit|dr|cr|d|c|expense|income|in|out|withdrawal|deposit|purchase|payment|spend|receive)$/i;
+const FIELD_ORDER = ['date', 'balAfter', 'balBefore', 'bal', 'fee', 'levy', 'status', 'amount', 'debit', 'credit', 'desc', 'desc2', 'type', 'category', 'account', 'currency', 'ref', 'notes'];
+const TYPE_VALS = /^(debit|credit|dr|cr|d|c|e|i|t|expense|expenses|income|in|out|withdrawal|deposit|purchase|payment|spend|receive|transfer|transfers|transfer[- ]?out|transfer[- ]?in|internal transfer|refund)$/i;
 function detectMap(t) {
   const H = t.headers.map(h => String(h).toLowerCase().replace(/\s+/g, ' ').trim());
-  const map = {}; FIELD_ORDER.forEach(f => map[f] = -1);
+  const map = {}; FIELD_ORDER.forEach(f => map[f] = -1); map.sub = -1; map.extra = -1; map.accType = -1;
   const used = new Set();
   const generic = H.every(h => /^column \d+$/.test(h));
   if (!generic) {
     for (const f of FIELD_ORDER) {
       let best = -1, bestScore = 0;
       H.forEach((h, i) => {
-        if (used.has(i) || h.includes('balance')) return;
-        HINTS[f].forEach((hint, j) => { const sc = h === hint ? 100 - j : (f !== 'account' && hint.length >= 4 && h.includes(hint)) ? 50 - j : 0; if (sc > bestScore) { bestScore = sc; best = i; } });
+        const balHdr = /balance|\bbal\b|solde/.test(h), balField = /^bal/.test(f), money = ['amount', 'debit', 'credit', 'fee', 'levy', 'bal', 'balBefore', 'balAfter'].includes(f);
+        if (used.has(i) || (balHdr && !balField) || (money && /date|time/.test(h))) return;
+        const exactOnly = ['account', 'fee', 'levy', 'status', 'balBefore', 'balAfter', 'bal'].includes(f);
+        HINTS[f].forEach((hint, j) => { const sc = h === hint ? 100 - j : (!exactOnly && hint.length >= 4 && h.includes(hint)) ? 50 - j : (exactOnly && f !== 'account' && hint.length >= 5 && h.startsWith(hint)) ? 40 - j : 0; if (sc > bestScore) { bestScore = sc; best = i; } });
       });
       if (best >= 0) { map[f] = best; used.add(best); }
     }
@@ -1746,26 +1791,366 @@ function detectMap(t) {
     } else if (cand.length === 1) { map.amount = cand[0]; used.add(cand[0]); }
   }
   if (map.desc < 0) { let b = -1, bl = 0; for (let i = 0; i < n; i++) { if (used.has(i)) continue; const v = col(i).filter(x => typeof x === 'string' && x && isNaN(parseAmount(x))); const avg = v.length ? sum(v.map(x => x.length)) / v.length : 0; if (avg > bl) { bl = avg; b = i; } } if (b >= 0) { map.desc = b; used.add(b); } }
-  const mode = map.amount >= 0 ? (map.type >= 0 && col(map.amount).every(x => x === '' || parseAmount(x) >= 0) ? 'type' : 'single') : (map.debit >= 0 || map.credit >= 0) ? 'split' : 'single';
+  // Prefer a description column that is actually filled in (some apps keep the real text under Note or Memo)
+  if (map.desc >= 0 && fill(map.desc) < 0.4) {
+    const alt = H.map((h, i) => [h, i]).filter(([h, i]) => i !== map.desc && !Object.values(map).includes(i) && /^(note|notes|memo|name|payee|merchant|item or payee|details|narrative)$/.test(h)).sort((a, b) => fill(b[1]) - fill(a[1]))[0];
+    if (alt && fill(alt[1]) > fill(map.desc) + 0.3) { if (map.notes < 0) map.notes = map.desc; map.desc = alt[1]; }
+  }
+  // With a type column, use it unless the amounts already carry the sign (spending rows already negative)
+  let typed = false;
+  if (map.amount >= 0 && map.type >= 0) {
+    const outRows = t.rows.slice(0, 300).filter(r => OUT_TYPES.test(String(r[map.type] ?? '').trim()));
+    const negShare = outRows.length ? outRows.filter(r => parseAmount(r[map.amount]) < 0).length / outRows.length : 0;
+    typed = !outRows.length ? col(map.amount).every(x => x === '' || parseAmount(x) >= 0) : negShare < 0.8;
+  }
+  const mode = map.debit >= 0 && map.credit >= 0 ? 'split' : map.amount >= 0 ? (typed ? 'type' : 'single') : (map.debit >= 0 || map.credit >= 0) ? 'split' : 'single';
   return { map, mode };
 }
+/* ---------- Bank and mobile money statements (Ghana, Nigeria, Kenya and beyond) ----------
+   Most banks and mobile money services here send statements as PDFs, often protected with a password, and many
+   write every amount as a positive number with a running balance beside it. Sika reads the PDF on the device,
+   works out money in and out from the balance when it has to, keeps fees and levies as their own lines, and
+   leaves out failed or reversed attempts. */
+function askPdfPassword(again) {
+  return new Promise(resolve => {
+    let val = null;
+    const m = openModal(`${sheetHead('This statement is protected')}<div class="sheet-b"><p class="small muted">${again ? 'That password didn’t open it. Please try again.' : 'Enter the statement’s password. It is opened here on your device and never sent anywhere.'}</p>
+      <label class="field"><span>Password</span><input id="pp-pw" type="password" autocomplete="off"></label>
+      <p class="tiny faint">M-Pesa statements usually use your ID number. Banks often use your date of birth, account number or a code from the email that came with the statement.</p></div>
+      <div class="sheet-f"><button class="btn" data-ok>Open statement</button></div>`, {
+      onMount: (s, close) => { const go = () => { val = s.querySelector('#pp-pw').value; close(); }; s.querySelector('[data-ok]').onclick = go; s.querySelector('#pp-pw').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); setTimeout(() => s.querySelector('#pp-pw').focus(), 50); },
+    });
+    m.onClose(() => resolve(val));
+  });
+}
+async function parsePDF(buf) {
+  const lib = await loadLib('pdfjs', 'pdfjsLib');
+  if (!lib.GlobalWorkerOptions.workerSrc) { try { const code = await (await fetch(LIBS.pdfworker[0])).text(); lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })); } catch { lib.GlobalWorkerOptions.workerSrc = LIBS.pdfworker[0]; } }
+  let doc = null, pw, tries = 0;
+  for (;;) {
+    try { doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), password: pw, isEvalSupported: false }).promise; break; }
+    catch (e) {
+      if (e && e.name === 'PasswordException') { pw = await askPdfPassword(tries++ > 0); if (pw == null) throw new Error('The statement wasn’t opened.'); continue; }
+      throw new Error('Sika couldn’t read this PDF. Try the CSV or Excel version from your bank or mobile money app.');
+    }
+  }
+  // Every word with its position on the page (one text run can hold several cells, such as two amounts)
+  const lines = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const tc = await (await doc.getPage(p)).getTextContent(), words = [];
+    for (const [n, i] of tc.items.entries()) {
+      const str = i.str || ''; if (!str.trim()) continue;
+      const unit = ch => /[A-Z]/.test(ch) ? 0.68 : /[a-z]/.test(ch) ? 0.52 : /\d/.test(ch) ? 0.56 : ch === ' ' ? 0.3 : 0.32;
+      const pos = [0]; for (const ch of str) pos.push(pos[pos.length - 1] + unit(ch));
+      const k = (i.width || str.length * 4) / (pos[pos.length - 1] || 1), x = i.transform[4], y = i.transform[5];
+      let m; const rx = /\S+/g; while ((m = rx.exec(str))) words.push({ s: m[0], x: x + pos[m.index] * k, y, w: (pos[m.index + m[0].length] - pos[m.index]) * k, src: p * 100000 + n });
+    }
+    words.sort((a, b) => b.y - a.y || a.x - b.x);
+    for (const it of words) { const ln = lines.length && lines[lines.length - 1].p === p && Math.abs(lines[lines.length - 1].y - it.y) <= 3 ? lines[lines.length - 1] : null; if (ln) ln.items.push(it); else lines.push({ p, y: it.y, items: [it] }); }
+  }
+  lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+  if (!lines.length) throw new Error('This PDF has no text Sika can read. It may be a scanned picture. Download the CSV or Excel version, or a text PDF, from your bank or mobile money app.');
+  const txt = l => l.items.map(i => i.s).join(' ').toLowerCase();
+  const isDate = c => !!(parseDate(c, 'DMY') || parseDate(c, 'MDY'));
+  const pair = k => { const a = lines[k], b = lines[k + 1]; return b && b.p === a.p && a.y - b.y < 22 && b.items.length <= Math.max(a.items.length, 2) ? b : null; };
+  const HWORD = /^(date|time|&|value|trans\.?|transaction|payment|type|to\/from|from|to|account|name|amount|id|fees?|tax|balance|bal|reference|ref|description|narration|details|debit|credit|deposits?|withdrawals?|paid|in|withdrawn|money|out|status|receipt|no\.?|completion|particulars|remarks|channel|category|before|after|e-?levy|e-|levy|posting|posted|acct|f_id|fid|ova|trans|no|time\.?)$/i;
+  const headish = l => l.items.length >= 2 && !l.items.some(i => isDate(i.s)) && l.items.filter(i => HWORD.test(i.s)).length >= Math.max(2, Math.ceil(l.items.length * 0.6));
+  const headerAt = k => { const a = lines[k]; if (!headish(a)) return false; let t2 = txt(a); for (let n = 1, b = lines[k + 1]; n <= 2 && b && b.p === a.p && lines[k + n - 1].y - b.y < 22 && headish(b); n++, b = lines[k + n]) t2 += ' ' + txt(b); return /(date|time|datum|fecha)/.test(t2) && /(debit|credit|amount|withdraw|deposit|paid in|money in|money out|balance|montant|betrag|solde)/.test(t2); };
+  const hi = lines.findIndex((l, k) => headerAt(k));
+  if (hi < 0) throw new Error('Sika couldn’t find the table of transactions in this PDF. Try the CSV or Excel version.');
+  const hlines = [lines[hi]]; for (let k = hi + 1; k < lines.length && hlines.length < 3; k++) { const b = lines[k]; if (b.p !== lines[hi].p || hlines[hlines.length - 1].y - b.y >= 22 || !headish(b)) break; hlines.push(b); }
+  const skipN = hlines.length;
+  const PH = ['transaction date', 'trans date', 'value date', 'posting date', 'posted date', 'date posted', 'completion time', 'date time', 'transaction time', 'trans time', 'date', 'time',
+    'receipt no', 'transaction id', 'transaction reference', 'reference', 'ref no', 'ref', 'fid', 'ova', 'from acct', 'from name', 'from no', 'to no', 'to name', 'to acct', 'to from',
+    'trans type', 'transaction type', 'payment type', 'type', 'description', 'narration', 'narrative', 'details', 'particulars', 'remarks', 'transaction details', 'transaction status', 'status',
+    'paid in', 'money in', 'money out', 'withdrawn', 'withdrawals', 'withdrawal', 'deposits', 'deposit', 'debits', 'debit', 'credits', 'credit', 'amount', 'fees', 'fee', 'tax', 'e levy', 'elevy', 'levy',
+    'bal before', 'bal after', 'balance before', 'balance after', 'balance', 'channel', 'category', 'account name', 'account'];
+  const nk = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const cols = [];
+  hlines.forEach((hl, level) => {
+    const hw = hl.items; const segs = [];
+    for (let a = 0; a < hw.length;) {
+      let len = 0;
+      for (let n = 3; n >= 1 && !len; n--) { if (a + n > hw.length) continue; if (n > 1 && hw[a + n - 1].x - (hw[a + n - 2].x + hw[a + n - 2].w) > 9) continue; const key = hw.slice(a, a + n).map(x => nk(x.s)).filter(Boolean).join(' '); if (PH.includes(key) || PH.includes(key.replace(/ /g, ''))) len = n; }
+      const last = segs[segs.length - 1];
+      if (!len && last && (last.src === hw[a].src || hw[a].x - last.x1 < 4 || /^(&|and|\/|-)$/i.test(hw[a].s) || (/(&|and|\/)$/i.test(last.name) && hw[a].x - last.x1 < 12))) { last.name += ' ' + hw[a].s; last.x1 = hw[a].x + hw[a].w; a++; continue; }
+      const take = hw.slice(a, a + Math.max(1, len)); segs.push({ name: take.map(x => x.s).join(' '), x0: take[0].x, x1: take[take.length - 1].x + take[take.length - 1].w, src: take[take.length - 1].src }); a += Math.max(1, len);
+    }
+    for (const sg of segs) { const c = level ? cols.find(c => sg.x0 <= c.x1 + 8 && sg.x1 >= c.x0 - 8) : null; if (c) { c.name += ' ' + sg.name; c.x0 = Math.min(c.x0, sg.x0); c.x1 = Math.max(c.x1, sg.x1); } else cols.push({ ...sg }); }
+  });
+  cols.sort((a, b) => a.x0 - b.x0);
+  // a name that starts with "&" or "and" continues the column before it ("Date" + "& Time")
+  for (let c = cols.length - 1; c > 0; c--) if (/^(&|and)(\s|$)/i.test(cols[c].name) || /(&|and)$/i.test(cols[c - 1].name)) { cols[c - 1].name += ' ' + cols[c].name; cols[c - 1].x1 = Math.max(cols[c - 1].x1, cols[c].x1); cols.splice(c, 1); }
+  const skip2 = false;
+  for (let c = 0; c < cols.length; c++) {
+    const ws = cols[c].name.split(' '); if (ws.length < 2) continue;
+    for (let cut = 1; cut < ws.length; cut++) {
+      if (/^(&|and|\/)$/i.test(ws[cut]) || /^(&|and|\/)$/i.test(ws[cut - 1])) continue;
+      const a = ws.slice(0, cut).map(nk).filter(Boolean).join(' '), b = ws.slice(cut).map(nk).filter(Boolean).join(' ');
+      const known = x => PH.includes(x) || PH.includes(x.replace(/ /g, ''));
+      if (known(a) && known(b)) { const span = cols[c].x1 - cols[c].x0, f = ws.slice(0, cut).join(' ').length / cols[c].name.length, mid = cols[c].x0 + span * f; cols.splice(c, 1, { ...cols[c], name: ws.slice(0, cut).join(' '), x1: mid - 1 }, { ...cols[c], name: ws.slice(cut).join(' '), x0: mid + 1 }); break; }
+    }
+  }
+  // Text starts at its column's left edge; amounts (with decimals) usually line up on the right edge
+  const NUMTOK = /^[-+(]?[₦$£€¢₵]?(\d{1,3}(,\d{3})+|\d+)\.\d{1,2}\)?(dr|cr)?$/i;
+  const colOf = it => {
+    const left = cols.reduce((k, c, i) => c.x0 <= it.x + 3 ? i : k, 0);
+    if (!NUMTOK.test(it.s)) return left;
+    const right = it.x + it.w, r = cols.findIndex(c => c.x1 >= right - 3);
+    return r >= 0 && cols[r].x0 <= right + 2 ? r : left;
+  };
+  const dc = Math.max(0, cols.findIndex(c => /date|time/i.test(c.name)));
+  const startsDate = s => /^\d{1,2}[-/. ](\d{1,2}|[A-Za-z]{3,9})\b/.test(s) || /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(s) || /^[A-Za-z]{3,9}\.? \d{1,2},? \d{2,4}/.test(s);
+  const hdrA = txt(lines[hi]), body = [];
+  for (let k = hi + skipN; k < lines.length; k++) {
+    const l = lines[k]; if (txt(l) === hdrA || headerAt(k)) { while (lines[k + 1] && lines[k + 1].p === l.p && headish(lines[k + 1]) && l.y - lines[k + 1].y < 40) k++; continue; }
+    const cells = cols.map(() => []); for (const it of l.items) cells[colOf(it)].push(it.s);
+    for (let c = 0; c < cells.length - 1; c++) { while (cells[c].filter(x => NUMTOK.test(x)).length > 1 && !cells[c + 1].length && NUMTOK.test(cells[c][cells[c].length - 1])) cells[c + 1].unshift(cells[c].pop()); }
+    body.push({ p: l.p, y: l.y, cells, anchor: startsDate(cells[dc].join(' ')) });
+  }
+  const anchors = body.filter(b => b.anchor);
+  for (const a of anchors) a.parts = [a];
+  for (const b of body) {
+    if (b.anchor) continue;
+    let best = null, bd = 34;
+    for (const a of anchors) { if (a.p !== b.p) continue; const d = Math.abs(a.y - b.y); if (d < bd || (d === bd && a.y > b.y)) { bd = d; best = a; } }
+    if (best) best.parts.push(b);
+  }
+  const rows = anchors.map(a => { a.parts.sort((x, y) => y.y - x.y); return cols.map((_, c) => a.parts.map(pt => pt.cells[c].join(' ')).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()); });
+  const holder = (() => {
+    const pre = lines.slice(0, hi);
+    for (const l of pre) for (const lab of l.items) {
+      if (!/^holder:?$/i.test(lab.s) && !/account holder/i.test(lab.s)) continue;
+      const near = pre.filter(x => x.p === l.p && x.y <= lab.y + 6 && x.y >= lab.y - 16).flatMap(x => x.items).filter(it => it.x > lab.x + lab.w - 2 && it.x < lab.x + lab.w + 140 && /^[A-Za-z][A-Za-z'.-]*$/.test(it.s) && !/^(from|to|wallet|number|profile|days|duration|statement|details|date)$/i.test(it.s));
+      near.sort((a, b) => b.y - a.y || a.x - b.x);
+      const h = near.map(it => it.s).join(' ').trim(); if (h) return h;
+    }
+    return '';
+  })();
+  if (!rows.length) throw new Error('Sika found the table in this PDF but no transactions in it. Try the CSV or Excel version.');
+  return { headers: cols.map(c => c.name.replace(/\s+/g, ' ').trim()), rows, src: 'pdf', currency: null, holder };
+}
+// Money in or out from the balance column, for statements that write every amount as positive
+function balanceSigns(t, map, order) {
+  const rowsI = [];
+  t.rows.forEach((r, i) => { const d = parseDate(r[map.date], order), a = parseAmount(r[map.amount]), b = parseAmount(r[map.bal]); if (d && !isNaN(a) && a !== 0 && !isNaN(b)) rowsI.push({ i, d, a: Math.abs(a), b }); });
+  if (rowsI.length < 2) return null;
+  const newestFirst = rowsI[0].d > rowsI[rowsI.length - 1].d;
+  const chron = newestFirst ? rowsI.slice().reverse() : rowsI;
+  let open = null;   // an "Opening balance" or "Balance brought forward" line gives the starting point
+  t.rows.forEach(r => { if (open == null && r.some(c => /opening bal|balance b\/?f|brought forward|previous balance|balance forward/i.test(String(c)))) { const v = r.map(c => parseAmount(c)).filter(x => !isNaN(x)); if (v.length) open = v[v.length - 1]; } });
+  const sign = new Map();
+  chron.forEach((x, k) => {
+    const before = k > 0 ? chron[k - 1].b : open;
+    if (before != null) sign.set(x.i, x.b < before ? -1 : 1);
+  });
+  return sign;
+}
+const FAILED = /fail|declin|reject|cancel|revers|pending|unsuccess|error|timed out/i;
+
 function normalizeRows(t, map, opts) {
-  const out = [];
+  const out = [], prof = opts.profile ? profileOf(opts.profile) : null;
+  const g = (r, k) => map[k] >= 0 ? String(r[map[k]] ?? '').trim() : '';
+  const hIdx = name => t.headers.findIndex(h => H_(h) === name);
+  const runSign = opts.signFrom === 'running' && map.bal >= 0 ? balanceSigns(t, map, opts.order) : null;
+  if (t.src === 'pdf') for (const r of t.rows) for (const k of ['amount', 'debit', 'credit', 'fee', 'levy', 'bal', 'balBefore', 'balAfter']) { const c = map[k]; if (c >= 0 && typeof r[c] === 'string' && /\s/.test(r[c].trim())) { const m = r[c].match(/[-(]?[₦$£€¢₵]?\d[\d,]*(\.\d+)?\)?(\s?(dr|cr))?/i); if (m) r[c] = m[0]; } }
+  const IN_WORDS = /received|receive|credit|deposit|cash ?in|salary|transfer from|from |reversal|refund|interest|cashback|bonus/i;
+  const signed = map.amount >= 0 && t.rows.some(r => parseAmount(r[map.amount]) < 0 && !/^(t|transfer)$/i.test(String(map.type >= 0 ? r[map.type] : '').trim()));
+  const xferSigned = map.type >= 0 && map.amount >= 0 && t.rows.some(r => TRANSFER_TYPES.test(String(r[map.type] ?? '').trim()) && parseAmount(r[map.amount]) < 0);
+  const earning = c => EARN_WORDS.test(c) || S.categories.some(x => x.kind === 'income' && !x.archived && normText(cleanCatName(x.name)) === normText(cleanCatName(c)));
   t.rows.forEach((r, i) => {
     const date = map.date >= 0 ? parseDate(r[map.date], opts.order) : null; if (!date) return;
-    let amt;
+    let amt, kind = null; const ty = g(r, 'type'), tv = ty.toLowerCase();
     if (opts.mode === 'split') { const d = Math.abs(parseAmount(map.debit >= 0 ? r[map.debit] : '')) || 0, c = Math.abs(parseAmount(map.credit >= 0 ? r[map.credit] : '')) || 0; amt = c - d; }
     else {
       amt = map.amount >= 0 ? parseAmount(r[map.amount]) : NaN; if (isNaN(amt)) return;
-      if (opts.mode === 'type') { const ty = String(map.type >= 0 ? r[map.type] : '').trim().toLowerCase(); amt = /^(debit|dr|d|expense|withdrawal|out|purchase|payment|spend)$/.test(ty) ? -Math.abs(amt) : Math.abs(amt); }
+      if (opts.mode === 'type') {
+        // A negative amount on a spending row is money back (a refund or someone paying their share), so the sign is kept
+        // One row per transfer, all positive, means each row is written from the account the money left
+        if (TRANSFER_TYPES.test(tv)) { kind = 'transfer?'; if (/out$/.test(tv) || (!/in$/.test(tv) && !xferSigned && amt > 0)) amt = -amt; }
+        else if (OUT_TYPES.test(tv)) { amt = -amt; if (/^(expense|expenses|e|exp\.?)$/.test(tv)) kind = 'out'; } else if (IN_TYPES.test(tv) && /^(income|i|inc\.?)$/.test(tv)) kind = 'in';
+      }
+      else if (opts.mode === 'bycat') amt = earning(g(r, 'category')) ? Math.abs(amt) : -Math.abs(amt);
+      else if (opts.signFrom === 'balpair') { const b0 = parseAmount(g(r, 'balBefore')), b1 = parseAmount(g(r, 'balAfter')); amt = !isNaN(b0) && !isNaN(b1) && b0 !== b1 ? (b1 < b0 ? -Math.abs(amt) : Math.abs(amt)) : (IN_WORDS.test(`${g(r, 'type')} ${g(r, 'desc')}`) ? Math.abs(amt) : -Math.abs(amt)); }
+      else if (opts.signFrom === 'running') { const sg = runSign && runSign.get(i); amt = sg ? sg * Math.abs(amt) : (IN_WORDS.test(`${g(r, 'type')} ${g(r, 'desc')}`) ? Math.abs(amt) : -Math.abs(amt)); }
       else if (opts.spend === 'positive') amt = -amt;
     }
+    if (map.status >= 0 && FAILED.test(g(r, 'status'))) return;
     if (!amt || Math.abs(amt) < 0.005) return;
-    const g = k => map[k] >= 0 ? String(r[map[k]] ?? '').trim() : '';
-    out.push({ i, date, amount: round2(amt), desc: [g('desc'), g('desc2')].filter(Boolean).join(' ') || '(no description)', category: g('category'), account: g('account'), currency: g('currency').toUpperCase(), notes: g('notes'), ref: g('ref') });
+    const catKind = kind === 'out' ? 'out' : kind === 'in' ? 'in' : null; if (catKind) kind = null;
+    const it = { i, date, amount: amt, catKind, desc: [g(r, 'desc'), g(r, 'desc2')].filter(Boolean).join(' '), category: g(r, 'category'), sub: g(r, 'sub'), account: g(r, 'account'), currency: g(r, 'currency').toUpperCase(), notes: g(r, 'notes'), ref: g(r, 'ref'), type: ty, extra: g(r, 'extra'), accType: g(r, 'accType'), kind, counterparty: '', cpSure: false, opening: false, excluded: false };
+    if (prof && prof.row) { prof.row(it, { signed, holder: t.holder || '', col: name => { const k = hIdx(name); return k >= 0 ? String(r[k] ?? '').trim() : ''; } }); if (it.counterparty) it.cpSure = true; }
+    if (!it.counterparty) { const m = PAYEE_TRANSFER.exec(it.desc); if (m) { it.kind = it.kind || 'transfer?'; it.counterparty = m[1].trim(); } }
+    it.amount = round2(it.amount);
+    if (!it.desc) it.desc = it.notes || cleanCatName(it.category) || (it.counterparty ? 'Transfer' : '(no description)');
+    if (it.sub && normText(it.sub) === normText(it.category)) it.sub = '';
+    out.push(it);
+    // Fees and levies charged on the same transaction become their own lines, so the balance still adds up
+    let fee = Math.abs(parseAmount(g(r, 'fee'))) || 0; const levy = Math.abs(parseAmount(g(r, 'levy'))) || 0;
+    // With the balance before and after each line, anything taken beyond the amount was a fee (even if a PDF hid that column)
+    if (opts.signFrom === 'balpair' && it.amount < 0) { const b0 = parseAmount(g(r, 'balBefore')), b1 = parseAmount(g(r, 'balAfter')); if (!isNaN(b0) && !isNaN(b1)) { const gap = round2(b0 - b1 - Math.abs(it.amount) - fee - levy); if (gap > 0.004 && gap < Math.abs(it.amount)) fee = round2(fee + gap); } }
+    if (fee > 0.004) out.push({ ...it, i: i + 0.1, amount: -round2(fee), desc: prof && prof.feeName ? prof.feeName : 'Transaction fee', category: '', sub: '', notes: it.desc, kind: null, counterparty: '', feeKey: 'momofees', ref: it.ref ? it.ref + '-fee' : '' });
+    if (levy > 0.004) out.push({ ...it, i: i + 0.2, amount: -round2(levy), desc: /e-?levy/i.test(t.headers[map.levy] || '') ? 'E-Levy' : 'Tax on transaction', category: '', sub: '', notes: it.desc, kind: null, counterparty: '', feeKey: 'levies', ref: it.ref ? it.ref + '-levy' : '' });
   });
   return out;
 }
+/* ---------- Moving from another money app ----------
+   Each popular app exports in its own way: which column holds the description, how money in and out is shown,
+   how transfers and starting balances are written. A profile per app reads its file exactly; anything else goes
+   through the general reader with the same safety checks. */
+const H_ = h => String(h || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const EMOJI_RX = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}\u{1F3FB}-\u{1F3FF}]/gu;
+const firstEmoji = s => { const m = String(s || '').match(/(\p{Extended_Pictographic}(\u{FE0F}|\u{200D}\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*|[\u{1F1E6}-\u{1F1FF}]{2})/u); return m ? m[0] : ''; };
+const cleanCatName = s => String(s || '').replace(EMOJI_RX, '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, ' ').trim();
+const TRANSFER_TYPES = /^(transfer|transfers|transfer[- ]?out|transfer[- ]?in|t|internal transfer|transfer out|transfer in|xfer|move)$/i;
+const OUT_TYPES = /^(debit|dr|d|expense|expenses|e|exp\.?|withdrawal|out|purchase|payment|spend|spending|spent|outflow|money out|charge|debited)$/i;
+const IN_TYPES = /^(credit|cr|c|income|i|inc\.?|deposit|in|receive|received|inflow|money in|refund|credited)$/i;
+const PAYEE_TRANSFER = /^(?:transfer|xfer)\s*(?::|to|from|-|–|>)\s*(.+)$/i;
+// The profiles. "cols" names the column each field comes from (first match wins); "row" sets anything app-specific.
+const titleWords = s => String(s || '').toLowerCase().replace(/[_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const APP_PROFILES = [
+  { id: 'mtnmomo2', name: 'MTN MoMo', statement: true, feeName: 'MoMo fee', test: h => h.has('payment type') && h.has('account name') && (h.has('to/from') || h.has('to / from')) && h.has('amount'),
+    cols: { date: ['date & time', 'date and time', 'date'], amount: ['amount'], type: ['payment type'], fee: ['fees', 'fee'], levy: ['tax', 'e-levy'], bal: ['balance'], ref: ['transaction id'] }, mode: 'single',
+    row: (it, c) => {
+      const ty = String(it.type || '').toUpperCase(), name = c.col('account name'), refx = c.col('reference'), ref = refx === '-' ? '' : refx, phone = c.col('to/from') || c.col('to / from'), out = it.amount < 0;
+      const who = s => titleWords(String(s || '').split(',')[0].trim()), src = (ref.match(/from (.+)$/i) || [])[1];
+      let d;
+      if (/AIRTIME/.test(ty)) d = 'Airtime';
+      else if (/BUNDLE/i.test(name)) d = 'MTN data bundle';
+      else if (/bills\.?\s*inv/i.test(name)) d = 'Bill payment' + (ref ? ': ' + ref : '');
+      else if (/interoperability/i.test(name)) d = (out ? 'Sent to ' : 'Received from ') + (who(ref) || 'another network') + (src ? ` (${titleWords(src)})` : '');
+      else if (/MOMO TO BANK/.test(ty)) d = 'MoMo to bank account ' + phone.replace(/\s+/g, '');
+      else if (/OTHER NETWORKS/.test(ty)) d = `Sent to ${who(ref) || phone} (${titleWords(name.replace(/\s*push/i, '')) || 'other network'})`;
+      else if (/CASH OUT/.test(ty)) d = 'Cash out at ' + titleWords(name);
+      else if (/CASH IN/.test(ty)) d = 'Cash in from ' + titleWords(name);
+      else if (/ADJUSTMENT/.test(ty)) d = titleWords(name) + (ref ? ' · ' + ref : '');
+      else if (/^DEBIT/.test(ty)) d = titleWords(name) + (ref ? ' · ' + ref : '');
+      else d = `${out ? 'Sent to' : 'Received from'} ${titleWords(name) || phone}`;
+      it.desc = d; it.notes = ref; it.keepDesc = true;
+      // money moved between the wallet holder's own accounts (their own name in the reference)
+      const hw = normText(c.holder || '').trim().split(' ').filter(w => w.length > 2), rw = normText(`${ref} ${name}`);
+      if (hw.length >= 2 && hw.filter(w => rw.includes(' ' + w + ' ') || rw.includes(' ' + w)).length >= 2) it.kind = 'transfer?';
+    } },
+  { id: 'mtnmomo', name: 'MTN MoMo', statement: true, feeName: 'MoMo fee', test: h => h.has('bal before') && h.has('bal after') && (h.has('from name') || h.has('to name') || h.has('trans. type')),
+    cols: { date: ['transaction date', 'date'], amount: ['amount'], type: ['trans. type', 'trans type', 'transaction type'], fee: ['fees', 'fee'], levy: ['e-levy', 'elevy', 'e levy'], balBefore: ['bal before'], balAfter: ['bal after'], ref: ['f_id', 'ref', 'transaction id'] }, mode: 'single', signFrom: 'balpair',
+    row: (it, c) => { const out = it.amount < 0, side = out ? ['to no.', 'to name', 'to acct'] : ['from acct', 'from name', 'from no.'], who = side.map(c.col).join(' ').split(/\s+/).filter(w => /^[A-Za-z][A-Za-z'.-]*$/.test(w)).join(' '); it.desc = [titleWords(it.type) || (out ? 'Payment' : 'Received'), who ? (out ? 'to ' : 'from ') + titleWords(who) : ''].filter(Boolean).join(' '); it.notes = c.col('ref') || ''; } },
+  { id: 'moneymanager', name: 'Money Manager', test: h => h.has('income/expense') && h.has('account') && h.has('category'),
+    cols: { date: ['date'], account: ['account'], category: ['category'], sub: ['subcategory'], desc: ['note'], notes: ['description'], amount: ['amount'], type: ['income/expense'], currency: ['currency'] }, mode: 'type',
+    row: it => { const ty = H_(it.type); if (/^transfer/.test(ty)) { it.kind = 'transfer'; it.counterparty = it.category; it.category = ''; it.amount = /in$/.test(ty) ? Math.abs(it.amount) : -Math.abs(it.amount); } if (/modified bal/.test(ty)) it.kind = 'adjust'; } },
+  { id: 'ynab', name: 'YNAB', test: h => h.has('outflow') && h.has('inflow') && h.has('payee'),
+    cols: { date: ['date'], account: ['account'], desc: ['payee'], notes: ['memo'], category: ['category', 'category group/category'], sub: [], debit: ['outflow'], credit: ['inflow'] }, mode: 'split',
+    row: it => { const m = PAYEE_TRANSFER.exec(it.desc); if (m) { it.kind = 'transfer'; it.counterparty = m[1].trim(); it.category = ''; } if (/^starting balance$/i.test(it.desc)) it.opening = true; if (/^inflow/i.test(it.category) || /ready to assign|to be budgeted/i.test(it.category)) it.category = 'Income'; } },
+  { id: 'mint', name: 'Mint', test: h => h.has('original description') && h.has('transaction type') && h.has('account name'),
+    cols: { date: ['date'], desc: ['description'], notes: ['notes', 'labels'], amount: ['amount'], type: ['transaction type'], category: ['category'], account: ['account name'] }, mode: 'type' },
+  { id: 'monarch', name: 'Monarch Money', test: h => h.has('merchant') && h.has('original statement') && h.has('account'),
+    cols: { date: ['date'], desc: ['merchant'], notes: ['notes', 'tags'], amount: ['amount'], category: ['category'], account: ['account'] }, mode: 'single' },
+  { id: 'copilot', name: 'Copilot', test: h => h.has('parent category') && h.has('excluded') && h.has('account'),
+    cols: { date: ['date'], desc: ['name'], notes: ['note', 'tags'], amount: ['amount'], category: ['category'], sub: [], account: ['account'], type: ['type'], extra: ['excluded'] }, mode: 'single', inferSign: true,
+    row: it => { if (/internal transfer/i.test(it.type)) it.kind = 'transfer?'; if (/^true$/i.test(it.extra)) it.excluded = true; } },
+  { id: 'rocket', name: 'Rocket Money', test: h => h.has('custom name') && h.has('institution name'),
+    cols: { date: ['date'], desc: ['custom name', 'name'], notes: ['note', 'description'], amount: ['amount'], category: ['category'], account: ['account name'], accType: ['account type'] }, mode: 'single', inferSign: true },
+  { id: 'spendee', name: 'Spendee', test: h => h.has('wallet') && h.has('category name'),
+    cols: { date: ['date'], account: ['wallet'], category: ['category name'], desc: ['note'], notes: ['labels'], amount: ['amount'], currency: ['currency'], type: ['type'] }, mode: 'single',
+    row: it => { if (/transfer/i.test(it.type)) it.kind = 'transfer?'; } },
+  { id: 'wallet', name: 'Wallet by BudgetBakers', test: h => h.has('ref_currency_amount') || (h.has('payment_type') && h.has('transfer')),
+    cols: { date: ['date'], account: ['account'], category: ['category'], desc: ['payee', 'note'], notes: ['note', 'labels'], amount: ['amount'], currency: ['currency'], extra: ['transfer'] }, mode: 'single',
+    row: it => { if (/^true$/i.test(it.extra)) it.kind = 'transfer?'; } },
+  { id: 'bluecoins', name: 'Bluecoins', test: h => h.has('item or payee') && h.has('parent category'),
+    cols: { date: ['date'], desc: ['item or payee'], notes: ['notes', 'label'], amount: ['amount'], currency: ['currency'], category: ['category'], sub: [], account: ['account'], accType: ['account type'], type: ['type'] }, mode: 'single',
+    row: (it, c) => { const ty = H_(it.type); if (/^(t|transfer)$/.test(ty)) it.kind = 'transfer?'; else if (/^(e|expense)$/.test(ty)) { it.catKind = 'out'; if (!c.signed) it.amount = -Math.abs(it.amount); } else if (/^(i|income)$/.test(ty)) { it.catKind = 'in'; if (!c.signed) it.amount = Math.abs(it.amount); } } },
+  { id: 'moneylover', name: 'Money Lover', test: h => h.has('wallet') && h.has('note') && h.has('category') && !h.has('category name') && (h.has('event') || h.has('exclude report') || h.has('id')),
+    cols: { date: ['date'], account: ['wallet', 'account'], category: ['category'], desc: ['note'], amount: ['amount'], currency: ['currency'], extra: ['exclude report'] }, mode: 'single',
+    row: it => { if (/transfer/i.test(it.category)) { it.kind = 'transfer?'; it.category = ''; } } },
+  { id: 'goodbudget', name: 'Goodbudget', test: h => h.has('envelope') && h.has('name') && h.has('account'),
+    cols: { date: ['date'], account: ['account'], category: ['envelope'], desc: ['name'], notes: ['notes', 'details'], amount: ['amount'] }, mode: 'single',
+    row: it => { if (/transfer/i.test(it.desc) && !it.category) it.kind = 'transfer?'; if (/^\[?unallocated\]?$/i.test(it.category)) it.category = it.amount > 0 ? 'Income' : ''; } },
+  { id: 'toshl', name: 'Toshl Finance', test: h => h.has('expense amount') && h.has('income amount'),
+    cols: { date: ['date'], account: ['account'], category: ['category'], notes: ['tags'], desc: ['description'], debit: ['expense amount'], credit: ['income amount'], currency: ['currency'] }, mode: 'split',
+    row: it => { if (/transfer/i.test(it.category)) { it.kind = 'transfer?'; it.category = ''; } } },
+  { id: 'actual', name: 'Actual Budget', test: h => h.has('payee') && h.has('cleared') && h.has('account') && h.has('amount'),
+    cols: { date: ['date'], account: ['account'], desc: ['payee'], notes: ['notes'], category: ['category'], amount: ['amount'] }, mode: 'single' },
+  { id: 'tiller', name: 'Tiller', test: h => h.has('full description') && h.has('date added'),
+    cols: { date: ['date'], desc: ['description'], notes: ['full description'], amount: ['amount'], category: ['category'], account: ['account'] }, mode: 'single' },
+  { id: 'qif', name: 'Quicken (QIF)', test: (h, t) => t.src === 'qif',
+    cols: { date: ['date'], desc: ['payee'], notes: ['memo'], amount: ['amount'], category: ['category'], account: ['account'], accType: ['account type'] }, mode: 'single',
+    row: it => { const m = /^\[(.+)\]$/.exec(it.category); if (m) { it.kind = 'transfer'; it.counterparty = m[1]; it.category = ''; if (/^opening balance$/i.test(it.desc)) { it.opening = true; it.kind = null; } } if (/^opening balance$/i.test(it.desc)) it.opening = true; const sp = it.category.split(':'); if (sp.length > 1) { it.category = sp[0]; it.sub = sp.slice(1).join(':'); } } },
+];
+function detectProfile(t) {
+  const hs = new Set(t.headers.map(H_));
+  const p = APP_PROFILES.find(x => x.test(hs, t)); if (!p) return null;
+  const idx = names => { for (const n of names || []) { const i = t.headers.findIndex(h => H_(h) === n); if (i >= 0) return i; } return -1; };
+  const map = {}; for (const f of ['date', 'amount', 'debit', 'credit', 'desc', 'desc2', 'type', 'category', 'account', 'currency', 'ref', 'notes', 'sub', 'extra', 'accType', 'fee', 'levy', 'bal', 'balBefore', 'balAfter', 'status']) map[f] = idx(p.cols[f]);
+  if (p.id === 'bluecoins' || p.id === 'copilot') map.sub = t.headers.findIndex(h => H_(h) === 'parent category');
+  return { id: p.id, name: p.name, map, mode: p.mode, inferSign: !!p.inferSign, statement: !!p.statement, signFrom: p.signFrom || null };
+}
+const profileOf = id => APP_PROFILES.find(p => p.id === id);
+// Quicken Interchange Format: one record per "^", with "!Account" blocks naming each account
+function parseQIF(text) {
+  const rows = []; let acct = '', accType = '', mode = '', rec = {}, inAcc = false, accRec = {};
+  const flush = () => { if (rec.D || rec.T) rows.push([rec.D || '', rec.P || '', rec.T || rec.U || '', rec.L || '', rec.M || '', acct, accType]); rec = {}; };
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const line = raw.trimEnd(); if (!line) continue;
+    if (line.startsWith('!')) { const k = line.toLowerCase(); if (k.startsWith('!account')) { inAcc = true; accRec = {}; } else if (k.startsWith('!type:')) { inAcc = false; mode = k.slice(6); if (!acct) accType = mode; } else if (k.startsWith('!option') || k.startsWith('!clear')) { /* ignore */ } continue; }
+    const c = line[0], v = line.slice(1).trim();
+    if (inAcc) { if (c === 'N') accRec.N = v; else if (c === 'T') accRec.T = v; else if (c === '^') { acct = accRec.N || acct; accType = accRec.T || accType; inAcc = false; } continue; }
+    if (c === '^') { flush(); continue; }
+    if ('DTUPLMN'.includes(c)) rec[c] = c === 'D' ? v.replace(/'/g, '/').replace(/\s+/g, '') : v;
+  }
+  flush();
+  return { headers: ['Date', 'Payee', 'Amount', 'Category', 'Memo', 'Account', 'Account type'], rows, src: 'qif', currency: null };
+}
+// Which way round does this file write spending? Look at the rows whose category is clearly spending.
+const SPEND_WORDS = /\b(grocer|food|dining|dinning|restaurant|eating|takeout|coffee|fuel|gas|petrol|transport|uber|taxi|rent|housing|mortgage|utilit|electric|water|internet|phone|mobile|shopping|clothes|apparel|health|medical|pharmacy|insurance|subscription|entertainment|travel|household|personal|education|school|fees|charges|bills?|car|vehicle|gift|donation|tithe|kids|child)\b/i;
+const EARN_WORDS = /\b(salary|wage|paycheck|payroll|income|bonus|interest earned|dividend|refund|reimburse)\b/i;
+function inferSpendPositive(rows) {
+  let sp = 0, sn = 0, ep = 0, en = 0;
+  for (const it of rows) { const c = String(it.category || ''); if (!c) continue; if (SPEND_WORDS.test(c)) it.amount > 0 ? sp++ : sn++; else if (EARN_WORDS.test(c)) it.amount > 0 ? ep++ : en++; }
+  const spendPositive = sp > sn * 2 && sp >= 3, earnNegative = en > ep && en >= 1;
+  return spendPositive || (earnNegative && sp >= sn);
+}
+// Synonyms that point a category from another app at the right Sika line
+const CAT_SYNONYMS = [
+  [/grocer|supermarket|food basics|food & groc|^food$/, 'groceries'], [/dining|dinning|restaurant|eating out|takeout|take away|fast food|coffee/, 'dining'],
+  [/fuel|gas station|petrol|transport fuel|car fuel/, 'transport'], [/transit|bus|train|taxi|ride ?share|uber|lyft|bolt|trotro/, 'transit'],
+  [/^rent|housing|mortgage payment|accommodation/, 'housing'], [/utilit|electric|water bill|hydro|heating/, 'utilities'], [/phone|mobile|internet|data|airtime/, 'phone'],
+  [/insurance/, 'insurance'], [/health|medical|pharmacy|doctor|dental|medicine/, 'health'], [/personal care|beauty|hair|barber|cosmetic/, 'personal'],
+  [/clothing|clothes|apparel|fashion|shoes/, 'clothing'], [/shopping|amazon|online shop/, 'shopping'], [/kids|child|baby|daycare/, 'kids'], [/education|school|tuition|course|books/, 'education'],
+  [/subscription|streaming|netflix|spotify/, 'subscriptions'], [/entertainment|movies|games|leisure|social life|fun/, 'entertainment'], [/travel|travels|flight|hotel|vacation|holiday/, 'travel'],
+  [/family support|remittance|money sent home|family/, 'family'], [/donation|charity|tithe|offering|church|giving|dues/, 'giving'], [/bank charge|bank fee|fees|charges|service charge/, 'fees'],
+  [/interest paid|credit interest|loan interest|card interest/, 'interest_out'], [/tax/, 'taxes'], [/household|home improvement|furniture|repairs/, 'home'],
+  [/salary|wage|paycheck|payroll/, 'salary'], [/side hustle|freelance|gig|deliveries|ride share earnings/, 'side'], [/business income|sales/, 'business'],
+  [/benefit|child benefit|gst|government/, 'benefits'], [/interest earned|dividend|interest income/, 'interest_in'], [/rental income|rent received/, 'rental_in'],
+  [/gift received|gifts received/, 'gifts_in'], [/refund|cashback|cash back|reimburse/, 'refunds'],
+];
+function matchCategory(name, dir) {
+  const clean = cleanCatName(name), k = normText(clean);
+  if (!k.trim()) return null;
+  const pool = S.categories.filter(c => !c.archived && (!dir || c.kind === (dir === 'in' ? 'income' : 'expense')));
+  const exact = pool.find(c => normText(cleanCatName(c.name)) === k) || (!dir && S.categories.find(c => !c.archived && normText(cleanCatName(c.name)) === k));
+  if (exact) return exact.id;
+  for (const [rx, key] of CAT_SYNONYMS) if (rx.test(k.trim())) { const c = pool.find(x => x.key === key); if (c) return c.id; }
+  return null;
+}
+function guessAcctType2(name, hint) {
+  const h = normText(hint || '');
+  if (/ (credit card|credit) /.test(h)) return 'credit_card';
+  if (/ (loan|mortgage|liability|debt) /.test(h)) return / mortgage /.test(h) ? 'mortgage' : 'loan';
+  if (/ (saving|savings) /.test(h)) return 'savings';
+  if (/ (cash) /.test(h)) return 'cash';
+  if (/ (investment|brokerage|retirement|stock) /.test(h)) return 'investment';
+  const n = normText(name);
+  if (/ (affirm|klarna|afterpay|sezzle|paybright|flexiti|fairstone|financing|bnpl|pay later|layaway|hire purchase) /.test(n)) return 'payable';
+  if (/ (overdraft|line of credit|loc) /.test(n)) return 'loan';
+  return guessAcctType(name);
+}
+// What arrived in another currency, when a note says so ("¢1,000", "GHS 1,000")
+function noteAmount(note, cur) {
+  const sym = { GHS: '[¢₵]|ghs|gh¢|ghc', NGN: '₦|ngn', KES: 'ksh|kes', GBP: '£|gbp', EUR: '€|eur', USD: 'us\\$|usd', INR: '₹|inr', ZAR: 'zar|\\bR' }[cur];
+  if (!sym) return null;
+  const m = new RegExp(`(?:${sym})\\s?([\\d,]+(?:\\.\\d+)?)`, 'i').exec(String(note || ''));
+  return m ? parseAmount(m[1]) : null;
+}
+
 function guessAcctType(name) {
   const n = normText(name);
   if (/ (visa|mastercard|amex|credit|card|cc) /.test(n)) return 'credit_card';
@@ -1782,26 +2167,37 @@ const TRANSFER_CAT = /^(transfer|transfers|credit card payment|card payment|inte
 function planImport(items, ctx) {
   const newAccs = new Map(), newCats = new Map();
   const target = ACC.get(ctx.accountId);
-  const resolveAcc = (name, cur) => {
+  const over = ctx.over || { acc: {}, cat: {} };
+  const resolveAcc = (name, cur, hint) => {
     if (!name) return ctx.accountId;
-    const k = name.toLowerCase();
-    const ex = S.accounts.find(a => a.name.toLowerCase() === k); if (ex) return ex.id;
-    if (!newAccs.has(k)) newAccs.set(k, { id: uuid(), name, type: guessAcctType(name), currency: (cur && cur.length === 3 ? cur : null) || ctx.currency || (target && target.currency) || base(), opening: 0, openedOn: null, archived: false, createdAt: Date.now() });
+    const k = name.toLowerCase(), o = (over.acc || {})[k];
+    if (o && o.to && o.to !== 'new' && ACC.has(o.to)) return o.to;
+    const ex = !o && S.accounts.find(a => a.name.toLowerCase() === k); if (ex) return ex.id;
+    if (!newAccs.has(k)) newAccs.set(k, { id: uuid(), name, type: (o && o.type) || guessAcctType2(name, hint), currency: (cur && cur.length === 3 ? cur : null) || ctx.currency || (target && target.currency) || base(), opening: 0, openedOn: null, archived: false, createdAt: Date.now(), fileName: name });
     return newAccs.get(k).id;
   };
+  const newAccById = id => [...newAccs.values()].find(a => a.id === id);
+  const libCat = key => { const ex = S.categories.find(c => c.key === key && !c.archived); if (ex) return ex.id; const d = CAT_LIBRARY.find(x => x[0] === key); const k = 'lib|' + key; if (!newCats.has(k)) newCats.set(k, { id: uuid(), key, name: d ? d[1] : key, kind: 'expense', icon: d ? d[3] : '🏷️', color: PALETTE[newCats.size % PALETTE.length], archived: false }); return newCats.get(k).id; };
   const resolveCat = (name, dir) => {
-    const k = name.toLowerCase();
-    const ex = S.categories.find(c => c.name.toLowerCase() === k && !c.archived); if (ex) return ex.id;
-    if (!newCats.has(k)) newCats.set(k, { id: uuid(), key: null, name, kind: dir === 'in' ? 'income' : 'expense', icon: dir === 'in' ? '➕' : '🏷️', color: PALETTE[newCats.size % PALETTE.length], archived: false });
+    const clean = cleanCatName(name) || name, k = clean.toLowerCase() + '|' + dir, o = (over.cat || {})[name.toLowerCase()];
+    if (o && o !== 'new' && CAT.has(o)) return o;
+    if (!o) { const m = matchCategory(name, dir); if (m) return m; }
+    if (!newCats.has(k)) newCats.set(k, { id: uuid(), key: null, name: clean, kind: dir === 'in' ? 'income' : 'expense', icon: firstEmoji(name) || (dir === 'in' ? '➕' : '🏷️'), color: PALETTE[newCats.size % PALETTE.length], archived: false });
     return newCats.get(k).id;
   };
+  // Names that are accounts (in this file or in Sika), and which way each category's money usually goes
+  const accNames = new Set([...items.map(x => normText(x.account)).filter(x => x.trim()), ...S.accounts.map(a => normText(a.name))]);
+  // A category's kind comes from the file's own type column when it has one (a refund on a spending line stays spending)
+  const catDir = new Map(); for (const x of items) if (x.category) { const k = x.category.toLowerCase(), v = catDir.get(k) || [0, 0]; v[(x.catKind ? x.catKind === 'in' : x.amount >= 0) ? 0 : 1]++; catDir.set(k, v); }
+  const dirOf = (cat, amt) => { const v = catDir.get(String(cat).toLowerCase()); return v ? (v[0] > v[1] ? 'in' : 'out') : (amt >= 0 ? 'in' : 'out'); };
+  const openings = [], xfers = [];
   // Existing movements, for duplicate and reconciliation matching
   const idx = new Map();
   for (const t of S.txns) for (const [acc, d] of effects(t)) { const k = acc + '|' + Math.round(d * 100); if (!idx.has(k)) idx.set(k, []); idx.get(k).push(t); }
   const usedMatch = new Set();
   const rows = [];
   for (const it of items) {
-    const acc = ctx.source === 'statement' ? ctx.accountId : resolveAcc(it.account, it.currency);
+    const acc = ctx.source === 'statement' ? ctx.accountId : resolveAcc(it.account, it.currency, it.accType);
     if (!acc) continue;
     const cands = (idx.get(acc + '|' + Math.round(it.amount * 100)) || []).filter(t => !usedMatch.has(t.id + '|' + acc) && Math.abs(daysBetween(t.date, it.date)) <= 4)
       .sort((a, b) => Math.abs(daysBetween(a.date, it.date)) - Math.abs(daysBetween(b.date, it.date)) || ((b.raw && normText(b.raw) === normText(it.desc)) ? 1 : 0) - ((a.raw && normText(a.raw) === normText(it.desc)) ? 1 : 0));
@@ -1810,13 +2206,36 @@ function planImport(items, ctx) {
     const near = (idx.get(acc + '|' + Math.round(it.amount * 100)) || []).filter(t => t.source === 'manual' && !usedMatch.has(t.id + '|' + acc) && Math.abs(daysBetween(t.date, it.date)) <= 14)
       .sort((a, b) => Math.abs(daysBetween(a.date, it.date)) - Math.abs(daysBetween(b.date, it.date)))[0];
     let txn;
-    if (ctx.source === 'app' && it.category && !TRANSFER_CAT.test(it.category.trim())) {
-      const dir = it.amount >= 0 ? 'in' : 'out';
-      txn = { id: uuid(), date: it.date, type: dir === 'in' ? 'income' : 'expense', accountId: acc, toAccountId: null, amount: round2(Math.abs(it.amount)), toAmount: null, categoryId: null, payee: cleanPayee(it.desc), raw: it.desc, note: it.notes || '', status: 'posted', flag: null, suggestion: null, why: 'Category from your previous app', source: 'import', ref: it.ref || null, createdAt: Date.now() };
-      txn = withCategory(txn, resolveCat(it.category, dir));
+    if (it.feeKey) {
+      txn = { id: uuid(), date: it.date, type: 'expense', accountId: acc, toAccountId: null, amount: round2(Math.abs(it.amount)), toAmount: null, categoryId: libCat(it.feeKey), payee: it.desc, raw: it.desc, note: it.notes || '', status: 'posted', flag: null, suggestion: null, why: 'Fee charged on this transaction', source: 'import', ref: it.ref || null, createdAt: Date.now() };
+    } else if (ctx.source === 'app') {
+      if (it.excluded) { rows.push({ it, acc, status: 'skip', why: 'Hidden or excluded in your previous app' }); continue; }
+      if (it.opening) { openings.push({ acc, amount: it.amount, date: it.date }); rows.push({ it, acc, status: 'opening', why: 'Starting balance' }); continue; }
+      let cp = it.counterparty || '';
+      if (cp && !it.cpSure && !accNames.has(normText(cp))) cp = '';
+      if (!cp && it.category && accNames.has(normText(it.category)) && !SPEND_WORDS.test(it.category)) cp = it.category;
+      if (cp && normText(cp) !== normText(it.account)) {
+        const other = resolveAcc(cp, it.currency), from = it.amount < 0 ? acc : other, to = it.amount < 0 ? other : acc, cents = Math.round(Math.abs(it.amount) * 100);
+        const mirror = xfers.find(x => !x.used && x.from === from && x.to === to && x.cents === cents && Math.abs(daysBetween(x.date, it.date)) <= 3 && x.srcAcc !== acc);
+        if (mirror) { mirror.used = true; rows.push({ it, acc, status: 'merged', why: 'Other side of a transfer in this file' }); continue; }
+        const A = ACC.get(from) || newAccById(from), B = ACC.get(to) || newAccById(to), cross = A && B && A.currency !== B.currency;
+        const toAmount = cross ? noteAmount(`${it.notes} ${it.desc}`, B.currency) : null;
+        txn = { id: uuid(), date: it.date, type: 'transfer', accountId: from, toAccountId: to, amount: round2(Math.abs(it.amount)), toAmount, categoryId: null, payee: cleanPayee(it.desc) || 'Transfer', raw: it.desc, note: [it.notes, it.sub].filter(Boolean).join(' · '), status: cross && toAmount == null ? 'review' : 'posted', flag: null, suggestion: null, why: cross && toAmount == null ? 'Transfer between currencies: add the amount that arrived' : 'Transfer in your previous app', source: 'import', ref: it.ref || null, createdAt: Date.now() };
+        xfers.push({ from, to, cents, date: it.date, srcAcc: acc, used: false });
+      } else if (it.kind === 'transfer' || it.kind === 'transfer?' || (it.category && TRANSFER_CAT.test(it.category.trim()))) {
+        txn = txnFromMovement(it, acc, 'import'); txn.status = 'review'; txn.flag = 'transfer'; txn.categoryId = null; txn.why = 'Marked as a transfer in your previous app';
+      } else if (it.kind === 'adjust') {
+        txn = { id: uuid(), date: it.date, type: 'adjust', accountId: acc, toAccountId: null, amount: round2(it.amount), toAmount: null, categoryId: null, payee: 'Balance correction', raw: it.desc, note: it.notes || '', status: 'posted', flag: null, suggestion: null, why: 'Balance correction in your previous app', source: 'import', createdAt: Date.now() };
+      } else if (it.category) {
+        const dir = it.amount >= 0 ? 'in' : 'out';
+        txn = { id: uuid(), date: it.date, type: dir === 'in' ? 'income' : 'expense', accountId: acc, toAccountId: null, amount: round2(Math.abs(it.amount)), toAmount: null, categoryId: null, payee: cleanPayee(it.desc), raw: it.desc, note: [it.notes, it.sub].filter(Boolean).join(' · '), status: 'posted', flag: null, suggestion: null, why: 'Category from your previous app', source: 'import', ref: it.ref || null, createdAt: Date.now() };
+        const cid = resolveCat(it.category, it.catKind || dirOf(it.category, it.amount)), ck = (CAT.get(cid) || [...newCats.values()].find(c => c.id === cid) || {}).kind;
+        txn = ck === 'income' ? { ...txn, type: 'income', amount: round2(it.amount), categoryId: cid } : { ...txn, type: 'expense', amount: round2(-it.amount), categoryId: cid };
+      } else txn = txnFromMovement(it, acc, 'import');
     } else {
       txn = txnFromMovement(it, acc, 'import');
-      if (ctx.source === 'app' && it.category && TRANSFER_CAT.test(it.category.trim())) { txn.status = 'review'; txn.flag = 'transfer'; txn.categoryId = null; txn.why = 'Marked as a transfer in your previous app'; }
+      if (it.keepDesc) { txn.payee = it.desc; txn.raw = it.desc; }
+      if (it.kind === 'transfer?') { txn.status = 'review'; txn.flag = 'transfer'; txn.categoryId = null; txn.why = 'Looks like a move between your own accounts'; }
     }
     if (near) { usedMatch.add(near.id + '|' + acc); rows.push({ it, acc, status: 'dup', txn, match: near, keep: false, why: `Might be “${near.payee || near.raw || 'an entry'}” on ${fmtDate(near.date)}, which you entered by hand` }); continue; }
     rows.push({ it, acc, status: txn.status === 'posted' ? 'post' : 'review', txn, why: txn.why });
@@ -1851,7 +2270,16 @@ function planImport(items, ctx) {
     const best = [...hits.entries()].sort((a, b) => b[1] - a[1])[0];
     if (best && best[1] >= 2 && best[1] >= items.length * 0.5) elsewhere = { id: best[0], n: best[1], of: items.length };
   }
-  return { rows, newAccs: [...newAccs.values()], newCats: [...newCats.values()], remove, removedTxns, elsewhere };
+  for (const o of openings) { const a = newAccById(o.acc); if (a) { a.opening = round2((Number(a.opening) || 0) + (isLiab(a) ? -o.amount : o.amount)); a.openedOn = !a.openedOn || o.date < a.openedOn ? o.date : a.openedOn; } else { const r = rows.find(x => x.status === 'opening' && x.acc === o.acc && x.it.date === o.date); if (r) { r.status = 'skip'; r.why = 'Starting balance: your account already has one'; } } }
+  // A summary for the matching step: every account and category named in the file
+  const accs = new Map(), cats = new Map(), tot = { inc: 0, exp: 0, xfer: 0, nInc: 0, nExp: 0, nXfer: 0 };
+  for (const r of rows) {
+    const nm = r.it.account || (ACC.get(r.acc) || {}).name || ''; if (nm) { const k = nm.toLowerCase(), v = accs.get(k) || { name: nm, id: r.acc, n: 0 }; v.n++; accs.set(k, v); }
+    if (r.txn && r.txn.type === 'transfer') { const cpn = r.it.counterparty || r.it.category; if (cpn && r.txn.toAccountId) { const ck = cpn.toLowerCase(), oid = r.txn.accountId === r.acc ? r.txn.toAccountId : r.txn.accountId; if (!accs.has(ck)) accs.set(ck, { name: cpn, id: oid, n: 0 }); accs.get(ck).n++; } }
+    if (r.txn && r.it.category && (r.txn.type === 'income' || r.txn.type === 'expense')) { const k = r.it.category.toLowerCase(), v = cats.get(k) || { name: r.it.category, id: r.txn.categoryId, n: 0, dir: r.txn.type }; v.n++; cats.set(k, v); }
+    if (r.txn && (r.status === 'post' || r.status === 'review')) { const A = ACC.get(r.txn.accountId) || newAccById(r.txn.accountId); const b = A ? toBase(r.txn.amount, A.currency) : r.txn.amount; if (r.txn.type === 'income') { tot.inc += b; tot.nInc++; } else if (r.txn.type === 'expense') { tot.exp += b; tot.nExp++; } else if (r.txn.type === 'transfer') { tot.xfer += b; tot.nXfer++; } }
+  }
+  return { rows, newAccs: [...newAccs.values()], newCats: [...newCats.values()], remove, removedTxns, elsewhere, accs: [...accs.values()], cats: [...cats.values()], tot, openings: openings.length };
 }
 async function commitImport(plan, meta) {
   const imp = { id: uuid(), at: Date.now(), file: meta.file, source: meta.source, accountId: meta.accountId || null, posted: 0, review: 0, matched: 0, removedTxns: plan.removedTxns };
@@ -2601,8 +3029,8 @@ function bulkAccount() {
   const opts = (ids, sel) => ids.map(id => { const a = ACC.get(id); return `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(a.name)}${used.has(id) ? ` (${used.get(id)})` : ''}</option>`; }).join('');
   openModal(`${sheetHead(`Change account for ${plural(list.length, 'transaction')}`)}<div class="sheet-b">
     <p class="small muted">Sika swaps one account for another on every selected transaction, on whichever side it appears. For a transfer, that’s the “from” or the “to” account.</p>
-    <label class="field"><span>Replace this account</span><select id="ba-from">${opts([...used.keys()], from0)}</select></label>
-    <label class="field"><span>With</span><select id="ba-to"><option value="">Choose an account</option>${opts(S.accounts.filter(a => !a.archived).map(a => a.id), '')}</select></label>
+    <label class="field"><span>Replace this account</span><select id="ba-from" data-acc-search>${opts([...used.keys()], from0)}</select></label>
+    <label class="field"><span>With</span><select id="ba-to" data-acc-search><option value="">Choose an account</option>${opts(S.accounts.filter(a => !a.archived).map(a => a.id), '')}</select></label>
     <div class="notice info small" id="ba-prev"></div><p class="err" id="ba-err"></p></div>
     <div class="sheet-f"><button class="btn" data-save>Change account</button></div>`, {
     onMount: (s, close) => {
@@ -2728,8 +3156,8 @@ function txnForm(existing, preset = {}) {
     <div class="seg" id="tf-type" role="group" aria-label="Type">${[['expense', 'Spent'], ['income', 'Money in'], ['transfer', 'Transfer']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>
     <label class="amount-in"><b id="tf-cur"></b><input id="tf-amt" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${t.amount !== '' ? esc(t.amount) : ''}" aria-label="Amount" autofocus></label>
     <div class="grid2">
-      <label class="field"><span id="tf-acc-l">Paid from</span><select id="tf-acc">${accOpts(t.accountId)}</select></label>
-      <label class="field" id="tf-to-w"><span>To account</span><select id="tf-to"><option value="">Choose an account</option>${accOpts(t.toAccountId)}</select></label>
+      <label class="field"><span id="tf-acc-l">Paid from</span><select id="tf-acc" data-acc-search>${accOpts(t.accountId)}</select></label>
+      <label class="field" id="tf-to-w"><span>To account</span><select id="tf-to" data-acc-search><option value="">Choose an account</option>${accOpts(t.toAccountId)}</select></label>
       <label class="field"><span>Date</span><input type="date" id="tf-date" value="${t.date}"></label>
     </div>
     <label class="field" id="tf-toamt-w" hidden><span id="tf-toamt-l">Amount received</span><input id="tf-toamt" inputmode="decimal" value="${t.toAmount ?? ''}"><small>These accounts use different currencies. Enter what arrived.</small></label>
@@ -2924,6 +3352,16 @@ const ACC_GROUPS = [
   ['Credit cards and short-term debts', a => isLiab(a) && acctMeta(a.type).cls === 'current' && a.type !== 'trust'],
   ['Loans and mortgages', a => isLiab(a) && acctMeta(a.type).cls === 'noncurrent'],
 ];
+const acctSearchText = a => normText([a.name, a.institution, acctMeta(a.type).label, acctMeta(a.type).short, a.currency, typeof curName === 'function' ? curName(a.currency) : '', a.note].filter(Boolean).join(' ')).trim();
+function filterAccounts(q) {
+  const k = normText(q).trim(), words = k ? k.split(' ') : [];
+  let n = 0;
+  document.querySelectorAll('.acc-q').forEach(el => { const ok = words.every(w => el.dataset.q.includes(w)); el.hidden = !ok; if (ok && k) n++; });
+  document.querySelectorAll('.acc-grp').forEach(g => { g.hidden = ![...g.querySelectorAll('.acc-q')].some(x => !x.hidden); });
+  const arch = document.querySelector('.acc-arch'); if (arch) { const any = [...arch.querySelectorAll('.acc-q')].some(x => !x.hidden); arch.hidden = !!k && !any; if (k && any) arch.open = true; }
+  const lab = document.getElementById('acct-q-n'); if (lab) lab.textContent = k ? (n ? plural(n, 'match', 'matches') : 'No accounts match') : '';
+}
+document.addEventListener('input', e => { if (e.target.id === 'acct-q') filterAccounts(e.target.value); });
 VIEWS.accounts = () => {
   const p = position(); const byId = new Map(p.rows.map(r => [r.a.id, r]));
   const active = S.accounts.filter(a => !a.archived), archived = S.accounts.filter(a => a.archived);
@@ -2933,11 +3371,12 @@ VIEWS.accounts = () => {
     const tot = sum(rows.map(r => owedOrHave(r.a, r.base)));
     const cs = rows.map(r => cardAvail(r.a, r.val) && { ...cardAvail(r.a, r.val), cur: r.a.currency }).filter(Boolean), noLim = rows.filter(r => r.a.type === 'credit_card' && !(Number(r.a.limit) > 0)).length;
     const cardLine = cs.length ? `<div class="card-avail"><span>${ic('wallet', 16)} Available to spend on your cards: <b>${money(sum(cs.map(c => toBase(c.avail, c.cur))))}</b> of ${money(sum(cs.map(c => toBase(c.limit, c.cur))))} in limits</span>${noLim ? `<span class="tiny faint">${plural(noLim, 'card has', 'cards have')} no limit entered yet</span>` : ''}</div>` : '';
-    return `<div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => accRow(r.a, r)).join('')}</div>`;
+    return `<div class="acc-grp"><div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => `<div class="acc-q" data-q="${esc(acctSearchText(r.a))}">${accRow(r.a, r)}</div>`).join('')}</div></div>`;
   }).join('');
   return `<div class="page-h"><div><h1>Accounts</h1><p class="muted">You own ${money(p.assets)} and owe ${money(p.liab)}. Net worth ${money(p.net)}.</p></div><button class="btn" data-act="add-account">${ic('plus', 18)}Add account</button></div>
+  ${S.accounts.length > 3 ? `<div class="acct-search"><span class="acct-search-i">${ic('search', 18)}</span><input type="search" id="acct-q" placeholder="Search accounts by name, bank, type or currency" autocomplete="off" aria-label="Search accounts"><span class="small faint" id="acct-q-n" aria-live="polite"></span></div>` : ''}
   ${active.length ? `<div class="panel">${groupHtml}</div>` : startPanel()}
-  ${archived.length ? `<details class="panel" style="margin-top:16px"><summary class="link">Archived accounts (${archived.length})</summary><div class="rows" style="margin-top:8px">${archived.map(a => accRow(a, byId.get(a.id) || { val: 0, base: 0 })).join('')}</div></details>` : ''}`;
+  ${archived.length ? `<details class="panel acc-arch" style="margin-top:16px"><summary class="link">Archived accounts (${archived.length})</summary><div class="rows" style="margin-top:8px">${archived.map(a => `<div class="acc-q" data-q="${esc(acctSearchText(a) + ' archived')}">${accRow(a, byId.get(a.id) || { val: 0, base: 0 })}</div>`).join('')}</div></details>` : ''}`;
 };
 function accountRunning(a) {
   const list = S.txns.filter(t => t.accountId === a.id || t.toAccountId === a.id).sort((x, y) => x.date.localeCompare(y.date) || (x.createdAt || 0) - (y.createdAt || 0));
@@ -3343,14 +3782,39 @@ VIEWS.import = () => {
   ${IMP.step < 4 ? `<div class="steps">${labels.map((l, i) => `<span class="${IMP.step === i + 1 ? 'on' : IMP.step > i + 1 ? 'done' : ''}">${i + 1}. ${l}</span>`).join('')}</div>` : ''}
   <div class="panel" id="imp">${impStep()}</div>${importHistory()}`;
 };
+function appMatchPanel(p) {
+  if (IMP.source !== 'app' || !p.accs) return '';
+  const t = p.tot, nIE = t.nInc + t.nExp, inShare = nIE ? t.nInc / nIE : 0, ov = IMP.over || { acc: {}, cat: {} };
+  const types = ['bank', 'savings', 'cash', 'mobile', 'credit_card', 'loan', 'payable', 'mortgage', 'investment', 'trust', 'receivable', 'property', 'vehicle', 'other_asset'];
+  const accRows = p.accs.map(a => {
+    const k = a.name.toLowerCase(), na = p.newAccs.find(x => x.id === a.id), isNew = !!na, o = ov.acc[k] || {};
+    return `<tr><td><b>${esc(a.name)}</b><div class="tiny faint">${plural(a.n, 'row')}</div></td>
+      <td><select data-ovacc="${esc(k)}"><option value="new" ${isNew ? 'selected' : ''}>Create a new account</option>${S.accounts.filter(x => !x.archived).map(x => `<option value="${x.id}" ${!isNew && x.id === a.id ? 'selected' : ''}>${esc(x.name)} (${x.currency})</option>`).join('')}</select></td>
+      <td>${isNew ? `<select data-ovtype="${esc(k)}">${types.map(ty => `<option value="${ty}" ${na.type === ty ? 'selected' : ''}>${esc(acctMeta(ty).label || acctMeta(ty).short)}</option>`).join('')}</select>` : '<span class="small faint">Already in Sika</span>'}</td>
+      <td>${isNew ? `<input data-ovbal="${esc(k)}" inputmode="decimal" placeholder="${isLiab({ type: na.type }) ? 'Amount owed' : 'Optional'}" value="${esc(o.bal ?? '')}">` : ''}</td></tr>`;
+  }).join('');
+  const newCatIds = new Set(p.newCats.map(c => c.id));
+  const catRows = p.cats.slice().sort((a, b) => b.n - a.n).map(c => {
+    const kind = c.dir === 'income' ? 'income' : 'expense', isNew = newCatIds.has(c.id), nc = p.newCats.find(x => x.id === c.id);
+    const opts = S.categories.filter(x => !x.archived && x.kind === kind).map(x => `<option value="${x.id}" ${!isNew && x.id === c.id ? 'selected' : ''}>${x.icon || ''} ${esc(x.name)}</option>`).join('');
+    return `<tr><td>${esc(c.name)}<div class="tiny faint">${plural(c.n, 'row')} · ${kind === 'income' ? 'money in' : 'spending'}</div></td><td><select data-ovcat="${esc(c.name.toLowerCase())}"><option value="new" ${isNew ? 'selected' : ''}>New line: ${esc(nc ? (nc.icon + ' ' + nc.name) : cleanCatName(c.name))}</option>${opts}</select></td></tr>`;
+  }).join('');
+  return `<section class="panel imp-match">
+    <div class="imp-tot"><span>Money in <b class="pos">${money(t.inc)}</b> <span class="faint">${t.nInc}</span></span><span>Spending <b>${money(t.exp)}</b> <span class="faint">${t.nExp}</span></span><span>Transfers <b>${money(t.xfer)}</b> <span class="faint">${t.nXfer}</span></span>${p.openings ? `<span>Starting balances <b>${p.openings}</b></span>` : ''}</div>
+    ${inShare > 0.6 && nIE >= 20 ? `<div class="notice warn small">${ic('flag', 18)}<span><b>Most rows read as money in.</b> That’s unusual for personal records. If your spending is showing as income, flip it.</span><button class="btn sm" data-act="im-flip" style="margin-left:auto">Flip money in and out</button></div>` : `<p class="tiny faint" style="margin:6px 0 0">Do these totals look like your records? If spending shows as money in, <a href="#" data-act="im-flip">flip money in and out</a>.</p>`}
+    <h4 style="margin:16px 0 4px">Accounts in this file</h4><p class="small muted" style="margin:0 0 8px">Match each one to an account you already have, or create it with the right type. For new accounts, add today’s balance and Sika works out where each one started.</p>
+    <div class="tablewrap"><table class="mini imp-acc"><thead><tr><th>In your file</th><th>In Sika</th><th>Type</th><th>Balance today</th></tr></thead><tbody>${accRows}</tbody></table></div>
+    ${p.cats.length ? `<details ${p.cats.length <= 12 ? 'open' : ''} style="margin-top:14px"><summary><b>Categories in this file</b> <span class="faint small">${p.cats.length}, of which ${p.newCats.length} new</span></summary><p class="small muted" style="margin:8px 0">Sika matched these to your lines where it could. Change any match, or keep it as a new line.</p><div class="tablewrap"><table class="mini imp-cat"><thead><tr><th>In your file</th><th>In Sika</th></tr></thead><tbody>${catRows}</tbody></table></div></details>` : ''}
+  </section>`;
+}
 function impStep() {
   if (IMP.step === 1) {
     const accs = S.accounts.filter(a => !a.archived && !['property', 'vehicle', 'other_asset', 'receivable'].includes(a.type));
     return `<div class="stack">
       <div class="seg" id="im-src" role="group" aria-label="What are you importing?"><button type="button" data-v="statement" class="${IMP.source === 'statement' ? 'on' : ''}">Bank or card statement</button><button type="button" data-v="app" class="${IMP.source === 'app' ? 'on' : ''}">From another money app</button></div>
-      <p class="small muted">${IMP.source === 'statement' ? 'Download your transactions from your bank’s website or app as CSV, Excel, OFX or QFX. Duplicates and entries you already typed in are matched and skipped.' : 'In your old app, look for Export or Backup and save your transactions as CSV or Excel. Sika matches its accounts and categories to yours and creates any that are missing.'}</p>
-      <label class="field"><span>${IMP.source === 'statement' ? 'Which account is this statement for?' : 'Account for rows that don’t name one (optional)'}</span><select id="im-acc"><option value="">${IMP.source === 'statement' ? 'Choose an account' : 'Let the file decide'}</option>${accs.map(a => `<option value="${a.id}" ${a.id === IMP.accountId ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('')}<option value="__new">Add a new account</option></select></label>
-      <label class="drop" id="im-drop"><input type="file" id="im-file" accept=".csv,.txt,.xlsx,.xls,.xlsm,.ods,.ofx,.qfx,.qbo"><span style="display:grid;place-items:center;gap:6px;color:var(--ink2)">${ic('upload', 28)}<b style="color:var(--ink)">Choose a file or drop it here</b><span class="small">CSV, Excel, OFX or QFX</span></span></label>
+      <p class="small muted">${IMP.source === 'statement' ? 'Download your statement from your bank or mobile money app as PDF, CSV, Excel, OFX or QFX. Duplicates and entries you already typed in are matched and skipped.' : 'In your old app, look for Export or Backup and save your transactions as CSV or Excel. Sika matches its accounts and categories to yours and creates any that are missing.'}</p>
+      <label class="field"><span>${IMP.source === 'statement' ? 'Which account is this statement for?' : 'Account for rows that don’t name one (optional)'}</span><select id="im-acc" data-acc-search><option value="">${IMP.source === 'statement' ? 'Choose an account' : 'Let the file decide'}</option>${accs.map(a => `<option value="${a.id}" ${a.id === IMP.accountId ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('')}<option value="__new">Add a new account</option></select></label>
+      <label class="drop" id="im-drop"><input type="file" id="im-file" accept=".csv,.txt,.xlsx,.xls,.xlsm,.ods,.pdf,.ofx,.qfx,.qbo,.qif"><span style="display:grid;place-items:center;gap:6px;color:var(--ink2)">${ic('upload', 28)}<b style="color:var(--ink)">Choose a file or drop it here</b><span class="small">CSV, Excel, PDF, OFX, QFX or QIF</span></span></label>
       <p class="err" id="im-err"></p>
     </div>`;
   }
@@ -3359,6 +3823,9 @@ function impStep() {
     const sample = i => { const v = t.rows.find(r => r[i] !== '' && r[i] != null); return v ? String(v[i]).slice(0, 24) : ''; };
     const colSel = (id, val, label, optional = true) => `<label class="field"><span>${label}</span><select data-map="${id}">${optional ? `<option value="-1">Not in this file</option>` : ''}${t.headers.map((h, i) => `<option value="${i}" ${i === val ? 'selected' : ''}>${esc(h)}${sample(i) ? ' (' + esc(sample(i)) + ')' : ''}</option>`).join('')}</select></label>`;
     return `<div class="stack">
+      ${IMP.profile ? `<div class="notice info small">${ic('check', 18)}<span><b>Recognised: an export from ${esc(profileOf(IMP.profile).name)}.</b> Sika has matched the columns and knows how this app writes money in, money out, transfers and starting balances. Check the preview, then continue.</span></div>` : ''}
+      ${o.signFrom ? `<div class="notice info small">${ic('check', 18)}<span>Every amount in this statement is positive, so Sika works out money in and out from the <b>balance</b> column.${IMP.map.fee >= 0 || IMP.map.levy >= 0 ? ' Fees and levies become their own lines under <b>MoMo and transfer fees</b> and <b>Other taxes and levies</b>, so your balance adds up.' : ''}</span></div>` : (IMP.map.fee >= 0 || IMP.map.levy >= 0) ? `<div class="notice info small">${ic('check', 18)}<span>Fees and levies in this statement become their own lines, so your balance adds up.</span></div>` : ''}
+      ${o.mode === 'bycat' ? `<div class="notice small">${ic('flag', 18)}<span>Every amount in this file is positive, so Sika uses each row’s category to tell money in from money out. You can change any category on the next step.</span></div>` : ''}
       <p>Found ${plural(t.rows.length, 'row')} in <b>${esc(IMP.file)}</b>. Check that each item points at the right column.</p>
       <div class="seg" id="im-mode" role="group" aria-label="Amount style">${[['single', 'One amount column'], ['split', 'Money in and out columns'], ['type', 'Amount plus a type column']].map(([v, l]) => `<button type="button" data-v="${v}" class="${o.mode === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="grid3">
@@ -3395,6 +3862,7 @@ function impStep() {
         ${c.dup ? `<div class="ratio"><span class="small muted">Possible duplicates</span><b class="warn">${c.dup}</b></div>` : ''}
         ${c.merged ? `<div class="ratio"><span class="small muted">Transfer pairs joined</span><b>${c.merged}</b></div>` : ''}
       </div>
+      ${appMatchPanel(p)}
       ${other ? `<div class="notice small">${ic('flag', 18)}<span><b>Is this the right account?</b> ${p.elsewhere.n} of the ${p.elsewhere.of} lines in this file are already recorded on <b>${esc(other.name)}</b>, with the same amounts and dates. You chose <b>${esc(target ? target.name : 'another account')}</b>.</span><button class="btn sm" data-act="im-switch" data-id="${other.id}" style="margin-left:auto">Use ${esc(other.name)}</button></div>` : ''}
       ${c.dup ? `<div class="notice small">${ic('copy', 18)}<span><b>${plural(c.dup, 'line looks', 'lines look')} like ${c.dup === 1 ? 'an entry' : 'entries'} you added by hand</b> on a different date, with the same account and amount. ${c.dup === 1 ? 'It’s' : 'They’re'} skipped unless you tick <b>Import anyway</b>. Point at the box to see which entry.</span></div>` : ''}
       <div class="hstack" style="justify-content:flex-end"><button class="btn ghost" data-act="im-back">Back</button><button class="btn" data-act="im-commit" ${n ? '' : 'disabled'}>${n ? `Import ${plural(n, 'transaction')}` : 'Nothing new to import'}</button></div>
@@ -3414,6 +3882,20 @@ function importHistory() {
   if (!S.imports.length) return '';
   return `<section class="panel" style="margin-top:18px"><div class="panel-h"><h3>Past imports</h3></div><div class="rows">${S.imports.slice().sort((a, b) => b.at - a.at).slice(0, 20).map(im => { const A = ACC.get(im.accountId); const live = S.txns.filter(t => t.importId === im.id).length; return `<div class="row" style="cursor:default"><span class="bub" style="--c:#3B5BDB">${ic('file', 18)}</span><span class="row-m"><span class="row-t">${esc(im.file)}</span><span class="row-s">${fmtWhen(im.at)}${A ? ', ' + esc(A.name) : ''}, ${plural(live, 'transaction')} still in your records</span></span>${live ? `<button class="btn sm ghost" data-act="im-undo" data-id="${im.id}">Undo</button>` : ''}</div>`; }).join('')}</div></section>`;
 }
+function replanImport() {
+  const items = normalizeRows(IMP.table, IMP.map, IMP.opts);
+  if (IMP.opts.flip) items.forEach(x => { x.amount = -x.amount; });
+  IMP.plan = planImport(items, { accountId: IMP.accountId, source: IMP.source, currency: IMP.ctxCurrency, over: IMP.over });
+  renderView();
+}
+document.addEventListener('change', e => {
+  const el = e.target; if (!el.closest || !el.closest('.imp-match')) return;
+  const ov = IMP.over = IMP.over || { acc: {}, cat: {} };
+  if (el.dataset.ovacc) { const k = el.dataset.ovacc; ov.acc[k] = { ...(ov.acc[k] || {}), to: el.value }; replanImport(); }
+  else if (el.dataset.ovtype) { const k = el.dataset.ovtype; ov.acc[k] = { ...(ov.acc[k] || {}), to: 'new', type: el.value }; replanImport(); }
+  else if (el.dataset.ovcat) { ov.cat[el.dataset.ovcat] = el.value; replanImport(); }
+  else if (el.dataset.ovbal) { const k = el.dataset.ovbal; ov.acc[k] = { ...(ov.acc[k] || {}), bal: el.value }; }
+});
 function bindImport() {
   const box = $('#imp'); if (!box) return;
   if (IMP.step === 1) {
@@ -3424,20 +3906,34 @@ function bindImport() {
     const take = async file => {
       const err = $('#im-err'); err.textContent = '';
       if (!file) return;
-      if (IMP.source === 'statement' && !IMP.accountId) { err.textContent = 'Choose the account this statement belongs to first.'; fileIn.value = ''; return; }
       const done = busy('Reading your file…');
       try {
         const t = await readFile(file);
         if (!t.rows.length) throw new Error('This file has no transactions that Sika can read.');
         const saved = (S.settings.importProfiles || {})[sigOf(t)];
-        const det = detectMap(t);
-        IMP.table = t; IMP.file = file.name;
-        IMP.map = saved ? { ...det.map, ...saved.map } : det.map;
+        const det = detectMap(t), prof = detectProfile(t);
+        if (prof && !prof.statement && IMP.source !== 'app') { IMP.source = 'app'; IMP.accountId = null; toast(`This is an export from ${prof.name}, so Sika will read it as a move from another app.`, 'ok', 5000); }
+        if (IMP.source === 'statement' && !IMP.accountId) throw new Error('Choose the account this statement belongs to first.');
+        IMP.table = t; IMP.file = file.name; IMP.profile = prof ? prof.id : null; IMP.over = { acc: {}, cat: {} };
+        IMP.map = prof ? { ...det.map, ...Object.fromEntries(Object.entries(prof.map).filter(([, v]) => v >= 0)) } : saved ? { ...det.map, ...saved.map } : det.map;
         const dateVals = IMP.map.date >= 0 ? t.rows.slice(0, 300).map(r => r[IMP.map.date]) : [];
         const A = ACC.get(IMP.accountId);
         let spend = 'negative';
         if (det.mode === 'single' && IMP.map.amount >= 0 && A && isLiab(A)) { const v = t.rows.map(r => parseAmount(r[IMP.map.amount])).filter(x => !isNaN(x) && x !== 0); if (v.length && v.filter(x => x > 0).length / v.length > 0.6) spend = 'positive'; }
-        IMP.opts = saved ? { ...saved.opts } : { mode: det.mode, order: detectOrder(dateVals, S.settings.dateOrder || 'MDY'), spend };
+        const dayFirst = ['GHS', 'NGN', 'KES', 'UGX', 'TZS', 'RWF', 'ZAR', 'XOF', 'XAF', 'GBP', 'EUR', 'INR', 'ZMW', 'ETB', 'EGP', 'MAD'].includes((A && A.currency) || base()) ? 'DMY' : null;
+        IMP.opts = prof ? { mode: prof.mode, order: detectOrder(dateVals, dayFirst || S.settings.dateOrder || 'MDY'), spend: 'negative', profile: prof.id } : saved ? { ...saved.opts, profile: null } : { mode: det.mode, order: detectOrder(dateVals, dayFirst || S.settings.dateOrder || 'MDY'), spend };
+        if (prof && prof.signFrom) IMP.opts.signFrom = prof.signFrom;
+        // Every amount positive and a balance column beside it: money in or out comes from the balance
+        if (!IMP.opts.signFrom && IMP.opts.mode === 'single' && IMP.map.amount >= 0) {
+          const v = t.rows.map(r => parseAmount(r[IMP.map.amount])).filter(x => !isNaN(x) && x !== 0);
+          if (v.length && v.every(x => x > 0)) { if (IMP.map.balBefore >= 0 && IMP.map.balAfter >= 0) IMP.opts.signFrom = 'balpair'; else if (IMP.map.bal >= 0) IMP.opts.signFrom = 'running'; }
+        }
+        // Which way round does this app write spending? Decide from the rows, never assume
+        if (IMP.source === 'app' && IMP.opts.mode === 'single' && !IMP.opts.signFrom) {
+          const pre = normalizeRows(t, IMP.map, { ...IMP.opts, spend: 'negative' });
+          if (pre.length && IMP.map.category >= 0 && pre.every(x => x.amount >= 0)) IMP.opts.mode = 'bycat';
+          else if (inferSpendPositive(pre)) IMP.opts.spend = 'positive';
+        }
         IMP.ctxCurrency = t.currency;
         IMP.step = 2; renderView();
       } catch (e) { err.textContent = e.message || 'Sika couldn’t read this file.'; }
@@ -3485,13 +3981,20 @@ const IMPORT_ACTS = {
     IMP.plan = planImport(items, { accountId: IMP.accountId, source: IMP.source, currency: IMP.ctxCurrency });
     toast(`Now importing into ${ACC.get(IMP.accountId).name}`); renderView();
   },
+  'im-flip': () => {
+    if (IMP.opts.mode === 'single') IMP.opts.spend = IMP.opts.spend === 'positive' ? 'negative' : 'positive';
+    else if (IMP.opts.mode === 'type' || IMP.opts.mode === 'bycat') IMP.opts.flip = !IMP.opts.flip;
+    else IMP.opts.flip = !IMP.opts.flip;
+    replanImport(); toast('Money in and out flipped');
+  },
   'im-plan': () => {
     const err = $('#im-err');
     const items = normalizeRows(IMP.table, IMP.map, IMP.opts);
     if (!items.length) { err.textContent = 'No rows can be read yet. Check the date and amount columns.'; return; }
     if (IMP.source === 'statement' && !IMP.accountId) { err.textContent = 'Go back and choose the account for this statement.'; return; }
     if (!IMP.accountId && IMP.map.account < 0) { err.textContent = 'This file has no account column. Go back and choose an account.'; return; }
-    IMP.plan = planImport(items, { accountId: IMP.accountId, source: IMP.source, currency: IMP.ctxCurrency });
+    if (IMP.opts.flip) items.forEach(x => { x.amount = -x.amount; });
+    IMP.plan = planImport(items, { accountId: IMP.accountId, source: IMP.source, currency: IMP.ctxCurrency, over: IMP.over });
     IMP.step = 3; renderView();
   },
   'im-commit': async el => {
@@ -3503,6 +4006,14 @@ const IMPORT_ACTS = {
       const keys = Object.keys(profiles); if (keys.length > 30) delete profiles[keys[0]];
       await save('settings', { ...S.settings, importProfiles: profiles, onboarded: true });
       for (const r of IMP.plan.rows) if (r.status === 'dup') r.status = r.keep ? (r.txn.status === 'posted' ? 'post' : 'review') : 'match';
+      // Balance today for new accounts: work out where each one started, so today's balance comes out right
+      for (const a of IMP.plan.newAccs) {
+        const o = ((IMP.over || {}).acc || {})[(a.fileName || a.name).toLowerCase()]; const bal = o && o.bal !== '' && o.bal != null ? parseAmount(o.bal) : NaN; if (isNaN(bal)) continue;
+        let net = 0, first = null;
+        for (const r of IMP.plan.rows) { if (!r.txn || (r.status !== 'post' && r.status !== 'review')) continue; for (const [id, d] of effects(r.txn)) if (id === a.id) { net += d; first = !first || r.txn.date < first ? r.txn.date : first; } }
+        const want = isLiab(a) ? -bal : bal, start = want - net - (isLiab(a) ? -(Number(a.opening) || 0) : (Number(a.opening) || 0)) + (isLiab(a) ? -(Number(a.opening) || 0) : (Number(a.opening) || 0));
+        a.opening = round2(isLiab(a) ? -start : start); a.openedOn = first ? addDays(first, -1) : today();
+      }
     IMP.result = await commitImport(IMP.plan, { file: IMP.file, source: IMP.source, accountId: IMP.accountId });
       IMP.step = 4; renderView();
       toast('Import complete');
@@ -3956,7 +4467,7 @@ function projForm(pr, opts = {}) {
     <div class="field"><span>Where its money comes from</span><small>Money in from these lines counts while the project runs. Leave them all unticked if the project has no income.</small><div class="biz-picks lp lp-in">${incs.map(c => pick('inc', c.id, pr.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
     <div class="field"><span>What it spends on</span><small>Spending on these lines counts while the project runs. For costs that are only partly for the project, such as some groceries for an event, leave the line unticked and add those transactions to the project instead.</small><div class="biz-picks lp">${exps.map(c => pick('cost', c.id, pr.costCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
     ${addLineBox('pj')}
-    ${accs.length ? `<div class="field"><span>Accounts used only for this project (optional)</span><small>Everything in these accounts counts while the project runs. Money moved in from your other accounts shows as what you put in.</small><div class="biz-picks wide">${accs.map(a => pick('acc', a.id, pr.accounts.includes(a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`)).join('')}</div></div>` : ''}
+    ${accs.length ? `<div class="field"><span>Accounts used only for this project (optional)</span><small>Everything in these accounts counts while the project runs. Money moved in from your other accounts shows as what you put in.</small>${accs.length > 8 ? '<input type="search" class="list-filter" data-for="pj-acc-list" placeholder="Search accounts">' : ''}<div class="biz-picks wide" id="pj-acc-list">${accs.map(a => pick('acc', a.id, pr.accounts.includes(a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`)).join('')}</div></div>` : ''}
     <label class="field"><span>Note (optional)</span><input id="pj-note" value="${esc(pr.note || '')}" placeholder="For example: contractor, address or goal"></label>
     <p class="err" id="pj-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add project' : 'Save changes'}</button></div>`, {
@@ -4043,10 +4554,10 @@ function bulkProject() {
    Plain-language documents shown in Sika. Members accept the Terms and Privacy Notice at sign-up (recorded with the
    version and date on their account); members accept the Accountant Help Terms each time they share records; accountants
    accept the Confidentiality Agreement when they join and confirm it each time they open a member's records. */
-const LEGAL_VERSION = '2026-12-21';
+const LEGAL_VERSION = '2026-12-22';
 const LEGAL = {
   terms: { title: 'Terms of Use', body: `
-<p><b>Effective December 21, 2026.</b> These terms are an agreement between you and Sika, the personal finance service at sikafinanceapp.github.io. By creating an account or using Sika, you agree to them.</p>
+<p><b>Effective December 22, 2026.</b> These terms are an agreement between you and Sika, the personal finance service at sikafinanceapp.github.io. By creating an account or using Sika, you agree to them.</p>
 <h4>1. What Sika is</h4><p>Sika helps you record and understand your own money: accounts, income, spending, budgets, businesses, projects and reports. Sika is free for members. Sika is a record-keeping tool. It is not a bank, does not hold or move money, and does not give financial, tax, legal or investment advice. Decisions you make using Sika are your own.</p>
 <h4>2. Who can use Sika</h4><p>You must have reached the minimum age required in the country where you live to use online services like Sika on your own and to accept these terms. If you are below that age, you may not create an account. You must give a real email address you control.</p>
 <h4>3. Your account and your password</h4><p>Your records are encrypted on your own device with a key protected by your password. Sika cannot see your password or read your records, so <b>Sika cannot recover them if you lose both your password and your recovery key</b>. Keep your recovery key safe and private. You are responsible for activity under your account, for keeping your password secret, and for the accuracy of what you record.</p>
@@ -4057,9 +4568,11 @@ const LEGAL = {
 <h4>8. Availability and changes</h4><p>Sika is provided “as is”. We work hard to keep it running and accurate but cannot promise it will always be available or error-free, so keep your own backups. Sika may change features. If these terms change, you will be asked to accept the new version before continuing.</p>
 <h4>9. Liability</h4><p>To the extent the law allows, Sika is not liable for indirect losses, lost data you did not back up, or decisions made using Sika. Nothing in these terms removes rights you have under consumer law in your country that cannot be removed.</p>
 <h4>10. Law</h4><p>These terms are governed by the laws of the Province of Ontario and the federal laws of Canada that apply there, except where the law of your country gives you rights that cannot be waived.</p>
-<h4>11. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
+<h4>11. If something goes wrong</h4><p>Please contact Sika first at sika.finance.app@gmail.com and tell us what happened. We will try to resolve it with you within 30 days. If we can’t, you may take the matter to the courts or consumer bodies available to you, including those where you live when your local law allows it.</p>
+<h4>12. Where you live</h4><ul><li><b>Canada:</b> these terms are governed by the laws of Ontario and the federal laws of Canada. Your rights under Canadian consumer and privacy law, including PIPEDA, still apply.</li><li><b>Ghana:</b> your rights under Ghana’s consumer protection laws and the Data Protection Act, 2012 (Act 843) still apply.</li><li><b>United Kingdom:</b> you keep the protections of UK consumer law, such as the Consumer Rights Act 2015, and UK data protection law. You can bring a claim in the courts of the part of the UK where you live.</li><li><b>European Union:</b> you keep the protections of the consumer and data protection laws of the country where you live, and can bring a claim in its courts.</li><li><b>Anywhere else:</b> nothing in these terms takes away rights that the law where you live says cannot be taken away.</li></ul>
+<h4>13. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
   privacy: { title: 'Privacy Notice', body: `
-<p><b>Effective December 21, 2026.</b> This notice explains what Sika knows about you, and what it cannot know.</p>
+<p><b>Effective December 22, 2026.</b> This notice explains what Sika knows about you, and what it cannot know.</p>
 <h4>1. Encrypted on your device</h4><p>Your financial records (accounts, transactions, budgets, notes and settings) are encrypted on your device before they are saved. Sika’s database stores only scrambled text. Without your password or recovery key, nobody can read your records: not Sika, not its administrator, not the database provider.</p>
 <h4>2. What Sika does store</h4><ul><li><b>Your email address</b>, to sign you in and send messages you need, such as password resets and help-request notices.</li><li><b>Account facts</b>: when you joined, when you last used Sika, the version of these documents you accepted, and whether you are an administrator or accountant.</li><li><b>Basic usage counts</b>: for example how many records and imports an account has, the kind of device, and the rough region from your device’s time zone. These help keep Sika running. They never include amounts or what you spent on.</li><li><b>Demo visits</b>: the public demo counts anonymous visits (a random number kept in the visitor’s browser, the rough region, the device type, where the link was opened from and which demo pages were viewed). No names, emails, IP addresses or amounts.</li></ul>
 <h4>3. Help from an accountant</h4><p>When you ask an accountant for help, Sika makes an encrypted copy of the records you choose, either all of them or part, that only that accountant can open, for 14 days. Account names, business names and project names are partly hidden, and your name and email are never shown. The accountant sees you only as an anonymous member number. Sika’s system keeps a private link between that number and your account so the administrator can check which accountant handled which request if there is ever a complaint. Messages are encrypted for you and your accountant only. You can withdraw at any time, which deletes the copy and the messages.</p>
@@ -4068,7 +4581,8 @@ const LEGAL = {
 <h4>6. Who processes data for Sika</h4><p>Sika uses Supabase (database and sign-in), GitHub Pages (website hosting) and Google’s Gmail service (email). They process the limited information above on Sika’s behalf. Exchange rates are fetched from a public rates service without any personal information.</p>
 <h4>7. How long data is kept</h4><p>Your data stays until you delete your account. Deleting your account removes your records, keys and profile. Help-request copies are deleted when you withdraw them and stop working after 14 days.</p>
 <h4>8. Your rights</h4><p>You can see and export your records at any time, correct them, and delete your account. You can also contact Sika about your personal information. Depending on where you live, you may have extra rights under local privacy laws, such as Canada’s PIPEDA or Ghana’s Data Protection Act; Sika respects them.</p>
-<h4>9. Contact</h4><p>Privacy questions: sika.finance.app@gmail.com.</p>` },
+<h4>9. Contact</h4><p>Privacy questions: sika.finance.app@gmail.com. We aim to reply within 30 days.</p>
+<h4>10. Making a complaint</h4><p>If you are not happy with how Sika handled your personal information, please tell us first. You can also complain to the privacy regulator where you live:</p><ul><li><b>Canada:</b> the Office of the Privacy Commissioner of Canada.</li><li><b>Ghana:</b> the Data Protection Commission.</li><li><b>United Kingdom:</b> the Information Commissioner’s Office (ICO).</li><li><b>European Union:</b> the data protection authority in your country.</li></ul>` },
   help: { title: 'Accountant Help Terms', body: `
 <p>These terms apply each time you share records with an accountant through Sika. You accept them before sending a request.</p>
 <h4>What is shared</h4><ul><li>An <b>encrypted copy</b> of the records you choose: <b>all of them</b>, or <b>part</b> (the accounts and dates you pick).</li><li>Balances, transactions, categories and amounts are shown so the accountant can help.</li><li><b>Account, business and project names are partly hidden</b>, like a card number. Your name and email are <b>never</b> shown. The accountant sees you as an anonymous member number.</li></ul>
@@ -4279,7 +4793,7 @@ async function newHelpRequest(prefill = {}) {
       <label class="check"><input type="radio" name="hn-scope" value="full" checked> <span><b>All my records</b></span></label>
       <label class="check"><input type="radio" name="hn-scope" value="part"> <span><b>Only part</b>: the accounts and dates I choose</span></label>
       <div id="hn-part" hidden style="margin:8px 0 0 26px">
-        <div class="biz-picks">${accs.map(a => `<label class="biz-pick"><input type="checkbox" data-hacc="${a.id}"><span>${acctMeta(a.type).icon} ${esc(a.name)}</span></label>`).join('')}</div>
+        ${accs.length > 8 ? '<input type="search" class="list-filter" data-for="hn-acc-list" placeholder="Search accounts">' : ''}<div class="biz-picks" id="hn-acc-list">${accs.map(a => `<label class="biz-pick"><input type="checkbox" data-hacc="${a.id}"><span>${acctMeta(a.type).icon} ${esc(a.name)}</span></label>`).join('')}</div>
         <div class="grid2" style="margin-top:10px"><label class="field"><span>From (optional)</span><input type="date" id="hn-from"></label><label class="field"><span>To (optional)</span><input type="date" id="hn-to"></label></div>
       </div>
       <small>Account, business and project names are partly hidden, like a card number. Balances and transactions are shown so they can help.</small></div>
