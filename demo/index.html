@@ -14,7 +14,7 @@
 <title>Sika · Your money, clearly</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Try Sika before it launches on December 28">
-<meta property="og:description" content="Every dollar, cedi and euro in one clear picture. Track income and spending, see your cash position and net worth. Private and encrypted.">
+<meta property="og:description" content="Every account, every currency, one clear picture. Track income and spending, see your cash position and net worth. Private and encrypted.">
 <meta property="og:image" content="https://sikafinanceapp.com/demo/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
@@ -318,7 +318,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 
 /* Tables (reports) */
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.ledger{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+.ledger{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}.ledger.mw420{min-width:420px}
 .ledger th{font-size:12.5px;font-weight:650;color:var(--ink3);text-align:right;padding:8px 10px;border-bottom:1px solid var(--hair)}
 .ledger th:first-child{text-align:left}
 .ledger td{padding:8px 10px;border-bottom:1px solid var(--hair2);text-align:right;white-space:nowrap}
@@ -441,6 +441,16 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .acct-search-i{color:var(--faint,#8A8DA3);display:flex}
 .sel-search{width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid var(--hair,#E6E1D4);border-radius:10px;font-size:16px;background:var(--card,#fff)}
 .list-filter{width:100%;margin:0 0 8px;padding:8px 10px;border:1px solid var(--hair,#E6E1D4);border-radius:10px;font-size:16px}
+.adm-growth{flex-wrap:wrap;gap:10px}
+.seg button{white-space:nowrap}
+.st-s{display:none}.steps i{font-style:normal}
+.combo{position:relative}
+.combo-in{width:100%;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,var(--ink3) 50%),linear-gradient(135deg,var(--ink3) 50%,transparent 50%);background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:264px;overflow:auto;background:var(--paper);border:1px solid var(--hair);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:4px}
+.combo-list button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.combo-list button.on,.combo-list button:hover{background:var(--hair2)}
+.combo-hidden{display:none!important}
+.install-card .install-steps{margin:0 0 4px 18px;line-height:1.7}
 .or-line{display:flex;align-items:center;gap:10px;color:var(--faint,#8A8DA3);font-size:13px;margin:14px 0 4px}
 .or-line:before,.or-line:after{content:'';flex:1;border-top:1px solid var(--hair,#E6E1D4)}
 .vh-user{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;overflow:hidden}
@@ -591,6 +601,21 @@ body.printing a{text-decoration:none!important;color:inherit!important}
   .grid3{grid-template-columns:1fr 1fr}
 }
 @media (max-width:520px){.grid2,.grid3{grid-template-columns:1fr}.health{flex-direction:column;align-items:stretch}.ring{align-self:center}}
+@media (max-width:600px){
+  .adm-growth .seg{flex:1 1 100%;max-width:none!important}
+  .adm-growth .seg button{font-size:13px;padding-left:6px;padding-right:6px}
+  .ratio-strip>.ratio:last-child:nth-child(odd){grid-column:1/-1}
+  .st-l{display:none}.st-s{display:inline}.steps{flex-wrap:nowrap}.steps span{padding:6px 10px}
+  .ctl-row .field{flex:1 1 140px;min-width:0}.ctl-row input,.ctl-row select{width:100%;min-width:0}
+  .ledger,.ledger[class*=' mw']{min-width:0;font-size:13.5px}
+  .ledger td,.ledger th{padding-left:6px;padding-right:6px}
+  .ledger td:first-child,.ledger td[colspan]{white-space:normal!important;overflow-wrap:anywhere}
+  .ledger td:not(:first-child){white-space:nowrap}
+  .ledger:has(thead th:nth-child(5)){min-width:560px}
+  .ledger:has(thead th:nth-child(5)) td:first-child,.ledger:has(thead th:nth-child(5)) th:first-child{position:sticky;left:0;background:var(--paper);z-index:1}
+  .ledger.fp th:nth-child(3),.ledger.fp th:nth-child(4),.ledger.fp td:nth-child(3),.ledger.fp td:nth-child(4){display:none}
+  .ledger.fp tr.acc td[data-sub]::after,.ledger.fp tr.tot td[data-sub]::after{content:attr(data-sub);display:block;font-size:11.5px;font-weight:500;color:var(--ink3);margin-top:2px;white-space:normal;max-width:170px;margin-left:auto}
+}
 </style>
 </head>
 <body>
@@ -610,26 +635,51 @@ const CONFIG = {
   APP_NAME: 'Sika',
   TEASER: 'Sika opens on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
 const BOOT = { hash: location.hash || '', search: location.search || '' };
+// Installing Sika as an app: Chrome offers a one-tap install; on iPhone we show Safari's steps
+let INSTALL_EVT = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if (location.hash === '#settings') renderView(); });
+window.addEventListener('appinstalled', () => { INSTALL_EVT = null; if (location.hash === '#settings') renderView(); });
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installCard() {
+  let later = false; try { later = localStorage.getItem('sika-install-later') === '1'; } catch {}
+  if (isStandalone() || later) return '';
+  const body = INSTALL_EVT ? `<button class="btn" data-act="install-app">${ic('download', 18)}Install Sika</button>`
+    : isIOS() ? `<ol class="install-steps small"><li>In Safari, tap <b>More (•••)</b>, then <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Check <b>Open as Web App</b> is on.</li><li>Tap <b>Add</b>.</li></ol>`
+    : `<ol class="install-steps small"><li>In Chrome, tap the <b>three dots (⋮)</b> at the top right.</li><li>Tap <b>Install and create shortcut</b> (on some phones, <b>Add to Home screen</b>).</li><li>Choose <b>Install page as app</b>.</li></ol>`;
+  return `<section class="panel s12 install-card"><h3>Add Sika to your Home Screen</h3><p class="small muted" style="margin:4px 0 12px">Open Sika from its own gold icon, full screen like an app.</p>${body}
+    <p class="tiny faint" style="margin:12px 0 10px">The first time you open Sika from the icon, sign in once. Then set up Face ID or fingerprint again in Security.</p><button class="btn ghost sm" data-act="install-later">Not now</button></section>`;
+}
 // A search field above any long account menu: typing narrows the list and picks the first match
 function addSelectSearch(sel) {
   const real = [...sel.options].filter(o => o.value);
   if (sel.dataset.srch || real.length <= 8) return;
-  sel.dataset.srch = '1'; const all = sel.innerHTML;
-  const inp = document.createElement('input'); inp.type = 'search'; inp.className = 'sel-search'; inp.placeholder = 'Search accounts'; inp.setAttribute('aria-label', 'Search accounts');
-  sel.parentNode.insertBefore(inp, sel);
-  inp.addEventListener('input', () => {
-    const words = normText(inp.value).trim().split(' ').filter(Boolean), keep = sel.value;
-    if (!words.length) { sel.innerHTML = all; sel.value = keep; return; }
-    const box = document.createElement('select'); box.innerHTML = all;
-    const hits = [...box.options].filter(o => !o.value || words.every(w => normText(o.textContent).includes(w)));
-    sel.innerHTML = ''; hits.forEach(o => sel.appendChild(o));
-    const first = hits.find(o => o.value); if (first && first.value !== keep) { sel.value = first.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-  });
+  sel.dataset.srch = '1';
+  const box = document.createElement('div'); box.className = 'combo';
+  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'combo-in'; inp.autocomplete = 'off'; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-label', 'Search accounts');
+  const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
+  sel.parentNode.insertBefore(box, sel); box.append(inp, list); sel.classList.add('combo-hidden');
+  const label = () => { const o = sel.options[sel.selectedIndex]; inp.value = o && o.value ? o.textContent : ''; inp.placeholder = o && !o.value ? o.textContent : 'Type to search accounts'; };
+  const render = q => {
+    const words = normText(q).trim().split(' ').filter(Boolean);
+    const opts = [...sel.options].filter(o => o.value && words.every(w => normText(o.textContent).includes(w)));
+    list.innerHTML = opts.length ? opts.map(o => `<button type="button" role="option" data-v="${esc(o.value)}" class="${o.value === sel.value ? 'on' : ''}">${esc(o.textContent)}</button>`).join('') : '<p class="tiny faint" style="margin:8px 10px">No accounts match</p>';
+  };
+  const open = () => { render(''); list.hidden = false; inp.setAttribute('aria-expanded', 'true'); };
+  inp.addEventListener('focus', () => { inp.select(); open(); });
+  inp.addEventListener('click', () => { if (list.hidden) open(); });
+  inp.addEventListener('input', () => { render(inp.value); list.hidden = false; });
+  list.addEventListener('mousedown', e => e.preventDefault());
+  list.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); label(); list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.blur(); });
+  inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); label(); }, 160));
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') inp.blur(); if (e.key === 'Enter') { const f = list.querySelector('button[data-v]'); if (f) { e.preventDefault(); f.click(); } } });
+  sel.addEventListener('change', label);
+  label();
 }
 new MutationObserver(() => document.querySelectorAll('select[data-acc-search]:not([data-srch])').forEach(addSelectSearch)).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('.list-filter'); if (!f) return; const box = document.getElementById(f.dataset.for); if (!box) return; const words = normText(f.value).trim().split(' ').filter(Boolean); box.querySelectorAll('label').forEach(l => { l.hidden = !!words.length && !words.every(w => normText(l.textContent).includes(w)); }); });
@@ -3779,7 +3829,7 @@ VIEWS.import = () => {
   after(bindImport);
   const labels = ['Choose a file', 'Check the columns', 'Review and import'];
   return `<div class="page-h"><div><h1>Import</h1><p class="muted" style="max-width:66ch">Bring in a bank or card statement, or move your history from another money app. The file is read on this device. Sika posts what it recognizes and asks you about the rest.</p></div></div>
-  ${IMP.step < 4 ? `<div class="steps">${labels.map((l, i) => `<span class="${IMP.step === i + 1 ? 'on' : IMP.step > i + 1 ? 'done' : ''}">${i + 1}. ${l}</span>`).join('')}</div>` : ''}
+  ${IMP.step < 4 ? `<div class="steps">${labels.map((l, i) => `<span class="${IMP.step === i + 1 ? 'on' : IMP.step > i + 1 ? 'done' : ''}"><i class="st-l">${i + 1}. ${l}</i><i class="st-s">${i + 1} ${['File', 'Columns', 'Review'][i] || l}</i></span>`).join('')}</div>` : ''}
   <div class="panel" id="imp">${impStep()}</div>${importHistory()}`;
 };
 function appMatchPanel(p) {
@@ -3812,7 +3862,7 @@ function impStep() {
     const accs = S.accounts.filter(a => !a.archived && !['property', 'vehicle', 'other_asset', 'receivable'].includes(a.type));
     return `<div class="stack">
       <div class="seg" id="im-src" role="group" aria-label="What are you importing?"><button type="button" data-v="statement" class="${IMP.source === 'statement' ? 'on' : ''}">Bank or card statement</button><button type="button" data-v="app" class="${IMP.source === 'app' ? 'on' : ''}">From another money app</button></div>
-      <p class="small muted">${IMP.source === 'statement' ? 'Download your statement from your bank or mobile money app as PDF, CSV, Excel, OFX or QFX. Duplicates and entries you already typed in are matched and skipped.' : 'In your old app, look for Export or Backup and save your transactions as CSV or Excel. Sika matches its accounts and categories to yours and creates any that are missing.'}</p>
+      <p class="small muted">${IMP.source === 'statement' ? 'Download your statement from your bank or mobile money app as PDF, CSV, Excel, OFX, QFX or QIF. Duplicates and entries you already typed in are matched and skipped.' : 'In your old app, look for Export or Backup and save your transactions as CSV or Excel. Sika matches its accounts and categories to yours and creates any that are missing.'}</p>
       <label class="field"><span>${IMP.source === 'statement' ? 'Which account is this statement for?' : 'Account for rows that don’t name one (optional)'}</span><select id="im-acc" data-acc-search><option value="">${IMP.source === 'statement' ? 'Choose an account' : 'Let the file decide'}</option>${accs.map(a => `<option value="${a.id}" ${a.id === IMP.accountId ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('')}<option value="__new">Add a new account</option></select></label>
       <label class="drop" id="im-drop"><input type="file" id="im-file" accept=".csv,.txt,.xlsx,.xls,.xlsm,.ods,.pdf,.ofx,.qfx,.qbo,.qif"><span style="display:grid;place-items:center;gap:6px;color:var(--ink2)">${ic('upload', 28)}<b style="color:var(--ink)">Choose a file or drop it here</b><span class="small">CSV, Excel, PDF, OFX, QFX or QIF</span></span></label>
       <p class="err" id="im-err"></p>
@@ -4063,7 +4113,7 @@ function repPosition() {
   const accs = new Map([...B.rows, ...A.rows].map(r => [r.a.id, r.a]));
   const v = (P, id) => { const r = P.rows.find(x => x.a.id === id); return r ? r.base : 0; };
   const csv = [['Statement of financial position', `As at ${RP.asAt}`, `As at ${RP.cmp}`, 'Change']];
-  const line = (label, a, b, cls = '', goodUp = true) => { csv.push([label, round2(a), round2(b), round2(a - b)]); return `<tr class="${cls}"><td>${esc(label)}</td><td>${money(a)}</td><td>${money(b)}</td>${cls === 'sec' || cls === 'sub' ? '<td></td>' : chgCell(a - b, goodUp)}</tr>`; };
+  const line = (label, a, b, cls = '', goodUp = true) => { csv.push([label, round2(a), round2(b), round2(a - b)]); return `<tr class="${cls}"><td>${esc(label)}</td><td data-sub="${esc(fmtDate(RP.cmp, { day: 'numeric', month: 'short' }))}: ${esc(String(money(b)).replace(/<[^>]+>/g, ''))}">${money(a)}</td><td>${money(b)}</td>${cls === 'sec' || cls === 'sub' ? '<td></td>' : chgCell(a - b, goodUp)}</tr>`; };
   const head = label => { csv.push([label]); return `<tr class="sec"><td colspan="4">${esc(label)}</td></tr>`; };
   const sub = label => { csv.push([label]); return `<tr class="sub"><td colspan="4">${esc(label)}</td></tr>`; };
   const group = (test, liab) => { let h = ''; for (const a of accs.values()) if (test(a)) { const x = v(A, a.id), y = v(B, a.id); if (Math.abs(x) < 0.005 && Math.abs(y) < 0.005) continue; h += line(a.name, liab ? -x : x, liab ? -y : y, 'acc', !liab); } return h; };
@@ -4086,7 +4136,7 @@ function repPosition() {
   const cr = A.cl > 0 ? (A.ca / A.cl).toFixed(2) + ' to 1' : 'No current debts';
   return `<div class="panel"><div class="ctl-row"><label class="field"><span>As at</span><input type="date" data-rp="asAt" value="${RP.asAt}"></label><label class="field"><span>Compare with</span><input type="date" data-rp="cmp" value="${RP.cmp}"></label><span style="flex:1"></span><button class="btn ghost sm" data-act="rep-csv">${ic('download', 16)}Export CSV</button></div>
   <h2 style="margin:6px 0 2px">Statement of financial position</h2><p class="muted small" style="margin-bottom:10px">What you own and what you owe, as at ${fmtDate(RP.asAt, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-  <div class="tablewrap"><table class="ledger"><thead><tr><th></th><th>${fmtDate(RP.asAt)}</th><th>${fmtDate(RP.cmp)}</th><th>Change</th></tr></thead><tbody>${body}</tbody></table></div>
+  <div class="tablewrap"><table class="ledger fp"><thead><tr><th></th><th>${fmtDate(RP.asAt)}</th><th>${fmtDate(RP.cmp)}</th><th>Change</th></tr></thead><tbody>${body}</tbody></table></div>
   <div class="ratio-strip"><div class="ratio"><span class="small muted">Current ratio</span><b>${cr}</b></div><div class="ratio"><span class="small muted">Debt to assets</span><b>${A.assets > 0 ? pct(A.liab / A.assets) : '–'}</b></div><div class="ratio"><span class="small muted">Available cash</span><b>${money(A.liquid)}</b></div><div class="ratio"><span class="small muted">Net worth change</span><b class="${A.net - B.net >= 0 ? 'pos' : 'neg'}">${money(A.net - B.net, base(), { sign: true })}</b></div></div></div>`;
 }
 function repCashflow() {
@@ -4116,7 +4166,7 @@ function repCashflow() {
   return `<div class="panel"><div class="ctl-row">${periodCtl()}<span style="flex:1"></span><button class="btn ghost sm" data-act="rep-csv">${ic('download', 16)}Export CSV</button></div>
   <h2 style="margin:6px 0 2px">Statement of cash flows</h2><p class="muted small" style="margin-bottom:10px">How your cash, bank and mobile money balances moved from ${fmtDate(from)} to ${fmtDate(to)}</p>
   ${months.length > 1 ? `<div class="chartbox" style="margin-bottom:14px"><canvas id="c-cf"></canvas></div>` : ''}
-  <div class="tablewrap"><table class="ledger" style="min-width:420px"><thead><tr><th></th><th>${base()}</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  <div class="tablewrap"><table class="ledger mw420"><thead><tr><th></th><th>${base()}</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 function repNetworth() {
   const s = nwSeries(RP.nwMonths), t = today();
@@ -5078,7 +5128,7 @@ async function loadDemoReach() {
   const page = k => { const n = (NAV.find(x => x[0] === k) || [])[1]; return n || (k === 'welcome' ? 'Welcome' : k === 'prefs' ? 'Settings' : k); };
   const start = k => { const [how, cc] = String(k || '').split(':'); return `${flagOf(cc)} ${esc(regionName(cc))} · ${how === 'empty' ? 'empty Sika' : 'sample data'}`; };
   const src = k => k === 'direct' ? 'Direct, or no source known' : esc(k);
-  const mins = sec => sec >= 60 ? `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s` : `${Math.round(sec)} s`;
+  const mins = sec => sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min` : sec >= 60 ? `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s` : `${Math.round(sec)} s`;
   const days = (() => { const m = new Map((r.by_day || []).map(x => [x.d, num(x.n)])), out = []; for (let i = DEMO_DAYS - 1; i >= 0; i--) { const d = addDays(today(), -i); out.push([d, m.get(d) || 0]); } return out; })();
   const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'demo/';
   box.innerHTML = `<section class="panel s12"><div class="panel-h"><div><h3>Demo reach</h3><p class="small muted">Who is trying the public demo and the demo on this site. Anonymous counts only: no names, emails or amounts.</p></div>
@@ -5452,6 +5502,7 @@ VIEWS.prefs = () => {
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Recovery key</span><span class="row-s">Make a new one if you’ve lost it. The old one stops working.</span></span><button class="btn sm ghost" data-act="st-recovery">New key</button></div>
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Other devices</span><span class="row-s">Sign out everywhere, including this device.</span></span><button class="btn sm ghost" data-act="st-global">Sign out all</button></div>
       <a class="link" href="#security">How Sika protects your records</a></div>` : `<p class="muted" style="margin-top:10px">In the demo, nothing leaves this device. With a real account, your records are encrypted before they’re saved. <a class="link" href="#security">See how</a>.</p>`}</section>
+    ${installCard()}
     ${guidePanel()}
     ${legalPanel()}
     ${helpPanel()}
@@ -5568,6 +5619,8 @@ function passwordModal() {
   });
 }
 const SETTINGS_ACTS = {
+  'install-app': async () => { if (!INSTALL_EVT) return; INSTALL_EVT.prompt(); try { await INSTALL_EVT.userChoice; } catch {} INSTALL_EVT = null; renderView(); },
+  'install-later': () => { try { localStorage.setItem('sika-install-later', '1'); } catch {} renderView(); toast('You can add Sika to your Home Screen any time from your browser’s menu.'); },
   'st-profile': async () => {
     const st = S.settings, nb = $('#st-base').value;
     const out = { ...st, name: $('#st-name').value.trim(), base: nb, dateOrder: $('#st-order').value };
@@ -5780,13 +5833,13 @@ function adminAnalytics(ov) {
   const stick = ov.mau ? Math.round(100 * ov.dau / ov.mau) : 0;
   const bar = (label, n, t, sub = '') => `<div class="geo-row"><span class="geo-l">${label}</span><span class="geo-b"><i style="--w:${pctOf(n, t)}%"></i></span><span class="geo-n">${pctOf(n, t)}%</span>${sub ? `<span class="tiny faint geo-s">${sub}</span>` : ''}</div>`;
   const tile = (label, value, sub = '') => `<div class="ratio"><span class="small muted">${label}</span><b>${value}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
-  return `<div class="panel-h" style="margin:22px 0 6px"><h3 style="font-size:20px;white-space:nowrap">Growth and reach</h3><div class="seg" role="group" aria-label="Period" style="max-width:440px;flex:1">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '12 months']].map(([d, l]) => `<button type="button" data-act="adm-days" data-v="${d}" class="${ADM_DAYS === d ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  return `<div class="panel-h adm-growth" style="margin:22px 0 6px"><h3 style="font-size:20px;white-space:nowrap">Growth and reach</h3><div class="seg" role="group" aria-label="Period" style="max-width:440px;flex:1">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '12 months']].map(([d, l]) => `<button type="button" data-act="adm-days" data-v="${d}" class="${ADM_DAYS === d ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="ratio-strip" style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
     ${tile('Visits', (ov.visits_period || 0).toLocaleString(), `in the last ${ov.period_days} days`)}
     ${tile('Visitors', ov.visitors_period || 0, `${ov.visitors_period ? ((ov.visits_period || 0) / ov.visitors_period).toFixed(1) : 0} visits each`)}
     ${tile('Active this month', ov.mau, `${ov.dau} today, ${ov.wau} this week. ${stick}% come back daily`)}
     ${tile('Still using after 30 days', ov.retention_30 == null ? 'Too early' : ov.retention_30 + '%', 'of people who joined over a month ago')}
-    ${tile('Records added', (ov.records_period || 0).toLocaleString(), ov.visitors_period ? `${Math.round((ov.records_period || 0) / ov.visitors_period)} per visitor` : '')}
+    ${tile('Records added', (ov.records_period || 0).toLocaleString(), ov.visitors_period ? `${Math.round((ov.records_period || 0) / ov.visitors_period).toLocaleString()} per visitor` : '')}
   </div>
   <div class="dash" style="margin-top:18px">
     <section class="panel s7"><div class="panel-h"><h3>Where people use Sika</h3><span class="small faint">By country, from each device’s time zone</span></div>
@@ -5878,10 +5931,10 @@ const loadingScreen = msg => `<div class="center-screen"><div style="display:gri
 function authArt() {
   return `<section class="auth-art">
     <div class="brand" style="padding:0">${logo(34)}<span>${esc(CONFIG.APP_NAME)}</span></div>
-    <div class="auth-mid"><div><h1>Every dollar, cedi and euro in one clear picture.</h1><p class="lede">Track what comes in and what goes out, know your cash position and net worth, and bring in statements from any bank or money app.</p></div>
+    <div class="auth-mid"><div><h1>Every account, every currency, one clear picture.</h1><p class="lede">Track what comes in and what goes out, know your cash position and net worth, and bring in statements from any bank or money app.</p></div>
     <div class="specimen" aria-hidden="true"><p class="small" style="color:var(--on-indigo2)">Net worth</p><p class="fig">CA$47,050.20</p><div class="scale" style="margin:14px 0 10px"><i style="width:80%;transition:none"></i></div><div class="scale-legend"><span><i class="dot a"></i>You own <b>CA$62,480</b></span><span><i class="dot l"></i>You owe <b>CA$15,430</b></span></div></div></div>
     <div class="trust">
-      <div>${ic('lock', 20)}<span><b>Encrypted on your device.</b> Not even the people who run ${esc(CONFIG.APP_NAME)} can read your records.</span></div>
+      <div>${ic('lock', 20)}<span><b>Encrypted on your device.</b> Designed so that not even the people who run ${esc(CONFIG.APP_NAME)} can read your records.</span></div>
       <div>${ic('wallet', 20)}<span><b>No bank logins.</b> You choose what to add, by hand or from a statement file.</span></div>
       <div>${ic('scale', 20)}<span><b>Any currency, anywhere.</b> See it all in the currency you live in.</span></div>
     </div></section>`;
