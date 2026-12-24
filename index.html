@@ -634,7 +634,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -711,7 +711,7 @@ function addSelectSearch(sel) {
   if (sel.dataset.srch || real.length <= 8) return;
   sel.dataset.srch = '1';
   const box = document.createElement('div'); box.className = 'combo';
-  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'combo-in'; inp.autocomplete = 'off'; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-label', 'Search accounts');
+  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'combo-in'; inp.autocomplete = 'off'; inp.setAttribute('autocorrect', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-label', 'Search accounts');
   const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
   sel.parentNode.insertBefore(box, sel); box.append(inp, list); sel.classList.add('combo-hidden');
   const label = () => { const o = sel.options[sel.selectedIndex]; inp.value = o && o.value ? o.textContent : ''; inp.placeholder = o && !o.value ? o.textContent : 'Type to search accounts'; };
@@ -723,9 +723,12 @@ function addSelectSearch(sel) {
   const open = () => { render(''); list.hidden = false; inp.setAttribute('aria-expanded', 'true'); };
   inp.addEventListener('focus', () => { inp.select(); open(); });
   inp.addEventListener('click', () => { if (list.hidden) open(); });
-  inp.addEventListener('input', () => { render(inp.value); list.hidden = false; });
+  let downV = null, downT = 0; const holding = () => downV && Date.now() - downT < 1500;
+  inp.addEventListener('input', () => { if (holding()) return; render(inp.value); list.hidden = false; });
+  const pick = v => { downV = null; sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); label(); list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.blur(); };
+  list.addEventListener('pointerdown', e => { const b = e.target.closest('button[data-v]'); downV = b ? b.dataset.v : null; downT = Date.now(); });
   list.addEventListener('mousedown', e => e.preventDefault());
-  list.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); label(); list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.blur(); });
+  list.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); const v = b ? b.dataset.v : holding() ? downV : null; if (v) pick(v); });
   inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); label(); }, 160));
   inp.addEventListener('keydown', e => { if (e.key === 'Escape') inp.blur(); if (e.key === 'Enter') { const f = list.querySelector('button[data-v]'); if (f) { e.preventDefault(); f.click(); } } });
   sel.addEventListener('change', label);
@@ -3222,7 +3225,7 @@ VIEWS.activity = () => {
   return `<div class="page-h"><div><h1>Transactions</h1><p class="muted">Everything you’ve recorded or imported.</p></div>
   <div class="hstack"><button class="btn ghost" data-act="tx-select" aria-pressed="${TXSEL ? 'true' : 'false'}">${ic('check', 18)}${TXSEL ? 'Done selecting' : 'Select'}</button><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
   <div class="panel"><div class="ctl-row">
-    <label class="field" style="flex:2;min-width:200px"><span>Search</span><input type="search" id="f-q" placeholder="Payee, note or amount"></label>
+    <label class="field" style="flex:2;min-width:200px"><span>Search</span><input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" id="f-q" placeholder="Payee, note or amount"></label>
     <label class="field"><span>Month</span><select id="f-month"><option value="">All months</option>${months.map(k => `<option value="${k}">${fmtMonthLong(k)}</option>`).join('')}</select></label>
     <label class="field"><span>Account</span><select id="f-acc"><option value="">All accounts</option>${S.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Category</span><select id="f-cat"><option value="">All categories</option>${catOptions()}</select></label>
@@ -3474,7 +3477,7 @@ VIEWS.accounts = () => {
     return `<div class="acc-grp"><div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => `<div class="acc-q" data-q="${esc(acctSearchText(r.a))}">${accRow(r.a, r)}</div>`).join('')}</div></div>`;
   }).join('');
   return `<div class="page-h"><div><h1>Accounts</h1><p class="muted">You own ${money(p.assets)} and owe ${money(p.liab)}. Net worth ${money(p.net)}.</p></div><button class="btn" data-act="add-account">${ic('plus', 18)}Add account</button></div>
-  ${S.accounts.length > 3 ? `<div class="acct-search"><span class="acct-search-i">${ic('search', 18)}</span><input type="search" id="acct-q" placeholder="Search accounts by name, bank, type or currency" autocomplete="off" aria-label="Search accounts"><span class="small faint" id="acct-q-n" aria-live="polite"></span></div>` : ''}
+  ${S.accounts.length > 3 ? `<div class="acct-search"><span class="acct-search-i">${ic('search', 18)}</span><input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" id="acct-q" placeholder="Search accounts by name, bank, type or currency" autocomplete="off" aria-label="Search accounts"><span class="small faint" id="acct-q-n" aria-live="polite"></span></div>` : ''}
   ${active.length ? `<div class="panel">${groupHtml}</div>` : startPanel()}
   ${archived.length ? `<details class="panel acc-arch" style="margin-top:16px"><summary class="link">Archived accounts (${archived.length})</summary><div class="rows" style="margin-top:8px">${archived.map(a => `<div class="acc-q" data-q="${esc(acctSearchText(a) + ' archived')}">${accRow(a, byId.get(a.id) || { val: 0, base: 0 })}</div>`).join('')}</div></details>` : ''}`;
 };
@@ -4567,7 +4570,7 @@ function projForm(pr, opts = {}) {
     <div class="field"><span>Where its money comes from</span><small>Money in from these lines counts while the project runs. Leave them all unticked if the project has no income.</small><div class="biz-picks lp lp-in">${incs.map(c => pick('inc', c.id, pr.incomeCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
     <div class="field"><span>What it spends on</span><small>Spending on these lines counts while the project runs. For costs that are only partly for the project, such as some groceries for an event, leave the line unticked and add those transactions to the project instead.</small><div class="biz-picks lp">${exps.map(c => pick('cost', c.id, pr.costCats.includes(c.id), `${c.icon} ${esc(c.name)}`)).join('')}</div></div>
     ${addLineBox('pj')}
-    ${accs.length ? `<div class="field"><span>Accounts used only for this project (optional)</span><small>Everything in these accounts counts while the project runs. Money moved in from your other accounts shows as what you put in.</small>${accs.length > 8 ? '<input type="search" class="list-filter" data-for="pj-acc-list" placeholder="Search accounts">' : ''}<div class="biz-picks wide" id="pj-acc-list">${accs.map(a => pick('acc', a.id, pr.accounts.includes(a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`)).join('')}</div></div>` : ''}
+    ${accs.length ? `<div class="field"><span>Accounts used only for this project (optional)</span><small>Everything in these accounts counts while the project runs. Money moved in from your other accounts shows as what you put in.</small>${accs.length > 8 ? '<input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" class="list-filter" data-for="pj-acc-list" placeholder="Search accounts">' : ''}<div class="biz-picks wide" id="pj-acc-list">${accs.map(a => pick('acc', a.id, pr.accounts.includes(a.id), `${acctMeta(a.type).icon} ${esc(a.name)}`)).join('')}</div></div>` : ''}
     <label class="field"><span>Note (optional)</span><input id="pj-note" value="${esc(pr.note || '')}" placeholder="For example: contractor, address or goal"></label>
     <p class="err" id="pj-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add project' : 'Save changes'}</button></div>`, {
@@ -4897,7 +4900,7 @@ async function newHelpRequest(prefill = {}) {
       <label class="check"><input type="radio" name="hn-scope" value="full" checked> <span><b>All my records</b></span></label>
       <label class="check"><input type="radio" name="hn-scope" value="part"> <span><b>Only part</b>: the accounts and dates I choose</span></label>
       <div id="hn-part" hidden style="margin:8px 0 0 26px">
-        ${accs.length > 8 ? '<input type="search" class="list-filter" data-for="hn-acc-list" placeholder="Search accounts">' : ''}<div class="biz-picks" id="hn-acc-list">${accs.map(a => `<label class="biz-pick"><input type="checkbox" data-hacc="${a.id}"><span>${acctMeta(a.type).icon} ${esc(a.name)}</span></label>`).join('')}</div>
+        ${accs.length > 8 ? '<input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" class="list-filter" data-for="hn-acc-list" placeholder="Search accounts">' : ''}<div class="biz-picks" id="hn-acc-list">${accs.map(a => `<label class="biz-pick"><input type="checkbox" data-hacc="${a.id}"><span>${acctMeta(a.type).icon} ${esc(a.name)}</span></label>`).join('')}</div>
         <div class="grid2" style="margin-top:10px"><label class="field"><span>From (optional)</span><input type="date" id="hn-from"></label><label class="field"><span>To (optional)</span><input type="date" id="hn-to"></label></div>
       </div>
       <small>Account, business and project names are partly hidden, like a card number. Balances and transactions are shown so they can help.</small></div>
@@ -5422,7 +5425,7 @@ VIEWS.categories = () => {
     <div class="seg" id="ct-seg" style="margin-bottom:10px"><button type="button" data-v="expense" class="${CT === 'expense' ? 'on' : ''}">Spending</button><button type="button" data-v="income" class="${CT === 'income' ? 'on' : ''}">Money in</button></div>
     <div class="rows">${list.map(c => `<button class="row" data-act="edit-cat" data-id="${c.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(c.name)}</span><span class="row-s">${plural(usage.get(c.id) || 0, 'transaction')}${c.archived ? ', hidden' : ''}</span></span></button>`).join('')}</div></section>
   <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack">${S.rules.length ? `<button class="btn sm ghost" data-act="del-all-rules">${ic('trash', 16)}Delete all</button>` : ''}<button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
-    ${S.rules.length ? `<label class="field" style="margin:2px 0 8px"><span class="sr">Search rules</span><input id="rl-q" type="search" autocomplete="off" placeholder="Search rules, for example canadian, fuel or an account"></label><p class="small faint" id="rl-n" hidden></p><div class="rows" id="rl-list">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
+    ${S.rules.length ? `<label class="field" style="margin:2px 0 8px"><span class="sr">Search rules</span><input id="rl-q" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Search rules, for example canadian, fuel or an account"></label><p class="small faint" id="rl-n" hidden></p><div class="rows" id="rl-list">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
 };
 function catForm(c) {
   const isNew = !c;
