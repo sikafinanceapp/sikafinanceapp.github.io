@@ -391,6 +391,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .trust div{display:flex;gap:12px;align-items:flex-start;font-size:clamp(14.5px,min(1.05vw,1.9vh),20px);color:var(--on-indigo2)}
 .trust .ic{color:var(--brass-hi);margin-top:2px}
 .trust b{color:#fff;font-weight:650}
+.auth-lender{display:none;gap:8px;align-items:center;margin:0;font-size:13.5px;color:var(--on-indigo2)}.auth-lender .ic{color:var(--brass-hi);flex:none}
 .specimen{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:clamp(20px,1.5vw,30px);padding:clamp(14px,min(1.5vw,2.2vh),32px) clamp(20px,1.7vw,36px);max-width:clamp(400px,31vw,660px)}
 .specimen .small{font-size:clamp(13px,.95vw,18px)}
 .specimen .scale{height:clamp(12px,.9vw,18px)}
@@ -451,6 +452,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .combo-list button.on,.combo-list button:hover{background:var(--hair2)}
 .combo-hidden{display:none!important}
 .install-card .install-steps{margin:0 0 4px 18px;line-height:1.7}
+.install-card .install-foot{justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center}.install-card .install-pick select{width:100%}
 .or-line{display:flex;align-items:center;gap:10px;color:var(--faint,#8A8DA3);font-size:13px;margin:14px 0 4px}
 .or-line:before,.or-line:after{content:'';flex:1;border-top:1px solid var(--hair,#E6E1D4)}
 .vh-user{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;overflow:hidden}
@@ -598,6 +600,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
   .auth{grid-template-columns:1fr}
   .auth-art{padding:28px 22px;gap:22px}
   .auth-art .trust,.auth-art .specimen{display:none}
+  .auth-art .auth-lender{display:flex}
   .grid3{grid-template-columns:1fr 1fr}
 }
 @media (max-width:520px){.grid2,.grid3{grid-template-columns:1fr}.health{flex-direction:column;align-items:stretch}.ring{align-self:center}}
@@ -631,7 +634,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -642,18 +645,65 @@ const CONFIG = {
 const BOOT = { hash: location.hash || '', search: location.search || '' };
 // Installing Sika as an app: Chrome offers a one-tap install; on iPhone we show Safari's steps
 let INSTALL_EVT = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if (location.hash === '#settings') renderView(); });
-window.addEventListener('appinstalled', () => { INSTALL_EVT = null; if (location.hash === '#settings') renderView(); });
+const onPrefs = () => /^#(prefs|settings)\b/.test(location.hash);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if (onPrefs()) renderView(); });
+window.addEventListener('appinstalled', () => { INSTALL_EVT = null; if (onPrefs()) renderView(); });
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// Work out the device and browser, so the card shows the matching steps (iPadOS and "Request Desktop Website" report a Mac, so touch is checked too)
+function installDevice() {
+  const ua = navigator.userAgent || '', touch = (navigator.maxTouchPoints || 0) > 1;
+  const touchMac = /Macintosh/.test(ua) && touch;
+  const ios = /iPhone|iPad|iPod/.test(ua) || touchMac;
+  const android = !ios && (/Android/i.test(ua) || (/Linux/.test(ua) && touch && !/CrOS/.test(ua) && /Mobile|SamsungBrowser/.test(ua)));
+  const mac = !ios && /Macintosh|Mac OS X/.test(ua);
+  let browser = 'other';
+  if (ios) browser = /CriOS/.test(ua) ? 'chrome' : /EdgiOS/.test(ua) ? 'edge' : /FxiOS/.test(ua) ? 'firefox' : /OPiOS|OPT\/|YaBrowser|DuckDuckGo|GSA\//.test(ua) ? 'other' : 'safari';
+  else if (/SamsungBrowser/.test(ua)) browser = 'samsung';
+  else if (/Edg(e|A)?\//.test(ua)) browser = 'edge';
+  else if (/Firefox\//.test(ua)) browser = 'firefox';
+  else if (/OPR\/|Opera/.test(ua)) browser = 'other';
+  else if (/Chrome\/|Chromium\//.test(ua)) browser = 'chrome';
+  else if (/Safari\//.test(ua)) browser = 'safari';
+  const device = ios ? (/iPhone|iPod/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : 'iPhone or iPad') : android ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : mac ? 'Mac' : /Windows/.test(ua) ? 'Windows computer' : /CrOS/.test(ua) ? 'Chromebook' : 'computer';
+  const group = ios ? 'ios' : android ? 'android' : mac && browser === 'safari' ? 'mac' : 'desktop';
+  let key = `${group}-${browser}`;
+  if (!INSTALL_STEPS[key]) key = group === 'mac' ? 'mac-safari' : `${group}-other`;
+  return { key, device, browser, phone: ios || android };
+}
+const B_NAME = { safari: 'Safari', chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', samsung: 'Samsung Internet', other: 'your browser' };
+const stepList = a => `<ol class="install-steps small">${a.map(s => `<li>${s}</li>`).join('')}</ol>`;
+// Steps per device and browser. "pick" is the name in the "Steps for another device" menu (blank: shown only when this device needs it)
+const INSTALL_STEPS = {
+  'ios-safari': { pick: 'iPhone or iPad · Safari', phone: true, html: stepList(['Tap <b>Share</b> (the square with an arrow). On iPhone, tap <b>More (•••)</b> first if you don’t see it.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Check <b>Open as Web App</b> is on.', 'Tap <b>Add</b>.']) },
+  'ios-chrome': { pick: 'iPhone or iPad · Chrome', phone: true, html: stepList(['Tap <b>Share</b> (the square with an arrow) at the top right, beside the address bar.', 'Scroll down and tap <b>Add to Home Screen</b>. If it isn’t listed, tap <b>Edit Actions</b> or <b>More</b> first.', 'Tap <b>Add</b>.']) },
+  'ios-edge': { pick: 'iPhone or iPad · Edge', phone: true, html: stepList(['Tap the <b>menu (•••)</b> at the bottom of the screen, then <b>Share</b>.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']) },
+  'ios-firefox': { pick: '', phone: true, html: stepList(['Tap the <b>menu (☰)</b>, then <b>Share</b>.', 'Tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']) },
+  'ios-other': { pick: '', phone: true, html: stepList(['Tap your browser’s <b>Share</b> button.', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.']) + '<p class="tiny faint" style="margin:6px 0 0">If you don’t see it, open sikafinanceapp.com in Safari and add it from there.</p>' },
+  'android-chrome': { pick: 'Android · Chrome', phone: true, html: stepList(['Tap the <b>three dots (⋮)</b> at the top right.', 'Tap <b>Install and create shortcut</b> (on some phones, <b>Add to Home screen</b>).', 'Choose <b>Install page as app</b>, then <b>Install</b>.']) },
+  'android-samsung': { pick: 'Android · Samsung Internet', phone: true, html: stepList(['Tap the <b>menu (≡)</b> at the bottom right.', 'Tap <b>Add page to</b>, then <b>Home screen</b>.', 'Tap <b>Add</b>.']) },
+  'android-firefox': { pick: '', phone: true, html: stepList(['Tap the <b>three dots (⋮)</b>.', 'Tap <b>Add app to Home screen</b> (or <b>Install</b>).', 'Tap <b>Add</b>.']) },
+  'android-edge': { pick: '', phone: true, html: stepList(['Tap the <b>menu (≡)</b> at the bottom.', 'Tap <b>Add to phone</b> (or <b>Install app</b>).', 'Tap <b>Install</b>.']) },
+  'android-other': { pick: '', phone: true, html: stepList(['Open your browser’s menu.', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.']) + '<p class="tiny faint" style="margin:6px 0 0">If you don’t see either, open sikafinanceapp.com in Chrome and install it from there.</p>' },
+  'mac-safari': { pick: 'Mac · Safari', phone: false, html: stepList(['In the menu bar, click <b>File</b>, then <b>Add to Dock</b>. (Or click <b>Share</b> in the toolbar, then <b>Add to Dock</b>.)', 'Click <b>Add</b>. Sika then opens from the Dock and Launchpad in its own window.']) },
+  'desktop-chrome': { pick: 'Computer · Chrome', phone: false, html: stepList(['Click the <b>install icon</b> at the right end of the address bar (a screen with a down arrow).', 'Or open the <b>menu (⋮)</b>, then <b>Cast, save and share</b>, then <b>Install page as app</b>.', 'Click <b>Install</b>.']) },
+  'desktop-edge': { pick: 'Computer · Edge', phone: false, html: stepList(['Click the <b>App available</b> icon in the address bar.', 'Or open the <b>menu (…)</b>, then <b>Apps</b>, then <b>Install this site as an app</b>.', 'Click <b>Install</b>.']) },
+  'desktop-firefox': { pick: 'Computer · Firefox', phone: false, html: '<p class="small" style="margin:0">Firefox on a computer may not offer to install websites as apps. To install Sika, open <b>sikafinanceapp.com</b> in <b>Chrome</b>, <b>Edge</b> or <b>Safari</b> on a Mac. Or bookmark it in Firefox.</p>' },
+  'desktop-other': { pick: '', phone: false, html: '<p class="small" style="margin:0">Look in your browser’s menu for <b>Install</b> or <b>Add to Home Screen</b>. Chrome, Edge and Safari on a Mac all offer it.</p>' },
+};
+let INSTALL_PICK = '', INSTALL_SHOW_PICK = false;
 function installCard() {
   let later = false; try { later = localStorage.getItem('sika-install-later') === '1'; } catch {}
   if (isStandalone() || later) return '';
-  const body = INSTALL_EVT ? `<button class="btn" data-act="install-app">${ic('download', 18)}Install Sika</button>`
-    : isIOS() ? `<ol class="install-steps small"><li>In Safari, tap <b>More (•••)</b>, then <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Check <b>Open as Web App</b> is on.</li><li>Tap <b>Add</b>.</li></ol>`
-    : `<ol class="install-steps small"><li>In Chrome, tap the <b>three dots (⋮)</b> at the top right.</li><li>Tap <b>Install and create shortcut</b> (on some phones, <b>Add to Home screen</b>).</li><li>Choose <b>Install page as app</b>.</li></ol>`;
-  return `<section class="panel s12 install-card"><h3>Add Sika to your Home Screen</h3><p class="small muted" style="margin:4px 0 12px">Open Sika from its own gold icon, full screen like an app.</p>${body}
-    <p class="tiny faint" style="margin:12px 0 10px">The first time you open Sika from the icon, sign in once. Then set up Face ID or fingerprint again in Security.</p><button class="btn ghost sm" data-act="install-later">Not now</button></section>`;
+  const me = installDevice(), key = INSTALL_PICK && INSTALL_STEPS[INSTALL_PICK] ? INSTALL_PICK : me.key, st = INSTALL_STEPS[key], mine = key === me.key;
+  const who = mine ? `This ${me.device}${me.browser !== 'other' ? ` · ${B_NAME[me.browser]}` : ''}` : st.pick;
+  const body = mine && INSTALL_EVT ? `<button class="btn" data-act="install-app">${ic('download', 18)}Install Sika</button>` : st.html;
+  const opts = Object.entries(INSTALL_STEPS).filter(([k, v]) => v.pick || k === me.key)
+    .map(([k, v]) => `<option value="${k}" ${k === key ? 'selected' : ''}>${k === me.key ? `This device (${me.device}${me.browser !== 'other' ? ` · ${B_NAME[me.browser]}` : ''})` : v.pick}</option>`).join('');
+  const pickBox = INSTALL_SHOW_PICK ? `<label class="field install-pick" style="margin:12px 0 0"><span>Show the steps for</span><select data-install-pick aria-label="Show the steps for">${opts}</select></label>` : '';
+  const note = st.phone ? 'The first time you open Sika from the icon, sign in once. Then set up Face ID or fingerprint again in Security.' : `The first time you open Sika in its own window, sign in once. Then set up ${key === 'mac-safari' ? 'Touch ID' : 'Touch ID or Windows Hello'} again in Security.`;
+  return `<section class="panel s12 install-card"><h3>${st.phone ? 'Add Sika to your Home Screen' : 'Install Sika on your computer'}</h3><p class="small muted" style="margin:4px 0 12px">${st.phone ? 'Open Sika from its own gold icon, full screen like an app.' : 'Open Sika in its own window, from your Dock, taskbar or Start menu.'}</p>
+    <p class="tiny install-who" style="margin:0 0 8px"><span class="faint">Steps for:</span> <b>${esc(who)}</b></p>${body}${pickBox}
+    <p class="tiny faint" style="margin:12px 0 10px">${note}</p><div class="hstack install-foot"><button class="btn ghost sm" data-act="install-later">Not now</button><button type="button" class="link" data-act="install-other" aria-expanded="${INSTALL_SHOW_PICK}">${INSTALL_SHOW_PICK ? 'Hide other devices' : 'Steps for another device'}</button></div></section>`;
 }
 // A search field above any long account menu: typing narrows the list and picks the first match
 function addSelectSearch(sel) {
@@ -3584,7 +3634,7 @@ function accountForm(a, preset = {}) {
         const tp = q('af-type').value;
         const out = { ...a, name, type: tp, currency: q('af-cur').value, opening: round2(Math.abs(op) * (acctMeta(tp).group === 'asset' && op < 0 ? -1 : 1)), openedOn: q('af-date').value || null, institution: q('af-inst').value.trim(), limit: tp === 'credit_card' ? (parseAmount(q('af-limit').value) || '') : '', liquid: acctMeta(tp).group === 'asset' ? q('af-liq').checked : false, note: q('af-note').value.trim() };
         if (!again) close(); await save('account', out); toast(isNew ? `“${out.name}” added` : 'Changes saved');
-        if (again) { const cur = q('af-cur').value; ['af-name', 'af-open', 'af-inst', 'af-limit', 'af-note'].forEach(id => { if (q(id)) q(id).value = ''; }); q('af-date').value = today(); q('af-date').dispatchEvent(new Event('change', { bubbles: true })); q('af-cur').value = cur; q('af-err').textContent = ''; if (!S.settings.onboarded) await save('settings', { ...S.settings, onboarded: true }); q('af-name').focus(); return; }
+        if (again) { a = { ...a, id: uuid(), createdAt: Date.now() }; renderView(); const cur = q('af-cur').value; ['af-name', 'af-open', 'af-inst', 'af-limit', 'af-note'].forEach(id => { if (q(id)) q(id).value = ''; }); q('af-date').value = today(); q('af-date').dispatchEvent(new Event('change', { bubbles: true })); q('af-cur').value = cur; q('af-err').textContent = ''; if (!S.settings.onboarded) await save('settings', { ...S.settings, onboarded: true }); q('af-name').focus(); return; }
         if (isNew && !S.settings.onboarded) { await save('settings', { ...S.settings, onboarded: true }); }
         renderView();
       };
@@ -5620,6 +5670,7 @@ function passwordModal() {
 }
 const SETTINGS_ACTS = {
   'install-app': async () => { if (!INSTALL_EVT) return; INSTALL_EVT.prompt(); try { await INSTALL_EVT.userChoice; } catch {} INSTALL_EVT = null; renderView(); },
+  'install-other': () => { INSTALL_SHOW_PICK = !INSTALL_SHOW_PICK; if (!INSTALL_SHOW_PICK) INSTALL_PICK = ''; renderView(); },
   'install-later': () => { try { localStorage.setItem('sika-install-later', '1'); } catch {} renderView(); toast('You can add Sika to your Home Screen any time from your browser’s menu.'); },
   'st-profile': async () => {
     const st = S.settings, nb = $('#st-base').value;
@@ -5937,7 +5988,8 @@ function authArt() {
       <div>${ic('lock', 20)}<span><b>Encrypted on your device.</b> Designed so that not even the people who run ${esc(CONFIG.APP_NAME)} can read your records.</span></div>
       <div>${ic('wallet', 20)}<span><b>No bank logins.</b> You choose what to add, by hand or from a statement file.</span></div>
       <div>${ic('scale', 20)}<span><b>Any currency, anywhere.</b> See it all in the currency you live in.</span></div>
-    </div></section>`;
+      <div>${ic('shield', 20)}<span><b>${esc(CONFIG.APP_NAME)} is not a lender</b> and does not offer loans.</span></div>
+    </div><p class="auth-lender">${ic('shield', 16)}<span>${esc(CONFIG.APP_NAME)} is not a lender and does not offer loans.</span></p></section>`;
 }
 function authCard() {
   const v = AUTH.view, m = AUTH.msg ? `<div class="notice info small">${ic('flag', 18)}<span>${esc(AUTH.msg)}</span></div>` : '';
@@ -6294,7 +6346,7 @@ const DEMO_COUNTRIES = [
     review: [[1, 'card', 27.9, 'Amazon Marketplace', 'AMAZON PAYMENTS EU SARL', 'shopping', 'amazon'], [2, 'card', 36.5, 'Le Comptoir', 'SUMUP *LE COMPTOIR PARIS'], [3, 'chq', 50, 'J. Martin', 'VIR SEPA M. JEAN MARTIN', 'transfer', 'vir sepa']],
     rec: [['Rent', 'chq', 890, 'housing', 1], ['Car loan', 'chq', 230, null, 3, { to: 'loan' }], ['Free Mobile', 'chq', 15.99, 'phone', 8], ['EDF', 'chq', 90, 'utilities', 16, { auto: false }], ['Mutuelle', 'chq', 45, 'health', 4]],
     budgets: [['groceries', 380], ['dining', 150], ['transport', 180], ['shopping', 100], ['subscriptions', 35], ['utilities', 150]], rule: ['edf', 'utilities'] },
-  { code: 'GH', flag: '🇬🇭', name: 'Ghana', cur: 'GHS', person: 'Kofi', order: 'DMY',
+  { code: 'GH', flag: '🇬🇭', name: 'Ghana', cur: 'GHS', person: 'Ama', order: 'DMY',
     accounts: { chq: ['Current Account', 'bank', 16000, 'GCB Bank'], sav: ['Savings Account', 'savings', 12000, 'Fidelity Bank'], cash: ['Cash', 'cash', 600, ''], wallet: ['MTN MoMo', 'mobile', 1450, 'MTN Ghana'],
       inv: ['Treasury bills', 'investment', 15000, 'Databank'], loan: ['Salary loan', 'loan', 18000, 'Ecobank'] },
     salary: { amt: 12000, freq: 'monthly', day: 25, payee: 'Salary' },
@@ -6597,6 +6649,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.dataset && el.dataset.installPick != null) { INSTALL_PICK = el.value; renderView(); return; }
   if (el.dataset && el.dataset.dupkeep != null && IMP.plan) { const r = IMP.plan.rows[Number(el.dataset.dupkeep)]; if (r) { r.keep = el.checked; renderView(); } return; }
   if (el.dataset && el.dataset.rp) { RP[el.dataset.rp] = el.dataset.rp === 'nwMonths' ? Number(el.value) : el.value; renderView(); return; }
   if (el.dataset && el.dataset.setting && S.settings) {
