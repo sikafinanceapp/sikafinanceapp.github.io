@@ -599,8 +599,9 @@ body.printing a{text-decoration:none!important;color:inherit!important}
   .sheet{max-width:none!important;border-radius:22px 22px 0 0;max-height:94%;padding-bottom:env(safe-area-inset-bottom,0px);transform:translateY(40px)}
   .auth{grid-template-columns:1fr}
   .auth-art{padding:28px 22px;gap:22px}
-  .auth-art .trust,.auth-art .specimen{display:none}
-  .auth-art .auth-lender{display:flex}
+  .auth-art .specimen,.auth-art .tr-wide,.auth-art .tr-more{display:none}
+  .auth{align-content:start}.auth-art{gap:12px;padding-top:16px;padding-bottom:18px;grid-template-rows:auto auto auto}.auth-mid{align-self:start}
+  .auth-art .trust{gap:6px}.auth-art .trust div{font-size:14px;gap:10px;line-height:1.35}.auth-art .trust .ic{margin-top:0}.auth-art .lede{margin-top:10px}
   .grid3{grid-template-columns:1fr 1fr}
 }
 @media (max-width:520px){.grid2,.grid3{grid-template-columns:1fr}.health{flex-direction:column;align-items:stretch}.ring{align-self:center}}
@@ -634,7 +635,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -2472,14 +2473,20 @@ const PROJECT_KINDS = {
   other: { label: 'Something else', icon: '📁', inc: [], cost: [] },
 };
 
+// A business share can change over time, for example 65% from January and 85% from October.
+// Each cost line keeps steps [{ from: null or 'YYYY-MM-DD', share }]; every entry counts at the share in force on its date.
+const shareSteps = c => (Array.isArray(c.steps) && c.steps.length ? c.steps : [{ from: null, share: c.share ?? 100 }]);
+const shareAt = (c, d) => { let v = shareSteps(c)[0].share; for (const st of shareSteps(c)) if (!st.from || st.from <= d) v = st.share; return v; };
+const dayBefore = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
+// Splits a period wherever the share changed, so each part uses the share that applied then
+function shareParts(c, from, to) { const st = shareSteps(c), out = []; st.forEach((x, i) => { const a = x.from && x.from > from ? x.from : from, nx = st[i + 1] && st[i + 1].from, e0 = nx ? dayBefore(nx) : to, e = e0 < to ? e0 : to; if (a <= e) out.push({ from: a, to: e, share: x.share }); }); return out; }
+const shareNote = parts => parts.map((p, i) => `${p.share}% ${i === 0 ? 'until ' + fmtDate(parts[1] ? dayBefore(parts[1].from) : p.to) : 'from ' + fmtDate(p.from)}`).join(', ');
 function businessResult(b, from, to) {
   const f = flows(from, to);
   const inc = (b.incomeCats || []).filter(id => CAT.has(id)).map(id => ({ id, name: CAT.get(id).name, icon: CAT.get(id).icon, amt: f.byCat.get(id) || 0 }));
-  const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const share = c.share ?? 100, full = f.byCat.get(c.id) || 0; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share, full, amt: full * share / 100, cos: !!c.cos }; });
-  const pays = (b.costAccounts || []).map(c => {
-    const A = ACC.get(c.id), share = c.share ?? 100, split = A && c.mode === 'interest' ? loanSplits(A) : null; let full = 0;
-    if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) full += toBase(split ? ((split.map.get(t.id) || {}).interest || 0) : (t.toAmount ?? t.amount), A.currency);
-    return { id: c.id, name: A ? (split ? `Interest on ${A.name}` : `Payments to ${A.name}`) : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, full, amt: full * share / 100, payment: true };
+  const costs = (b.costCats || []).filter(c => CAT.has(c.id)).map(c => { const parts = shareParts(c, from, to); let full = 0, amt = 0; for (const p of parts) { const v = (parts.length === 1 ? f : flows(p.from, p.to)).byCat.get(c.id) || 0; full += v; amt += v * p.share / 100; } const one = new Set(parts.map(p => p.share)).size <= 1; return { id: c.id, name: CAT.get(c.id).name, icon: CAT.get(c.id).icon, share: one ? (parts[0] ? parts[0].share : shareAt(c, to)) : null, steps: one ? null : parts, full, amt, cos: !!c.cos }; });
+  const pays = (b.costAccounts || []).map(c => { const A = ACC.get(c.id), split = A && c.mode === 'interest' ? loanSplits(A) : null; let full = 0, part = 0; if (A) for (const t of S.txns) if (t.type === 'transfer' && t.status !== 'review' && t.toAccountId === c.id && t.date >= from && t.date <= to) { const v = toBase(split ? ((split.map.get(t.id) || {}).interest || 0) : (t.toAmount ?? t.amount), A.currency); full += v; part += v * shareAt(c, t.date) / 100; } const parts = shareParts(c, from, to), one = new Set(parts.map(p => p.share)).size <= 1, share = one ? (parts[0] ? parts[0].share : shareAt(c, to)) : null;
+    return { id: c.id, name: A ? (split ? `Interest on ${A.name}` : `Payments to ${A.name}`) : 'Payments to a deleted account', icon: A ? acctMeta(A.type).icon : '❔', share, steps: one ? null : parts, full, amt: part, payment: true };
   });
   const all = [...costs, ...pays], tInc = sum(inc.map(x => x.amt)), tCost = sum(all.map(x => x.amt)), tCos = sum(costs.filter(x => x.cos).map(x => x.amt));
   return { inc, costs: all, tInc, tCost, tCos, gross: tInc - tCos, grossMargin: tInc > 0.005 ? (tInc - tCos) / tInc : null, profit: tInc - tCost, margin: tInc > 0.005 ? (tInc - tCost) / tInc : null };
@@ -3101,10 +3108,10 @@ function accRow(a, r) {
 
 /* ---------- Transactions ---------- */
 const F = { q: '', month: '', acc: '', cat: '', type: '', limit: 150 };
-function filteredTxns() {
+function filteredTxns(noSearch) {
   if (F.acc && !ACC.has(F.acc)) F.acc = '';  // the filtered account was deleted: show all accounts again
   if (F.cat && !CAT.has(F.cat)) F.cat = '';
-  const q = F.q.trim().toLowerCase(), qn = parseAmount(F.q);
+  const q = noSearch ? '' : F.q.trim().toLowerCase(), qn = parseAmount(F.q);
   return S.txns.filter(t => {
     if (F.month && monthKey(t.date) !== F.month) return false;
     if (F.acc && t.accountId !== F.acc && t.toAccountId !== F.acc) return false;
@@ -3201,13 +3208,16 @@ async function bulkDelete() {
   if (!await ask(`Delete ${plural(ids.length, 'transaction')}?`, 'This can’t be undone. A transfer is one entry, so deleting it removes it from both accounts.', { ok: 'Delete', danger: true })) return;
   await drop('txn', ids); TXSEL.clear(); toast(`${plural(ids.length, 'transaction')} deleted`); drawTxList(); updatePending();
 }
+// Money in and spending of a list of transactions, in your home currency (the same rules as the Activity summary)
+function txTotals(list) { let inc = 0, exp = 0; for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) exp += toBase(li, B.currency); continue; } for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } } return { inc, exp }; }
 function drawTxList() {
   const box = $('#txlist'); if (!box) return;
   const list = filteredTxns();
   let inc = 0, exp = 0;
   for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) exp += toBase(li, B.currency); continue; } for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } }
   drawSelBar(list);
-  $('#tx-sum').innerHTML = list.length ? `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.` : '';
+  const all = F.q.trim() ? filteredTxns(true) : null, t0 = all ? txTotals(all) : null;   // while searching: each figure out of the total before the search
+  $('#tx-sum').innerHTML = !list.length ? '' : all ? `${list.length} of ${plural(all.length, 'transaction')}. Money in ${money(inc)} of ${money(t0.inc)}, spent ${money(exp)} of ${money(t0.exp)}.` : `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.`;
   if (!list.length) { box.innerHTML = emptyBox(S.txns.length ? 'Nothing matches' : 'No transactions yet', S.txns.length ? 'Try a different search or clear the filters.' : 'Add one with the plus button or import a statement.'); return; }
   let html = '', day = '';
   for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += TXSEL ? selRow(t) : txRow(t, { showDate: false }); }
@@ -3460,9 +3470,16 @@ function filterAccounts(q) {
   const k = normText(q).trim(), words = k ? k.split(' ') : [];
   let n = 0;
   document.querySelectorAll('.acc-q').forEach(el => { const ok = words.every(w => el.dataset.q.includes(w)); el.hidden = !ok; if (ok && k) n++; });
-  document.querySelectorAll('.acc-grp').forEach(g => { g.hidden = ![...g.querySelectorAll('.acc-q')].some(x => !x.hidden); });
+  document.querySelectorAll('.acc-grp').forEach(g => { const vis = [...g.querySelectorAll('.acc-q')].filter(x => !x.hidden); g.hidden = !vis.length; const t = g.querySelector('.grp-tot'); if (t) { const all = Number(t.dataset.tot) || 0, part = sum(vis.map(x => Math.abs(Number(x.dataset.b) || 0))); t.innerHTML = k && vis.length ? `${money(part)} of ${money(all)}` : money(all); } });
+  // The total of everything that matches: in the matches' own currency when they share one, and in your home currency
+  const hits = k ? [...document.querySelectorAll('.acc-grp .acc-q')].filter(x => !x.hidden) : [];
+  let totTxt = '';
+  if (hits.length) { const liab = hits.map(x => x.dataset.liab === '1'), same = liab.every(v => v === liab[0]), curs = [...new Set(hits.map(x => x.dataset.cur))];
+    const baseTot = same ? sum(hits.map(x => Math.abs(Number(x.dataset.b) || 0))) : sum(hits.map(x => Number(x.dataset.b) || 0));
+    const own = curs.length === 1 && curs[0] !== base() ? money(same ? sum(hits.map(x => Math.abs(Number(x.dataset.v) || 0))) : sum(hits.map(x => Number(x.dataset.v) || 0)), curs[0]) + ' · ' : '';
+    totTxt = ` · ${same ? '' : 'net '}${own}${money(baseTot)}${same && liab[0] ? ' owed' : ''}`; }
   const arch = document.querySelector('.acc-arch'); if (arch) { const any = [...arch.querySelectorAll('.acc-q')].some(x => !x.hidden); arch.hidden = !!k && !any; if (k && any) arch.open = true; }
-  const lab = document.getElementById('acct-q-n'); if (lab) lab.textContent = k ? (n ? plural(n, 'match', 'matches') : 'No accounts match') : '';
+  const lab = document.getElementById('acct-q-n'); if (lab) lab.innerHTML = k ? (n ? plural(n, 'match', 'matches') + totTxt : 'No accounts match') : '';
 }
 document.addEventListener('input', e => { if (e.target.id === 'acct-q') filterAccounts(e.target.value); });
 VIEWS.accounts = () => {
@@ -3474,7 +3491,7 @@ VIEWS.accounts = () => {
     const tot = sum(rows.map(r => owedOrHave(r.a, r.base)));
     const cs = rows.map(r => cardAvail(r.a, r.val) && { ...cardAvail(r.a, r.val), cur: r.a.currency }).filter(Boolean), noLim = rows.filter(r => r.a.type === 'credit_card' && !(Number(r.a.limit) > 0)).length;
     const cardLine = cs.length ? `<div class="card-avail"><span>${ic('wallet', 16)} Available to spend on your cards: <b>${money(sum(cs.map(c => toBase(c.avail, c.cur))))}</b> of ${money(sum(cs.map(c => toBase(c.limit, c.cur))))} in limits</span>${noLim ? `<span class="tiny faint">${plural(noLim, 'card has', 'cards have')} no limit entered yet</span>` : ''}</div>` : '';
-    return `<div class="acc-grp"><div class="group-h"><span>${label}</span><span class="small muted">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => `<div class="acc-q" data-q="${esc(acctSearchText(r.a))}">${accRow(r.a, r)}</div>`).join('')}</div></div>`;
+    return `<div class="acc-grp"><div class="group-h"><span>${label}</span><span class="small muted grp-tot" data-tot="${tot}">${money(tot)}</span></div>${cardLine}<div class="rows">${rows.map(r => `<div class="acc-q" data-q="${esc(acctSearchText(r.a))}" data-b="${r.base}" data-v="${r.val}" data-cur="${r.a.currency}" data-liab="${isLiab(r.a) ? 1 : 0}">${accRow(r.a, r)}</div>`).join('')}</div></div>`;
   }).join('');
   return `<div class="page-h"><div><h1>Accounts</h1><p class="muted">You own ${money(p.assets)} and owe ${money(p.liab)}. Net worth ${money(p.net)}.</p></div><button class="btn" data-act="add-account">${ic('plus', 18)}Add account</button></div>
   ${S.accounts.length > 3 ? `<div class="acct-search"><span class="acct-search-i">${ic('search', 18)}</span><input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" id="acct-q" placeholder="Search accounts by name, bank, type or currency" autocomplete="off" aria-label="Search accounts"><span class="small faint" id="acct-q-n" aria-live="polite"></span></div>` : ''}
@@ -4417,7 +4434,7 @@ VIEWS.businesses = () => {
   if (all.length > 1 && selId === 'all') return head + picker + summary();
   return head + picker + list.map(b => {
     const r = businessResult(b, from, to);
-    const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.share != null && x.share !== 100 ? ` <span class="tiny faint">(${x.share}% of ${money(x.full)})</span>` : ''}</td><td>${money(x.amt)}</td></tr>`;
+    const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.steps ? ` <span class="tiny faint">(${shareNote(x.steps)}, of ${money(x.full)})</span>` : x.share != null && x.share !== 100 ? ` <span class="tiny faint">(${x.share}% of ${money(x.full)})</span>` : ''}</td><td>${money(x.amt)}</td></tr>`;
     return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${BIZ_KINDS[b.kind] && b.kind !== 'other' ? esc(BIZ_KINDS[b.kind].label) + '. ' : ''}${esc(label)}</p></div><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></div>
       <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div>${bizHasCos(b) ? `<div class="ratio"><span class="small muted">Gross profit</span><b class="${r.gross >= 0 ? 'pos' : 'neg'}">${money(r.gross, base(), { sign: true })}</b><span class="tiny faint">${r.grossMargin == null ? '' : `${Math.round(r.grossMargin * 100)}% of sales after cost of sales`}</span></div>` : ''}<div class="ratio"><span class="small muted">Expenses</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)}% of what it earns` : 'Expenses are higher than income'}</span></div></div>
       <p class="small muted" style="margin-bottom:6px">12 months to ${fmtMonthLong(endK)}. Point at a month for its income, expenses and profit, or tap it to see its details.</p><div class="chartbox biz-chart"><canvas id="c-biz-${b.id}" role="img" aria-label="Income, expenses and profit for each of the last 12 months"></canvas></div>
@@ -4449,6 +4466,21 @@ function bizMonthTable(h, selK) {
       <div class="bm-item tot"><span class="bm-l"><b>Total, ${plural(rows.length, 'month')}</b><span class="tiny faint">Income ${money(tInc)}, expenses ${money(tCost)}</span><span class="tiny faint">Average profit ${money(tP / rows.length, base(), { sign: true })} a month</span></span><span class="bm-r"><b class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</b></span></div></div></details>`;
 }
 const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '🧰', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾', '💇', '🌾', '🔨', '🚐', '🎓'];
+// Asks from when a changed business share applies. A change of estimate counts from then on; earlier records keep their share.
+function shareWhen(changed) {
+  return new Promise(res => {
+    const m0 = today().slice(0, 7);
+    openModal(`${sheetHead('When does the new share start?')}<div class="sheet-b">
+      <ul class="small" style="margin:0 0 12px 18px">${changed.map(x => `<li><b>${esc(x.name || 'Line')}</b>: ${x.was}% → ${x.c.share}%</li>`).join('')}</ul>
+      <label class="check" style="margin-bottom:8px"><input type="radio" name="sw" value="from" checked> <span>From this month on. Earlier records keep their old share.</span></label>
+      <label class="field" style="margin:0 0 12px 26px"><span>First month at the new share</span><input type="month" id="sw-m" value="${m0}"></label>
+      <label class="check"><input type="radio" name="sw" value="all"> <span>For all my records, including past years. Use this only if the old share was a mistake.</span></label>
+      </div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Save business</button></div>`, {
+      size: 'sm', onMount: (s, close) => { let done = false; const wrap = s.parentNode; wrap._onclose = () => { if (!done) res(null); };
+        s.querySelector('[data-ok]').onclick = () => { const all = s.querySelector('input[name=sw]:checked').value === 'all', mv = s.querySelector('#sw-m').value || m0; done = true; close(); res({ all, from: mv + '-01' }); }; },
+    });
+  });
+}
 function bizForm(b, opts = {}) {
   const isNew = !b || !!opts.isNew;
   b = b ? JSON.parse(JSON.stringify(b)) : { id: uuid(), name: '', icon: '💼', kind: '', incomeCats: [], costCats: [], costAccounts: [] };
@@ -4521,6 +4553,17 @@ function bizForm(b, opts = {}) {
         if (!name) { err.textContent = 'Give the business a name.'; return; }
         if (!b.incomeCats.length) { err.textContent = 'Choose at least one income line.'; return; }
         b.name = name;
+        const orig = businesses().find(x => x.id === b.id), changed = [];
+        for (const [kind, key] of [['costCats', 'id'], ['costAccounts', 'id']]) for (const c of b[kind] || []) {
+          const o = orig && (orig[kind] || []).find(x => x[key] === c.id);
+          if (!o) { c.steps = [{ from: null, share: c.share }]; continue; }
+          c.steps = shareSteps(o).map(x => ({ ...x }));
+          const was = shareAt(o, today()); if (was !== c.share) changed.push({ c, was, name: kind === 'costCats' ? (CAT.get(c.id) || {}).name : (ACC.get(c.id) || {}).name });
+        }
+        if (changed.length) {
+          const when = await shareWhen(changed); if (!when) return;
+          for (const { c } of changed) c.steps = when.all ? [{ from: null, share: c.share }] : [...c.steps.filter(x => !x.from || x.from < when.from), { from: when.from, share: c.share }];
+        }
         const list = businesses().filter(x => x.id !== b.id); list.push(b);
         close(); await save('settings', { ...S.settings, businesses: list }); toast(isNew ? 'Business added' : 'Changes saved'); renderView();
       };
@@ -5988,9 +6031,9 @@ function authArt() {
     <div class="auth-mid"><div><h1>Every account, every currency, one clear picture.</h1><p class="lede">Track what comes in and what goes out, know your cash position and net worth, and bring in statements from any bank or money app.</p></div>
     <div class="specimen" aria-hidden="true"><p class="small" style="color:var(--on-indigo2)">Net worth</p><p class="fig">CA$47,050.20</p><div class="scale" style="margin:14px 0 10px"><i style="width:80%;transition:none"></i></div><div class="scale-legend"><span><i class="dot a"></i>You own <b>CA$62,480</b></span><span><i class="dot l"></i>You owe <b>CA$15,430</b></span></div></div></div>
     <div class="trust">
-      <div>${ic('lock', 20)}<span><b>Encrypted on your device.</b> Designed so that not even the people who run ${esc(CONFIG.APP_NAME)} can read your records.</span></div>
-      <div>${ic('wallet', 20)}<span><b>No bank logins.</b> You choose what to add, by hand or from a statement file.</span></div>
-      <div>${ic('scale', 20)}<span><b>Any currency, anywhere.</b> See it all in the currency you live in.</span></div>
+      <div>${ic('lock', 20)}<span><b>Encrypted on your device.</b><span class="tr-more"> Designed so that not even the people who run ${esc(CONFIG.APP_NAME)} can read your records.</span></span></div>
+      <div>${ic('wallet', 20)}<span><b>No bank logins.</b><span class="tr-more"> You choose what to add, by hand or from a statement file.</span></span></div>
+      <div class="tr-wide">${ic('scale', 20)}<span><b>Any currency, anywhere.</b> See it all in the currency you live in.</span></div>
       <div>${ic('shield', 20)}<span><b>${esc(CONFIG.APP_NAME)} is not a lender</b> and does not offer loans.</span></div>
     </div><p class="auth-lender">${ic('shield', 16)}<span>${esc(CONFIG.APP_NAME)} is not a lender and does not offer loans.</span></p></section>`;
 }
