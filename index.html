@@ -639,7 +639,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -4870,6 +4870,16 @@ function showLegal(key, after) {
 }
 document.addEventListener('click', e => { const a = e.target.closest('[data-legal]'); if (!a) return; e.preventDefault(); e.stopPropagation(); showLegal(a.dataset.legal); }, true);
 const legalLinks = () => `<a href="#" data-legal="terms">Terms of Use</a> and <a href="#" data-legal="privacy">Privacy Notice</a>`;
+const SIKA_EMAIL = 'sika.finance.app@gmail.com';
+const contactLink = () => `<a href="mailto:${SIKA_EMAIL}?subject=${encodeURIComponent('Question about Sika')}">Contact Sika</a>`;
+// Settings: send Sika a message (signed in it goes through the email function to the admins, with your email to reply to; elsewhere, your email app)
+function contactPanel() {
+  const cloud = S.mode === 'cloud';
+  return `<section class="panel s12" id="contact-sika"><div class="panel-h"><div><h3>Contact Sika</h3><p class="small muted" style="margin-top:2px">Questions, problems or ideas. ${cloud ? 'Sika replies to the email you sign in with.' : `Or email <a href="mailto:${SIKA_EMAIL}">${SIKA_EMAIL}</a>.`} Please don’t include account numbers, passwords or other financial details.</p></div></div>
+    ${cloud ? `<div class="grid2"><label class="field"><span>About</span><select id="ct-topic"><option>A question</option><option>Something isn’t working</option><option>An idea for Sika</option><option>Accountant help</option><option>My account or sign-in</option><option>Something else</option></select></label><span></span></div>
+    <label class="field" style="margin-top:12px"><span>Your message</span><textarea id="ct-msg" rows="4" maxlength="2000" placeholder="Tell us what you need"></textarea></label>
+    <p class="err" id="ct-err"></p><button class="btn" style="margin-top:6px" data-act="contact-send">${ic('inbox', 16)}Send message</button>` : `<a class="btn" href="mailto:${SIKA_EMAIL}?subject=${encodeURIComponent('Question about Sika')}">${ic('inbox', 16)}Email Sika</a>`}</section>`;
+}
 // Members who joined before the documents existed, or before a new version, accept once before continuing
 function ensureTermsAccepted() {
   const meta = (S.user && S.user.user_metadata) || {};
@@ -5715,6 +5725,7 @@ VIEWS.prefs = () => {
     ${installCard()}
     ${guidePanel()}
     ${legalPanel()}
+    ${contactPanel()}
     ${helpPanel()}
     <section class="panel s12"><h3>Your data</h3><p class="small muted" style="margin:4px 0 14px">It’s yours. Take a copy any time, move it elsewhere, or remove it.</p>
       <div class="hstack">
@@ -6145,6 +6156,18 @@ function inviteShareHtml(code, email) {
 }
 const ADMIN_ACTS = {
   'adm-days': el => { ADM_DAYS = Number(el.dataset.v); loadAdmin(); },
+  'contact-send': async el => {
+    const msg = ($('#ct-msg') || {}).value?.trim() || '', topic = ($('#ct-topic') || {}).value || 'A question', err = $('#ct-err'); if (err) err.textContent = '';
+    if (msg.length < 5) { if (err) err.textContent = 'Write a few words first.'; return; }
+    el.disabled = true;
+    try {
+      const { data, error } = await sb.functions.invoke('sika-notify', { body: { type: 'contact', id: topic, message: msg } });
+      let m = data && data.error; if (error) { try { m = (await error.context.json()).error; } catch { m = error.message; } }
+      if (m || !data || !data.ok) throw new Error(m || 'not sent');
+      $('#ct-msg').value = ''; toast('Message sent. Sika will reply to your email.');
+    } catch (e) { if (err) err.innerHTML = `Couldn’t send it (${esc(e.message || e)}). You can email <a href="mailto:${SIKA_EMAIL}">${SIKA_EMAIL}</a> instead.`; }
+    el.disabled = false;
+  },
   // Sends the invite from Sika's own Gmail, through the email function (sika-notify, type 'invite')
   'adm-email-invite': el => {
     const code = el.dataset.code, locked = el.dataset.email;
@@ -6250,11 +6273,11 @@ function authCard() {
   switch (v) {
     case 'loading': return `<div class="center-screen" style="min-height:40vh"><div class="spinner"></div></div>`;
     case 'demo-only': return CONFIG.TEASER
-      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()}</p>`
+      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()} · ${contactLink()}</p>`
       : `<h2>Explore ${esc(CONFIG.APP_NAME)}</h2>${m}<p class="muted">This copy isn’t connected to a database yet, so it runs as a demo. Sample data is created and stays only on this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Setting it up for real? Follow the README to connect a free Supabase project. Then people can create private, encrypted accounts.</p>`;
     case 'signin': return `${sw('signin')}${m}<form id="a-form" class="stack" novalidate>
       <label class="field"><span>Email</span><input type="email" id="a-email" name="username" autocomplete="username" required></label>${pwField('Password')}
-      <p class="err" id="a-err"></p><button class="btn block" type="submit">Sign in</button></form><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()}</p>
+      <p class="err" id="a-err"></p><button class="btn block" type="submit">Sign in</button></form><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()} · ${contactLink()}</p>
       <button type="button" class="link" data-auth="forgot">Forgot your password?</button>${demoBtn}`;
     case 'signup': {
       const inv = S.pub.registration_mode !== 'open' && !S.pub.setup;
