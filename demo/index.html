@@ -642,7 +642,7 @@ const CONFIG = {
   APP_NAME: 'Sika',
   TEASER: 'Sika opens on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -6026,9 +6026,10 @@ async function loadAdmin() {
       <label class="field" style="margin-top:18px"><span>Announcement shown to everyone</span><textarea id="adm-ann" maxlength="500" placeholder="For example: Sika will be updated on Sunday evening.">${esc(S.pub.announcement || '')}</textarea></label>
       <div style="margin-top:10px"><button class="btn ghost sm" data-act="adm-ann">Save announcement</button></div></section>
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
+    <section class="panel s12" id="adm-admins"><div class="panel-h"><h3>Admins</h3></div><p class="small muted">Loading…</p></section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
     </div><div class="dash" id="adm-guide" style="margin-top:18px"></div><div class="dash" id="adm-demo" style="margin-top:18px"></div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
-    drawAdminAnalytics(ov); loadMemberStats(); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
+    drawAdminAnalytics(ov); loadMemberStats(); loadAdmins(users); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
@@ -6063,6 +6064,39 @@ function adminAnalytics(ov) {
   </div><div id="adm-members"></div>`;
 }
 // New members, where they came from, demo to sign-up, visit length, most-used pages and feature use (member-metrics.sql)
+// Admins: who can run Sika's Admin page. Added and removed with a button; the database refuses to remove the last one (admin-roles.sql)
+let ADM_USERS = [];
+async function loadAdmins(users) {
+  const box = $('#adm-admins'); if (!box) return; ADM_USERS = users || []; let list;
+  try {
+    if (S.mode === 'demo') list = ADM_USERS.filter(u => u.u_is_admin).map(u => ({ a_email: u.u_email, a_since: u.u_joined, a_me: true }));
+    else { const r = await sb.rpc('admin_admins'); if (r.error) throw r.error; list = r.data || []; }
+  } catch (e) { box.innerHTML = `<div class="panel-h"><h3>Admins</h3></div><div class="notice info small">${ic('flag', 18)}<span>To add or remove admins here, run <b>admin-roles.sql</b> in Supabase (once).</span></div>`; return; }
+  const one = list.length <= 1;
+  box.innerHTML = `<div class="panel-h"><div><h3>Admins</h3><p class="small muted" style="margin-top:2px">Admins can invite people, approve accountants, see the counts on this page and publish the Member Guide. Like everyone, they can’t see anyone’s financial records.</p></div><button class="btn sm" data-act="adm-admin-add">${ic('plus', 16)}Add an admin</button></div>
+    <div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Admin since</th><th></th></tr></thead><tbody>${list.map(a => `<tr><td>${esc(a.a_email)}${a.a_me ? ' <span class="tag">You</span>' : ''}</td><td>${fmtStamp(a.a_since)}</td><td class="r">${one ? '<span class="tiny faint">Sika always keeps at least one admin</span>' : `<button class="btn sm quiet" data-act="adm-admin-rm" data-email="${esc(a.a_email)}" data-me="${a.a_me ? 1 : 0}">${a.a_me ? 'Remove me' : 'Remove'}</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function adminAddForm() {
+  const pool = ADM_USERS.filter(u => !u.u_is_admin && u.u_email);
+  if (!pool.length) { toast('Everyone with a Sika account is already an admin. Invite the person first, then add them here.'); return; }
+  openModal(`${sheetHead('Add an admin')}<div class="sheet-b"><p class="small muted">Choose someone who already has a Sika account. They’ll be able to invite people, approve accountants and see the counts on the Admin page. They can’t see anyone’s financial records.</p>
+    <label class="field"><span>Find a member</span><input id="aa-q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type part of their email"></label>
+    <label class="field"><span>Member</span><select id="aa-email" size="6" style="height:auto">${pool.map(u => `<option value="${esc(u.u_email)}">${esc(u.u_email)}</option>`).join('')}</select></label>
+    <p class="err" id="aa-err"></p></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Make admin</button></div>`, {
+    size: 'sm', onMount: (s, close) => {
+      const q = s.querySelector('#aa-q'), sel = s.querySelector('#aa-email');
+      q.addEventListener('input', () => { const k = q.value.trim().toLowerCase(); [...sel.options].forEach(o => { o.hidden = !!k && !o.value.toLowerCase().includes(k); }); const f = [...sel.options].find(o => !o.hidden); if (f) sel.value = f.value; });
+      s.querySelector('[data-ok]').onclick = async () => {
+        const email = sel.value; if (!email) { s.querySelector('#aa-err').textContent = 'Choose a member.'; return; }
+        if (!confirm(`Make ${email} an admin?`)) return;
+        if (S.mode === 'demo') { close(); toast('In the demo, nothing is saved.'); return; }
+        const { error } = await sb.rpc('admin_add_admin', { p_email: email });
+        if (error) { s.querySelector('#aa-err').textContent = /NOT_A_MEMBER/.test(error.message) ? 'That email has no Sika account yet. Invite them first.' : 'Couldn’t add the admin: ' + error.message; return; }
+        close(); toast(`${email} is now an admin`); loadAdmin();
+      };
+    },
+  });
+}
 async function loadMemberStats() {
   const box = $('#adm-members'); if (!box) return; let m;
   try {
@@ -6106,10 +6140,29 @@ const inviteText = code => `I’m inviting you to ${CONFIG.APP_NAME}, a private 
 function inviteShareHtml(code, email) {
   const link = inviteLink(code);
   return `<div class="notice" style="flex-direction:column;align-items:stretch;gap:10px"><span>Invite ready. Code <b>${esc(code)}</b></span><input readonly value="${esc(link)}" onclick="this.select()">
-  <div class="hstack"><button class="btn sm" data-act="adm-copy" data-text="${esc(link)}">${ic('copy', 16)}Copy link</button>${navigator.share ? `<button class="btn sm ghost" data-act="adm-native" data-code="${esc(code)}">${ic('share', 16)}Share</button>` : ''}<a class="btn sm ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteText(code))}">WhatsApp</a><a class="btn sm ghost" href="mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent('Your invite to ' + CONFIG.APP_NAME)}&body=${encodeURIComponent(inviteText(code))}">Email</a></div></div>`;
+  <div class="hstack"><button class="btn sm" data-act="adm-copy" data-text="${esc(link)}">${ic('copy', 16)}Copy link</button>${navigator.share ? `<button class="btn sm ghost" data-act="adm-native" data-code="${esc(code)}">${ic('share', 16)}Share</button>` : ''}<a class="btn sm ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteText(code))}">WhatsApp</a><button class="btn sm ghost" data-act="adm-email-invite" data-code="${esc(code)}" data-email="${esc(email || '')}">${ic('inbox', 16)}Email from Sika</button><a class="btn sm quiet" href="mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent('Your invite to ' + CONFIG.APP_NAME)}&body=${encodeURIComponent(inviteText(code))}">My email app</a></div></div>`;
 }
 const ADMIN_ACTS = {
   'adm-days': el => { ADM_DAYS = Number(el.dataset.v); loadAdmin(); },
+  // Sends the invite from Sika's own Gmail, through the email function (sika-notify, type 'invite')
+  'adm-email-invite': el => {
+    const code = el.dataset.code, locked = el.dataset.email;
+    const send = async (to, done) => {
+      if (S.mode === 'demo') { done && done(); toast('In the demo, nothing is sent.'); return; }
+      el.disabled = true;
+      try {
+        const { data, error } = await sb.functions.invoke('sika-notify', { body: { type: 'invite', id: code, to } });
+        let msg = data && data.error; if (error) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } }
+        if (msg || !data || !data.ok) throw new Error(msg || 'not sent');
+        done && done(); toast(`Invite emailed to ${locked || to} from Sika`);
+      } catch (e) { toast('Couldn’t send the email: ' + (e.message || e) + '. You can still copy the link.', 'warn'); }
+      el.disabled = false;
+    };
+    if (locked) { if (confirm(`Email this invite to ${locked} from Sika’s email address?`)) send(locked); return; }
+    openModal(`${sheetHead('Email this invite from Sika')}<div class="sheet-b"><p class="small muted">Sika sends the invite link from its own email address, with a short welcome and the demo link.</p><label class="field"><span>Their email</span><input id="ie-to" type="email" autocomplete="off" placeholder="name@example.com"></label><p class="err" id="ie-err"></p></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>${ic('inbox', 16)}Send invite</button></div>`, {
+      size: 'sm', onMount: (s, close) => { s.querySelector('#ie-to').focus(); s.querySelector('[data-ok]').onclick = () => { const to = s.querySelector('#ie-to').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { s.querySelector('#ie-err').textContent = 'That email doesn’t look right.'; return; } send(to, close); }; },
+    });
+  },
   'adm-invite': async () => {
     const email = $('#iv-email').value.trim(), note = $('#iv-note').value.trim(), uses = Number($('#iv-uses').value), days = Number($('#iv-days').value);
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('That email doesn’t look right.', 'warn'); return; }
@@ -6124,6 +6177,16 @@ const ADMIN_ACTS = {
   'adm-share': el => { openModal(`${sheetHead('Share invite')}<div class="sheet-b">${inviteShareHtml(el.dataset.code, el.dataset.email)}</div>`, { size: 'sm' }); },
   'adm-copy': el => copyText(el.dataset.text),
   'adm-native': async el => { try { await navigator.share({ title: `Join ${CONFIG.APP_NAME}`, text: inviteText(el.dataset.code), url: inviteLink(el.dataset.code) }); } catch { /* cancelled */ } },
+  'adm-admin-add': () => adminAddForm(),
+  'adm-admin-rm': async el => {
+    const email = el.dataset.email, me = el.dataset.me === '1';
+    if (!confirm(me ? 'Remove yourself as an admin? You’ll lose the Admin page straight away. Another admin can add you back.' : `Remove ${email} as an admin? They keep their Sika account and records.`)) return;
+    if (S.mode === 'demo') { toast('In the demo, nothing is saved.'); return; }
+    const { error } = await sb.rpc('admin_remove_admin', { p_email: email });
+    if (error) { toast(/LAST_ADMIN/.test(error.message) ? 'Sika needs at least one admin, so the last one can’t be removed.' : 'Couldn’t remove the admin: ' + error.message); return; }
+    toast(me ? 'You’re no longer an admin' : `${email} is no longer an admin`);
+    if (me) { S.isAdmin = false; location.hash = '#home'; renderShell && renderShell(); renderView(); } else loadAdmin();
+  },
   'adm-revoke': async el => {
     if (!(await ask('Revoke this invite?', `Code <b>${esc(el.dataset.code)}</b> will stop working. People who already joined keep their accounts.`, { ok: 'Revoke', danger: true }))) return;
     if (S.mode === 'demo') { toast('In the demo, admin changes aren’t saved.', 'warn'); return; }
