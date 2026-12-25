@@ -638,7 +638,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -6549,7 +6549,9 @@ const DEMO_COUNTRIES = [
       [null, 0.15, 'cash', [8, 40], 'transit', ['Trotro fare', 'Taxi']], [null, 0.08, 'wallet', [30, 120], 'transit', ['Bolt', 'Uber', 'Yango']], [null, 0.05, 'chq', [80, 450], 'shopping', ['Jumia', 'Melcom', 'Game']], [null, 0.03, 'cash', [30, 60], 'personal', ['Barber']]],
     review: [[1, 'chq', 420, 'Jumia', 'JUMIA GH ONLINE PAYMENT', 'shopping', 'jumia'], [2, 'wallet', 45, 'Auntie Muni Waakye', 'MOMO PAY AUNTIE MUNI WAAKYE'], [3, 'wallet', 300, 'MoMo to Kwame', 'MOMO TRANSFER TO KWAME MENSAH', 'transfer', 'momo transfer']],
     rec: [['Salary loan repayment', 'chq', 950, null, 2, { to: 'loan' }], ['DStv Compact', 'chq', 365, 'subscriptions', 10], ['Church tithe', 'chq', 850, 'giving', 14], ['Mum – upkeep', 'wallet', 800, 'family', 12], ['ECG prepaid', 'wallet', 320, 'utilities', 7, { auto: false }]],
-    budgets: [['groceries', 2400], ['dining', 600], ['transport', 1600], ['family', 1000], ['phone', 300], ['utilities', 500]], rule: ['ecg', 'utilities'] },
+    budgets: [['groceries', 2400], ['dining', 600], ['transport', 1600], ['family', 1000], ['phone', 300], ['utilities', 500]], rule: ['ecg', 'utilities'],
+    // A financed car Ama drives for Bolt and Uber (How-To 16): loan started 17 months ago, paid monthly from MoMo, fares coming in most days
+    carLoan: { car: ['Toyota Corolla', 'Bolt and Uber car'], openValue: 132000, drop: [2200, 2600], loan: ['Car loan', 'Stanbic Bank'], principal: 170000, payment: 5732, rate: 26, monthsAgo: 17, payFrom: 'wallet', fares: [300, 520], fuel: [150, 260] } },
 
   { code: 'NG', flag: '🇳🇬', name: 'Nigeria', cur: 'NGN', person: 'Chidi', order: 'DMY',
     accounts: { chq: ['Current Account', 'bank', 1100000, 'GTBank'], sav: ['Savings', 'savings', 650000, 'PiggyVest'], cash: ['Cash', 'cash', 60000, ''], wallet: ['OPay wallet', 'mobile', 60000, 'OPay'],
@@ -6711,6 +6713,22 @@ function buildDemo(code = 'CA') {
     const wd = dOf(d).getDay();
     for (const [w, p, a, range, key, payees] of P.d) if (A[a] && (w === null || w === wd) && rnd() < p) T(d, 'expense', A[a], amt(range[0], range[1]), key, pick(payees));
   }
+  // A financed car: the loan's earlier payments happened before the sample starts, so the loan opens at what was still owed then
+  if (P.carLoan && A[P.carLoan.payFrom]) {
+    const C = P.carLoan, ls = monthStart(addMonths(t, -C.monthsAgo)), first = addMonths(ls, 1), from = A[C.payFrom];
+    let before = 0; for (let d = first; d < start; d = addMonths(d, 1)) before++;
+    const L = { principal: C.principal, payment: C.payment, freq: 'monthly', first, start: ls, basis: 'rate', rate: C.rate, totalInterest: '', paidBefore: before };
+    const terms = loanTerms({ type: 'loan', loan: L }), owed = before && terms ? terms.rows[before - 1].bal : C.principal;
+    if (!cats.some(c => c.key === 'rideshare_in')) cats.push({ id: uuid(), key: 'rideshare_in', name: 'Rideshare and delivery earnings', kind: 'income', icon: '🚗', color: '#0C8599', archived: false });
+    A.car = acc(C.car[0], 'vehicle', P.cur, C.openValue, C.car[1], { depreciation: 15 });
+    A.carloan = acc(C.loan[0], 'loan', P.cur, round2(owed), C.loan[1], { loan: { ...L, assetId: A.car.id } });
+    accounts.push(A.car, A.carloan);
+    for (let i = 0; i < 6; i++) { const ms = monthStart(addMonths(start, i)); if (ms >= first) X(ms, from, A.carloan, C.payment, 'Car loan payment');
+      const d27 = addDays(ms, 26); if (d27 <= t) txns.push({ id: uuid(), date: d27, type: 'adjust', accountId: A.car.id, amount: -amt(C.drop[0], C.drop[1]), payee: 'Value update', note: '', status: 'posted', source: 'manual', createdAt: ts(d27) }); }
+    for (let d = start; d <= t; d = addDays(d, 1)) { if (dOf(d).getDay() === 0) continue;
+      if (rnd() < 0.85) T(d, 'income', from, amt(C.fares[0], C.fares[1]), 'rideshare_in', pick(['Bolt', 'Uber']));
+      if (rnd() < 0.45) T(d, 'expense', from, amt(C.fuel[0], C.fuel[1]), 'transport', pick(['Goil', 'Star Oil', 'Shell'])); }
+  }
   // Pay the card each month for the previous month’s spending
   if (A.card) {
     let owed = A.card.opening;
@@ -6735,6 +6753,7 @@ function buildDemo(code = 'CA') {
   const budgets = P.budgets.map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
   const rules = [{ id: uuid(), text: P.rule[0], match: 'contains', dir: 'out', categoryId: ck(P.rule[1]), transferTo: null, createdAt: Date.now() }];
   const settings = { id: uuid(), name: P.person, base: P.cur, dateOrder: P.order, theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, demoCountry: P.code, createdAt: Date.now() };
+  if (P.carLoan && A.carloan) settings.businesses = [...(settings.businesses || []), { id: uuid(), name: 'Bolt and Uber driving', icon: '🚖', kind: 'driving', incomeCats: [ck('rideshare_in')], costCats: [{ id: ck('transport'), share: 70, cos: false, steps: [{ from: null, share: 70 }] }], costAccounts: [{ id: A.carloan.id, mode: 'interest', share: 100, steps: [{ from: null, share: 100 }] }] }];
   const R2 = (kind, list) => list.map(o => ({ id: o.id, kind, data: o }));
   return [...R2('settings', [settings]), ...R2('account', accounts), ...R2('category', cats), ...R2('txn', txns), ...R2('recurring', recurring), ...R2('budget', budgets), ...R2('rule', rules)];
 }
