@@ -452,6 +452,9 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .combo-list button.on,.combo-list button:hover{background:var(--hair2)}
 .combo-hidden{display:none!important}
 .install-card .install-steps{margin:0 0 4px 18px;line-height:1.7}
+.pos-t{color:#2B8A3E}.neg-t{color:#C92A2A}.eq-list{display:grid;gap:14px}.eq-row{display:grid;gap:6px;color:inherit;text-decoration:none}.eq-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.eq-bar{height:8px;border-radius:6px;background:rgba(43,138,62,.18);overflow:hidden}.eq-bar i{display:block;height:100%;background:#862E9C;border-radius:6px}.eq-bar.over{background:rgba(201,42,42,.18)}
+.mbars{display:grid;gap:8px}.mbar{display:grid;grid-template-columns:minmax(110px,38%) 1fr auto;gap:10px;align-items:center}.mtrack{height:8px;border-radius:6px;background:var(--hair2);overflow:hidden}.mtrack i{display:block;height:100%;background:var(--brass,#C9A24D);border-radius:6px}
+.mcol{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:6px}.mcol span{flex:1;min-height:2px;background:var(--brass,#C9A24D);border-radius:3px 3px 0 0;opacity:.85}
 .install-card .install-foot{justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center}.install-card .install-pick select{width:100%}
 .or-line{display:flex;align-items:center;gap:10px;color:var(--faint,#8A8DA3);font-size:13px;margin:14px 0 4px}
 .or-line:before,.or-line:after{content:'';flex:1;border-top:1px solid var(--hair,#E6E1D4)}
@@ -635,7 +638,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -1041,6 +1044,11 @@ const Demo = {
   reset() { this.mem = null; try { localStorage.removeItem(this.KEY); } catch { /* ignore */ } },
 };
 
+// Examples for the Investments account type, by home currency, so members recognise their own kinds of investment
+function investLabel() {
+  let c = ''; try { c = base(); } catch { /* settings not loaded yet */ }
+  return 'Investments (' + ({ GHS: 'unit trusts, mutual funds, shares, T-bills', CAD: 'TFSA, RRSP, stocks, funds', NGN: 'mutual funds, shares, treasury bills', KES: 'unit trusts, money market funds, shares, T-bills', ZAR: 'unit trusts, shares, retirement annuities', USD: '401(k), IRA, stocks, funds', GBP: 'ISA, pension, shares, funds', EUR: 'shares, funds, pension savings', INR: 'mutual funds, shares, PPF, fixed deposits' }[c] || 'shares, funds, retirement savings') + ')';
+}
 let sb = null; // Supabase client
 const Cloud = {
   unreadable: 0,
@@ -1148,7 +1156,7 @@ const ACCT = {
   cash:        { label: 'Cash wallet', short: 'Cash', group: 'asset', cls: 'current', liquid: true, icon: '💵', color: '#2F9E44' },
   mobile:      { label: 'Mobile money wallet', short: 'Mobile money', group: 'asset', cls: 'current', liquid: true, icon: '📱', color: '#E8A400' },
   receivable:  { label: 'Money owed to me', short: 'Owed to me', group: 'asset', cls: 'current', liquid: false, icon: '🤝', color: '#7048E8' },
-  investment:  { label: 'Investments (TFSA, RRSP, stocks, funds)', short: 'Investment', group: 'asset', cls: 'noncurrent', liquid: false, icon: '📈', color: '#0C8599' },
+  investment:  { get label() { return investLabel(); }, short: 'Investment', group: 'asset', cls: 'noncurrent', liquid: false, icon: '📈', color: '#0C8599' },
   property:    { label: 'Property or land', short: 'Property', group: 'asset', cls: 'noncurrent', liquid: false, icon: '🏠', color: '#B88A2E' },
   vehicle:     { label: 'Vehicle', short: 'Vehicle', group: 'asset', cls: 'noncurrent', liquid: false, icon: '🚗', color: '#495057' },
   other_asset: { label: 'Other asset', short: 'Asset', group: 'asset', cls: 'noncurrent', liquid: false, icon: '💎', color: '#9C36B5' },
@@ -2565,6 +2573,23 @@ function usageContext() {
   const device = /iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'phone' : 'computer';
   return { p_tz: tz.slice(0, 64), p_region: region, p_device: device, p_lang: lang };
 }
+/* ---------- Member metrics (signed-in members): pages opened, visit length and first use of features ----------
+   Counted per member without any record content, names or amounts, for the admin's Growth and reach. Needs member-metrics.sql. */
+try { const q = new URLSearchParams(BOOT.search).get('src'); if (q && !localStorage.getItem('sika-src')) localStorage.setItem('sika-src', q.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40)); } catch { /* private mode */ }
+const firstSource = () => { try { return localStorage.getItem('sika-src') || ''; } catch { return ''; } };
+const demoVisitorId = () => { try { return localStorage.getItem('sika-demo-visitor') || ''; } catch { return ''; } };
+const MemberStats = {
+  sent: new Set(), last: '', t0: Date.now(), token: null,
+  on() { return S.mode === 'cloud' && !!sb; },
+  page(name) { if (!this.on() || !name || name === this.last) return; this.last = name; Promise.resolve(sb.rpc('log_member_event', { p_event: 'page', p_detail: String(name).slice(0, 40) })).then(() => {}, () => {}); this.keep(); },
+  feature(name) { if (!this.on() || this.sent.has(name)) return; this.sent.add(name); Promise.resolve(sb.rpc('log_member_event', { p_event: 'feature', p_detail: name })).then(() => {}, () => {}); },
+  async keep() { try { const { data } = await sb.auth.getSession(); this.token = (data && data.session && data.session.access_token) || this.token; } catch { /* offline */ } },
+  // When the page is hidden or closed: how long this visit lasted, sent even as the page closes
+  leave() { if (!this.on() || !this.token) return; const secs = Math.round((Date.now() - this.t0) / 1000); this.t0 = Date.now(); if (secs < 5) return;
+    try { fetch(CONFIG.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/log_member_event', { method: 'POST', keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + this.token }, body: JSON.stringify({ p_event: 'leave', p_seconds: secs }) }); } catch { /* ignore */ } },
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') MemberStats.leave(); else MemberStats.t0 = Date.now(); });
+
 /* ---------- Demo reach: anonymous counts of who tries the demo ----------
    A random visitor number kept in this browser, the rough region (time zone), the kind of device, where the link was
    opened from (?src=…), which demo pages were opened and how long the visit lasted. Never names, emails or amounts. */
@@ -2726,6 +2751,56 @@ function loanSetupFix(a, L) {
   if (!others.length && Math.abs(Math.abs(Number(a.opening) || 0) - gap - L.T.principal) <= 1) return { kind: 'opening', to: L.T.principal, gap };
   return null;
 }
+
+/* ---------- Equity in what a loan paid for: the asset's value minus what is still owed on the loan ----------
+   Positive equity: the car (house, land…) is worth more than the loan. Negative equity: the loan is bigger than its value. */
+const DEP_DEFAULT = { vehicle: 15, property: 0, other_asset: 10 };
+const depOf = A => (A && A.depreciation != null && A.depreciation !== '' ? Number(A.depreciation) : (DEP_DEFAULT[A && A.type] ?? 10));
+// The asset a loan paid for: chosen in the loan details, or found from the entry that set the loan up (a transfer from the loan to the asset)
+function loanAsset(a) {
+  if (!a || !['loan', 'mortgage'].includes(a.type)) return null;
+  const id = a.loan && a.loan.assetId;
+  if (id === 'none') return null;
+  if (id && ACC.get(id)) return ACC.get(id);
+  const isA = x => x && !x.archived && ['vehicle', 'property', 'other_asset'].includes(x.type);
+  const t = S.txns.find(t => t.type === 'transfer' && t.accountId === a.id && isA(ACC.get(t.toAccountId)));
+  return t ? ACC.get(t.toAccountId) : null;
+}
+function equityOf(a) {
+  const A = loanAsset(a); if (!A) return null;
+  const v = valuesAt(today()); let L = null; try { L = a.loan ? loanSplits(a) : null; } catch { L = null; }
+  const owedL = L ? L.owed : Math.max(0, -(v.get(a.id) || 0));
+  const value = toBase(v.get(A.id) || 0, A.currency), owed = toBase(owedL, a.currency);
+  const upd = S.txns.filter(t => t.type === 'adjust' && t.accountId === A.id).map(t => t.date).sort().pop() || A.openedOn;
+  return { A, L, value, owed, equity: value - owed, ltv: value > 0 ? owed / value : null, updated: upd };
+}
+// Month by month: the asset's value and what was owed. Past months come from your records; future months are estimates
+// from the loan's remaining payments and the asset losing its yearly share of value.
+function equitySeries(a, E) {
+  const tdy = today(), L = E.L, add1 = m => { const t = new Date(m + 'T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + 1); return t.toISOString().slice(0, 10); };
+  const end = m => { const t = new Date(m + 'T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + 1); t.setUTCDate(0); return t.toISOString().slice(0, 10); };
+  const start = ((L && L.T && L.T.start) || E.A.openedOn || a.openedOn || addDays(tdy, -365)).slice(0, 7) + '-01';
+  const pts = []; let m = start < addDays(tdy, -3650) ? addDays(tdy, -3650).slice(0, 7) + '-01' : start;
+  while (m <= tdy && pts.length < 240) { const e = end(m) > tdy ? tdy : end(m), v = valuesAt(e); pts.push({ d: e, value: toBase(v.get(E.A.id) || 0, E.A.currency), owed: toBase(Math.max(0, -(v.get(a.id) || 0)), a.currency), est: false }); m = add1(m); }
+  if (pts.length) { pts[pts.length - 1].value = E.value; pts[pts.length - 1].owed = E.owed; }
+  const hist = pts.length, dep = depOf(E.A) / 100, payoff = L && L.payoff && L.payoff > tdy ? L.payoff : null;
+  if (L && L.T && E.owed > 0.5 && payoff) {
+    const T = L.T, owedAt = new Map();
+    if (T.daily) {   // the same daily interest the loan page uses, payment by payment
+      let b = L.owed, last = L.lastPay || T.start, d = L.lastPay || T.paidBefore ? loanNext(last, T.freq) : T.first, k = 0;
+      while (b > 0.005 && k < 3000) { const i = accrued(b, last, d, T.R), pay = Math.min(T.P, b + i); if (pay <= i) break; b = b + i - pay; owedAt.set(d.slice(0, 7), b); last = d; d = loanNext(d, T.freq); k++; }
+    }
+    let cur = add1(tdy.slice(0, 7) + '-01'), lastOwed = L.owed;
+    const months = Math.max(1, Math.round((new Date(payoff) - new Date(tdy)) / 2629800000));
+    for (let k = 1; k <= Math.min(months + 1, 120); k++) {
+      const key = cur.slice(0, 7); lastOwed = T.daily ? (owedAt.has(key) ? owedAt.get(key) : lastOwed) : Math.max(0, L.owed * (1 - k / months));
+      pts.push({ d: end(cur), value: E.value * Math.pow(1 - dep, k / 12), owed: toBase(Math.max(0, lastOwed), a.currency), est: true }); cur = add1(cur);
+    }
+  }
+  let cross = null;
+  if (E.equity < 0) { const p = pts.slice(hist).find(p => p.value - p.owed >= 0); cross = p ? p.d : null; }
+  return { pts, hist, cross };
+}
 /* =====================================================================
    SCREENS (part 1) · shell, home, transactions, accounts, review
    ===================================================================== */
@@ -2793,7 +2868,7 @@ function route() {
 }
 function renderView() {
   const v = $('#view'); if (!v || !S.settings) return;
-  if (S.mode === 'demo') DemoStats.log('page', route().name);
+  if (S.mode === 'demo') DemoStats.log('page', route().name); else MemberStats.page(route().name);
   let { name, arg } = route();
   if (!VIEWS[name] || (name === 'admin' && !S.isAdmin)) name = 'home';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'account' && a.dataset.nav === 'accounts')));
@@ -2996,7 +3071,7 @@ VIEWS.home = () => {
   </section>
   ${payPanel(p)}
   ${pend ? `<a class="notice s12" href="#review">${ic('inbox', 20)}<span><b>${plural(pend, 'transaction needs', 'transactions need')} your review.</b> One tap each and your books are up to date.</span></a>` : ''}
-  ${bizCard()}${projCard()}<section class="panel s8 fill"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" role="img" aria-label="Money in, spending and what you kept, by month for the last 6 months"></canvas></div></section>
+  ${bizCard()}${projCard()}${equityCard()}<section class="panel s8 fill"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" role="img" aria-label="Money in, spending and what you kept, by month for the last 6 months"></canvas></div></section>
   <section class="panel s4"><div class="panel-h"><h3>Where it went this month</h3><a href="#report-incexp">Details</a></div>
     ${catData.length ? `<div class="chartbox round"><canvas id="c-cat" aria-label="Spending by category"></canvas></div><div class="legend">${catData.map(x => `<div><i class="dot" style="background:${x.c.color}"></i><span>${esc(x.c.name)}</span><b>${money(x.v)}</b></div>`).join('')}</div>` : emptyBox('No spending yet this month', 'Add what you spend and it shows up here.')}
   </section>
@@ -3509,6 +3584,42 @@ function accountRunning(a) {
   return { list, run };
 }
 const ACCT_VIEW = {}; // per account: { limit, month }
+
+// The loan page: positive or negative equity in what the loan paid for, with its story over time
+function equityPanel(a) {
+  if (!['loan', 'mortgage'].includes(a.type)) return '';
+  const E = equityOf(a);
+  if (!E) return `<section class="panel s12"><div class="panel-h"><div><h3>Equity</h3><p class="small muted">Link the car, house or land this loan paid for, and Sika shows whether it’s worth more or less than you still owe.</p></div><button class="btn sm" data-act="loan-details" data-id="${a.id}">${ic('plus', 16)}Link what it paid for</button></div></section>`;
+  const pos = E.equity >= 0, nm = esc(E.A.name), Q = equitySeries(a, E), dep = depOf(E.A);
+  const tile = (l, v, sub = '', cls = '') => `<div class="ratio"><span class="small muted">${l}</span><b class="${cls}">${v}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
+  const when = pos ? `${nm} is worth more than the loan` + (Q.pts.length > Q.hist ? ', and stays ahead as you keep paying' : '') : Q.cross ? `At your current payments, equity turns positive around <b>${fmtDate(Q.cross, { month: 'long', year: 'numeric' })}</b>` : `At your current payments, the loan stays bigger than ${nm}’s value until it is paid off`;
+  return `<section class="panel s12 eq-panel"><div class="panel-h"><div><h3>${pos ? 'Positive' : 'Negative'} equity in ${nm}</h3>
+      <p class="small ${pos ? 'pos-t' : 'neg-t'}" style="margin-top:2px">${pos ? `${nm} is worth ${money(E.equity)} more than you owe on this loan.` : `You owe ${money(-E.equity)} more than ${nm} is worth. If you sold it today, the sale wouldn’t clear the loan.`}</p></div>
+      <button class="btn sm ghost" data-act="update-balance" data-id="${E.A.id}">${ic('edit', 16)}Update its value</button></div>
+    <div class="ratio-strip" style="margin:4px 0 0;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+      ${tile('What it’s worth', money(E.value), `Value updated ${fmtDate(E.updated)}`)}${tile('Still owed', money(E.owed), 'On this loan')}
+      ${tile('Equity', `${pos ? '' : '−'}${money(Math.abs(E.equity))}`, pos ? 'Worth more than you owe' : 'Owe more than it’s worth', pos ? 'pos-t' : 'neg-t')}
+      ${tile('Loan to value', E.ltv == null ? '–' : Math.round(E.ltv * 100) + '%', 'Under 100% means positive equity')}</div>
+    <div class="chartbox" style="height:230px;margin-top:12px"><canvas id="c-equity" aria-label="Value, amount owed and equity over time"></canvas></div>
+    <p class="small muted" style="margin:10px 0 0">${when}. Dashed lines are estimates, with ${nm} losing about ${dep}% of its value a year <button type="button" class="link" data-act="eq-dep" data-id="${E.A.id}">change</button>. Update its value now and then to keep this true.</p></section>`;
+}
+function drawEquity(a) {
+  const E = equityOf(a); if (!E || !document.getElementById('c-equity')) return;
+  const { pts, hist } = equitySeries(a, E), dash = ctx => (ctx.p1DataIndex >= hist ? [6, 5] : undefined);
+  mkChart('c-equity', () => ({ type: 'line', data: { labels: pts.map(p => fmtMonth(p.d.slice(0, 7))), datasets: [
+    { label: 'What it’s worth', data: pts.map(p => round2(p.value)), borderColor: '#B88A2E', pointRadius: 0, borderWidth: 2, segment: { borderDash: dash } },
+    { label: 'Still owed', data: pts.map(p => round2(p.owed)), borderColor: '#862E9C', pointRadius: 0, borderWidth: 2, segment: { borderDash: dash } },
+    { label: 'Equity', data: pts.map(p => round2(p.value - p.owed)), borderColor: '#2B8A3E', backgroundColor: 'rgba(43,138,62,.10)', fill: 'origin', pointRadius: 0, borderWidth: 2.5, segment: { borderDash: dash, borderColor: ctx => (ctx.p1.parsed.y < 0 ? '#C92A2A' : '#2B8A3E') } },
+  ] }, options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${money(c.parsed.y).replace(/<[^>]+>/g, '')}` } } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 7 } }, y: { grid: { color: c => (c.tick.value === 0 ? '#868E96' : 'rgba(0,0,0,.05)') } } } } }));
+}
+// Home: a snapshot of equity in everything a loan paid for
+function equityCard() {
+  const rows = S.accounts.filter(a => ['loan', 'mortgage'].includes(a.type) && !a.archived).map(a => ({ a, E: equityOf(a) })).filter(x => x.E);
+  if (!rows.length) return '';
+  return `<section class="panel s4"><div class="panel-h"><h3>Equity in what you financed</h3></div><div class="eq-list">${rows.map(({ a, E }) => { const pos = E.equity >= 0, pct = E.value > 0 ? Math.min(100, Math.round(E.owed * 100 / E.value)) : 100;
+    return `<a class="eq-row" href="#account-${a.id}"><div class="eq-top"><span>${acctMeta(E.A.type).icon} <b>${esc(E.A.name)}</b></span><b class="${pos ? 'pos-t' : 'neg-t'}">${pos ? '+' : '−'}${money(Math.abs(E.equity))}</b></div>
+      <div class="eq-bar ${pos ? '' : 'over'}"><i style="width:${pct}%"></i></div><span class="tiny faint">${pos ? 'Positive' : 'Negative'} equity · you owe ${money(E.owed)} on a value of ${money(E.value)}</span></a>`; }).join('')}</div></section>`;
+}
 function loanPanel(a) {
   if (!['loan', 'mortgage'].includes(a.type)) return '';
   const L = loanSplits(a);
@@ -3546,6 +3657,7 @@ function loanForm(a) {
     <label class="field" id="ln-ti-w"><span>Total interest over the whole loan</span><input id="ln-ti" inputmode="decimal" placeholder="e.g. 16078.74" value="${esc(L.totalInterest)}"></label>
     <label class="field" id="ln-rate-w"><span>Annual interest rate (%)</span><input id="ln-rate" inputmode="decimal" placeholder="e.g. 7.78" value="${esc(L.rate)}"></label>
     <label class="field"><span>Payments made before your first one in Sika</span><input id="ln-before" inputmode="numeric" value="${esc(L.paidBefore)}"><small>${fp ? `Your first payment in Sika is on ${fmtDate(fp.date)}. If that was the loan’s first payment, leave 0.` : 'Leave 0 if Sika will have every payment.'}</small></label>
+    <label class="field"><span>What this loan paid for</span><select id="ln-asset"><option value="none">Nothing in Sika, or not linked</option>${S.accounts.filter(x => !x.archived && ['vehicle', 'property', 'other_asset'].includes(x.type)).map(x => `<option value="${x.id}" ${x.id === (loanAsset(a) || {}).id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><small>Link the car, house or land, and the loan page shows your equity in it. Not listed? Add it as a Vehicle, Property or Other asset account first.</small></label>
     <label class="field"><span>Count the interest as spending under</span><select id="ln-cat">${(() => { const cur = L.interestCat && CAT.has(L.interestCat) ? L.interestCat : (S.categories.find(c => c.kind === 'expense' && !c.archived && /loan interest/i.test(c.name)) || {}).id; return `${cur ? '' : '<option value="_new" selected>Loan interest (a new category)</option>'}${catOptions(cur, 'expense')}${libOptions('expense')}`; })()}</select><small>Each payment is split: the interest goes here as spending, and the principal comes off the loan.</small></label>
     <div class="notice small" id="ln-prev" style="display:none"></div><p class="err" id="ln-err"></p></div>
     <div class="sheet-f">${a.loan ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Remove</button>` : ''}<button class="btn" data-save>Save loan details</button></div>`, {
@@ -3572,7 +3684,7 @@ function loanForm(a) {
         const { termMonths, ...clean } = x;
         let cat = v('ln-cat');
         if (cat === '_new' || !cat) { const c = { id: uuid(), key: null, name: 'Loan interest', kind: 'expense', icon: '🏦', color: PALETTE[S.categories.length % PALETTE.length], archived: false }; await save('category', c); cat = c.id; }
-        clean.interestCat = cat;
+        clean.interestCat = cat; clean.assetId = (s.querySelector('#ln-asset') || {}).value || 'none';
         close(); await save('account', { ...a, loan: clean }); toast('Loan details saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { const { loan, ...rest } = a; close(); await save('account', rest); toast('Loan details removed'); renderView(); };
@@ -3605,6 +3717,7 @@ VIEWS.account = id => {
   const pool = st.month ? newest.filter(t => monthKey(t.date) === st.month) : newest;
   const shown = st.month ? pool : pool.slice(0, st.limit);
   const left = pool.length - shown.length;
+  after(() => drawEquity(a));
   after(() => mkChart('c-acc', () => ({ type: 'line', data: { labels: months.map(fmtMonth), datasets: [{ data: series, borderColor: m.color, backgroundColor: m.color + '22', fill: true, tension: 0.3, pointRadius: 3 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => privacyOn() ? '•••' : moneyTxt(c.raw, a.currency) } } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: { ...axisMoney(), ticks: { callback: v => privacyOn() ? '•••' : moneyTxt(v, a.currency, { compact: true }) } } } } })));
   const isVal = ['investment', 'property', 'vehicle', 'other_asset'].includes(a.type);
   const issues = directionIssues(a);
@@ -3614,7 +3727,7 @@ VIEWS.account = id => {
   <div class="hstack"><button class="btn ghost sm" data-act="edit-account" data-id="${a.id}">${ic('edit', 16)}Edit</button><button class="btn ghost sm" data-act="update-balance" data-id="${a.id}">${ic('scale', 16)}${isVal ? 'Update value' : 'Update balance'}</button>${!isVal ? `<button class="btn ghost sm" data-act="import-into" data-id="${a.id}">${ic('upload', 16)}Import statement</button>` : ''}<button class="btn sm" data-act="add-in" data-id="${a.id}">${ic('plus', 16)}Add</button></div></div>
   <div class="dash"><section class="panel s5"><p class="muted small">${isLiab(a) ? 'You owe' : 'Balance'} today</p><p class="fig" style="font-size:38px;margin:6px 0">${money(owedOrHave(a, val), a.currency)}</p>${a.currency !== base() ? `<p class="muted">${money(owedOrHave(a, toBase(val, a.currency)))} in ${base()}</p>` : ''}${(c => c ? `<div class="avail-box ${c.avail < 0 ? 'over' : ''}"><span class="small muted">${c.avail < 0 ? 'Over your limit by' : 'Available to spend'}</span><b>${money(Math.abs(c.avail), a.currency)}</b></div><p class="small muted" style="margin-top:8px">You’ve used ${pct(c.owed / c.limit)} of your ${money(c.limit, a.currency)} limit</p><div class="bar ${c.owed / c.limit > 0.3 ? 'warn' : ''}" style="margin-top:6px"><i style="--w:${clamp(c.owed / c.limit * 100, 0, 100)}%"></i></div>` : a.type === 'credit_card' ? `<p class="small muted" style="margin-top:8px">Add your credit limit with <b>Edit</b> to see how much you can still spend.</p>` : '')(cardAvail(a, val))}${a.note ? `<p class="small muted" style="margin-top:12px">${esc(a.note)}</p>` : ''}</section>
   <section class="panel s7"><div class="chartbox" style="height:180px"><canvas id="c-acc" aria-label="Balance over six months"></canvas></div></section>
-  ${loanPanel(a)}
+  ${loanPanel(a)}${equityPanel(a)}
   <section class="panel s12"><div class="panel-h" style="flex-wrap:wrap"><div><h3>Transactions</h3><p class="small faint">${plural(list.length, 'transaction')} in total. The right column shows the running balance.</p></div>
     <label class="field" style="min-width:210px"><span class="sr">Show</span><select data-acct-month="${a.id}"><option value="">Newest first</option>${monthList.map(k => `<option value="${k}" ${k === st.month ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select></label></div>
     ${shown.length ? `<div class="rows">${shown.map(t => txRow(t, { showAcc: false, running: run.get(t.id), forAcc: a.id })).join('')}</div>` : emptyBox('No transactions yet', 'Add one or import a statement for this account.')}
@@ -4348,7 +4461,7 @@ function budgetForm(b) {
         const id = s.querySelector('#bf-cat').value, v = parseAmount(s.querySelector('#bf-amt').value);
         if (!id) { s.querySelector('#bf-err').textContent = 'Choose a category.'; return; }
         if (!(v > 0)) { s.querySelector('#bf-err').textContent = 'Enter a monthly amount above zero.'; return; }
-        close(); await save('budget', { ...b, categoryId: id, amount: round2(v) }); toast(isNew ? 'Budget added' : 'Changes saved'); renderView();
+        MemberStats.feature('budget'); close(); await save('budget', { ...b, categoryId: id, amount: round2(v) }); toast(isNew ? 'Budget added' : 'Changes saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { close(); await drop('budget', b.id); toast('Budget deleted'); renderView(); };
     },
@@ -4564,7 +4677,7 @@ function bizForm(b, opts = {}) {
           const when = await shareWhen(changed); if (!when) return;
           for (const { c } of changed) c.steps = when.all ? [{ from: null, share: c.share }] : [...c.steps.filter(x => !x.from || x.from < when.from), { from: when.from, share: c.share }];
         }
-        const list = businesses().filter(x => x.id !== b.id); list.push(b);
+        MemberStats.feature('business'); const list = businesses().filter(x => x.id !== b.id); list.push(b);
         close(); await save('settings', { ...S.settings, businesses: list }); toast(isNew ? 'Business added' : 'Changes saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => {
@@ -4661,7 +4774,7 @@ function projForm(pr, opts = {}) {
         if (!start && (inc.length || cost.length || acc.length)) { err.textContent = 'Choose a start date, so Sika knows which transactions on these lines belong to the project.'; return; }
         Object.assign(pr, { name, kind: s.querySelector('#pj-kind').value, start, end, budget: budget || '', note: s.querySelector('#pj-note').value.trim(), incomeCats: inc, costCats: cost, accounts: acc });
         const list = projects().filter(x => x.id !== pr.id); list.push(pr);
-        close(); await save('settings', { ...S.settings, projects: list }); toast(isNew ? 'Project added' : 'Changes saved'); renderView();
+        close(); await save('settings', { ...S.settings, projects: list }); MemberStats.feature('project'); toast(isNew ? 'Project added' : 'Changes saved'); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => {
         if (!(await ask('Delete this project?', 'Only the project is removed. Its transactions stay exactly as they are, just no longer marked as part of it.', { ok: 'Delete', danger: true }))) return;
@@ -4723,7 +4836,7 @@ const LEGAL = {
   privacy: { title: 'Privacy Notice', body: `
 <p><b>Effective December 23, 2026.</b> This notice explains how Sika, operated from Ontario, Canada, collects, uses and protects personal information.</p>
 <h4>1. How Sika is designed</h4><p>Your financial records are encrypted on your own device before they are saved, and Sika is designed so that its administrator cannot read them. Sika uses reasonable safeguards to protect information, but no system is perfectly secure.</p>
-<h4>2. What Sika collects</h4><ul><li><b>Account details:</b> your email address and sign-in details. Your password is never stored in readable form.</li><li><b>Your records and settings:</b> stored in encrypted form.</li><li><b>Usage counts:</b> which features are used, the kind of device, and a rough region taken from your device's time zone. These never include the content of your records.</li><li><b>Agreement records:</b> which version of these documents you accepted, and when; and, when you ask an accountant for help, what you chose to share and which accountant handled the request.</li><li><b>Accountants:</b> the details accountants give when they apply, such as name, designation and location.</li><li><b>The demo:</b> anonymous visit counts only.</li></ul><p>Our hosting providers may briefly log technical information, such as IP addresses, for security and operations.</p>
+<h4>2. What Sika collects</h4><ul><li><b>Account details:</b> your email address and sign-in details. Your password is never stored in readable form.</li><li><b>Your records and settings:</b> stored in encrypted form.</li><li><b>Usage counts:</b> which features and pages are used, how long a visit lasts, the kind of device, a rough region taken from your device's time zone, the link you first came from (for example an Instagram or WhatsApp link) and whether you tried the demo first. These never include the content of your records.</li><li><b>Agreement records:</b> which version of these documents you accepted, and when; and, when you ask an accountant for help, what you chose to share and which accountant handled the request.</li><li><b>Accountants:</b> the details accountants give when they apply, such as name, designation and location.</li><li><b>The demo:</b> anonymous visit counts only.</li></ul><p>Our hosting providers may briefly log technical information, such as IP addresses, for security and operations.</p>
 <h4>3. How it is used</h4><p>To provide and secure Sika, send sign-in and account emails and the notices you ask for, prevent misuse, improve Sika using usage counts, and meet legal obligations. Sika does not sell your personal information.</p>
 <h4>4. Who it is shared with</h4><ul><li><b>Service providers</b> that host the website, store data, manage sign-in and send email for Sika, only so Sika can run.</li><li><b>An accountant</b>, only when you choose to share, and only what you choose.</li><li><b>Authorities</b>, when the law requires it. Encrypted records remain unreadable to Sika.</li><li><b>A new operator</b>, if Sika's operations are transferred to a company or organisation, which will be bound by this notice.</li></ul>
 <h4>5. Where it is processed</h4><p>Sika's database is in Canada. Website hosting and email providers may process information in the United States or other countries, whose laws may differ from those where you live.</p>
@@ -4973,7 +5086,7 @@ async function newHelpRequest(prefill = {}) {
           const { id, key } = HelpCode.make(), note = s.querySelector('#hn-note').value.trim();
           const snap = { ...helpSnapshot(part ? { accIds: accIds.length ? accIds : null, from, to } : {}), help: { note, createdAt: new Date().toISOString() } };
           const scope = part ? `part: ${accIds.length ? plural(accIds.length, 'account') : 'all accounts'}${from || to ? `, ${from || 'start'} to ${to || 'today'}` : ''}` : 'all records';
-          const { error } = await sb.rpc('send_help_request', { p_id: id, p_accountant: a.user_id, p_wrapped: await AcctKeys.wrap(a.public_key, key), p_snapshot: await HelpCode.pack(snap, key), p_consent_version: LEGAL_VERSION, p_scope: scope });
+          MemberStats.feature('accountant'); const { error } = await sb.rpc('send_help_request', { p_id: id, p_accountant: a.user_id, p_wrapped: await AcctKeys.wrap(a.public_key, key), p_snapshot: await HelpCode.pack(snap, key), p_consent_version: LEGAL_VERSION, p_scope: scope });
           if (error) throw error;
           await save('settings', { ...S.settings, helpShares: [...myHelpShares(), { id, key, note, to: a.display_name, scope, createdAt: Date.now() }].slice(-20) });
           notifySika('request', id); close(); toast(`Request sent to ${a.display_name}. You’ll get an email when they reply.`, 'ok', 5000); renderView();
@@ -5438,7 +5551,7 @@ function recForm(r, pre) {
         const out = { ...r, name, type, amount: round2(amt), freq: q('rf-freq').value, accountId: q('rf-acc').value, next, day: Number(next.slice(8)), until: q('rf-until').value || '', auto: q('rf-auto').checked, active: q('rf-active') ? q('rf-active').checked : true };
         if (type === 'transfer') { out.toAccountId = q('rf-to').value; out.categoryId = null; if (!out.toAccountId || out.toAccountId === out.accountId) { err.textContent = 'Choose a different account to move the money to.'; return; } out.toAmount = q('rf-toamt-w').hidden ? null : (parseAmount(q('rf-toamt').value) || null); }
         else { out.categoryId = q('rf-cat').value; out.toAccountId = null; if (!out.categoryId) { err.textContent = 'Choose a category.'; return; } }
-        close(); await save('recurring', out);
+        MemberStats.feature('recurring'); close(); await save('recurring', out);
         const n = await runRecurring();
         toast(n ? `Saved. ${plural(n, 'past entry was', 'past entries were')} recorded.` : 'Saved'); renderView();
       };
@@ -5915,7 +6028,7 @@ async function loadAdmin() {
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
     </div><div class="dash" id="adm-guide" style="margin-top:18px"></div><div class="dash" id="adm-demo" style="margin-top:18px"></div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
-    drawAdminAnalytics(ov); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
+    drawAdminAnalytics(ov); loadMemberStats(); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
@@ -5947,7 +6060,35 @@ function adminAnalytics(ov) {
     <section class="panel s4"><h3>Devices</h3><p class="small muted" style="margin:4px 0 10px">Share of visits</p>
       ${totD ? `<div class="geo">${[['phone', '📱 Phone'], ['computer', '💻 Computer'], ['tablet', '📲 Tablet'], ['unknown', '❔ Unknown']].filter(([k]) => dev[k]).map(([k, l]) => bar(l, dev[k], totD, `${dev[k].toLocaleString()} visits`)).join('')}</div>` : emptyBox('No visits yet', '')}</section>
     <section class="panel s12"><h3>Total people over time</h3><div class="chartbox"><canvas id="c-adm-growth"></canvas></div></section>
-  </div>`;
+  </div><div id="adm-members"></div>`;
+}
+// New members, where they came from, demo to sign-up, visit length, most-used pages and feature use (member-metrics.sql)
+async function loadMemberStats() {
+  const box = $('#adm-members'); if (!box) return; let m;
+  try {
+    if (S.mode === 'demo') m = { days: ADM_DAYS, members: 214, signups: 38, signups_prev: 27, signups_by_day: Array.from({ length: Math.min(ADM_DAYS, 30) }, (_, i) => ({ d: addDays(today(), i - Math.min(ADM_DAYS, 30) + 1), n: [0, 1, 2, 1, 3, 0, 2][i % 7] })), sources: [{ source: 'whatsapp', n: 14 }, { source: 'instagram', n: 9 }, { source: 'direct or invite', n: 8 }, { source: 'tiktok', n: 5 }, { source: 'facebook', n: 2 }], demo_visitors: 412, from_demo: 21, avg_visit_seconds: 312, pages: [{ page: 'home', n: 960 }, { page: 'activity', n: 540 }, { page: 'accounts', n: 410 }, { page: 'review', n: 260 }, { page: 'budgets', n: 180 }, { page: 'reports', n: 150 }], features: [{ feature: 'budget', members: 96 }, { feature: 'install', members: 88 }, { feature: 'recurring', members: 61 }, { feature: 'business', members: 34 }, { feature: 'project', members: 22 }, { feature: 'accountant', members: 9 }], importers: 131 };
+    else { const r = await sb.rpc('admin_member_stats', { p_days: ADM_DAYS }); if (r.error) throw r.error; m = r.data; }
+  } catch (e) { box.innerHTML = `<div class="notice info small" style="margin:14px 0 0">${ic('flag', 18)}<span>To see new members, where they came from and how they use Sika, run <b>member-metrics.sql</b> in Supabase (once).</span></div>`; return; }
+  const pct = (a, b) => (b ? Math.round(a * 100 / b) : 0), mins = s => (s == null ? '–' : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
+  const growth = m.signups_prev ? Math.round((m.signups - m.signups_prev) * 100 / m.signups_prev) : null;
+  const tile = (label, value, sub) => `<div class="ratio"><span class="tiny muted">${label}</span><b>${value}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
+  const bars = (rows, key, val, fmt = v => v.toLocaleString(), max) => { const top = max || Math.max(1, ...rows.map(r => r[val])); return rows.length ? `<div class="mbars">${rows.map(r => `<div class="mbar"><span class="small">${esc(r[key])}</span><span class="mtrack"><i style="width:${Math.max(3, Math.round(r[val] * 100 / top))}%"></i></span><b class="small">${fmt(r[val])}</b></div>`).join('')}</div>` : emptyBox('Nothing yet', ''); };
+  const FEAT = { budget: 'Set a budget', install: 'Installed on Home Screen or Dock', recurring: 'Added a bill or recurring item', business: 'Added a business', project: 'Added a project', accountant: 'Asked an accountant' };
+  const feats = [{ feature: 'Brought in a statement', members: m.importers || 0 }, ...(m.features || []).map(f => ({ feature: FEAT[f.feature] || f.feature, members: f.members }))].sort((a, b) => b.members - a.members);
+  const days = m.signups_by_day || [], dmax = Math.max(1, ...days.map(x => x.n));
+  box.innerHTML = `<h3 style="font-size:20px;margin:26px 0 8px">Members</h3>
+    <div class="ratio-strip" style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+      ${tile('New members', (m.signups || 0).toLocaleString(), growth == null ? `in the last ${m.days} days` : `${growth >= 0 ? '+' : ''}${growth}% on the ${m.days} days before`)}
+      ${tile('Demo to sign-up', pct(m.from_demo, m.demo_visitors) + '%', `${(m.from_demo || 0).toLocaleString()} of ${(m.demo_visitors || 0).toLocaleString()} demo visitors joined`)}
+      ${tile('Average visit', mins(m.avg_visit_seconds), 'time in Sika per visit')}
+      ${tile('Members in all', (m.members || 0).toLocaleString(), '')}
+    </div>
+    <div class="dash" style="margin-top:18px">
+      <section class="panel s12"><h3>New members by day</h3>${days.length ? `<div class="mcol">${days.map(x => `<span title="${fmtDate(x.d)}: ${x.n}" style="height:${Math.round(x.n * 100 / dmax)}%"></span>`).join('')}</div>` : emptyBox('No sign-ups in this period', '')}</section>
+      <section class="panel s6"><div class="panel-h"><h3>Where new members came from</h3><span class="small faint">From the ?src= tag of the link they first opened</span></div>${bars(m.sources || [], 'source', 'n')}</section>
+      <section class="panel s6"><div class="panel-h"><h3>Most-used pages</h3><span class="small faint">Pages members opened</span></div>${bars((m.pages || []).map(p => ({ ...p, page: (p.page || '').replace(/^report-/, 'report: ') })), 'page', 'n')}</section>
+      <section class="panel s12"><div class="panel-h"><h3>Feature use</h3><span class="small faint">Share of all members who have done each one</span></div>${bars(feats, 'feature', 'members', v => pct(v, m.members) + '%', m.members || 1)}</section>
+    </div>`;
 }
 function drawAdminAnalytics(ov) {
   if (ov.visits_period == null) return;
@@ -6151,7 +6292,7 @@ const AUTH_SUBMIT = {
     if (!$('#a-terms').checked) throw new Error('Please read and accept the Terms of Use and Privacy Notice.');
     try { localStorage.setItem('sika-terms-pending', LEGAL_VERSION); } catch { /* private mode */ }
     const k = await deriveFromPassword(pw, email);
-    const { data, error } = await sb.auth.signUp({ email, password: k.authPassword, options: { data: { invite_code: code, terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString() }, emailRedirectTo: location.origin + location.pathname } });
+    const { data, error } = await sb.auth.signUp({ email, password: k.authPassword, options: { data: { invite_code: code, terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString(), src: firstSource(), demo_visitor: demoVisitorId() }, emailRedirectTo: location.origin + location.pathname } });
     if (error) {
       if (/database error|invite/i.test(error.message)) throw new Error('That invite code isn’t valid, has been used up, or has expired. Ask the person who invited you for a new one.');
       if (/registered|exists/i.test(error.message)) throw new Error('This email already has an account. Sign in instead.');
@@ -6246,6 +6387,7 @@ async function enterCloud(init) {
   try { const { data, error } = await sb.rpc('is_accountant'); S.isAccountant = !error && !!data; } catch { S.isAccountant = false; } // false until the accountant setup has been run
   AUDIT.on = false;
   setTimeout(() => AcctKeys.ensure(), 1500);
+  if (isStandalone()) setTimeout(() => MemberStats.feature('install'), 2000); MemberStats.keep();
   Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
 }
@@ -6638,6 +6780,7 @@ const ACT = {
   'add-account': () => accountForm(),
   'edit-account': el => accountForm(ACC.get(el.dataset.id)),
   'update-balance': el => updateBalance(ACC.get(el.dataset.id)),
+  'eq-dep': el => { const A = ACC.get(el.dataset.id); if (!A) return; openModal(`${sheetHead('How fast does it lose value?')}<div class="sheet-b"><p class="small muted">Used only for estimates of future equity. Cars often lose 10 to 20% a year; land and houses may keep or gain value (enter 0).</p><label class="field"><span>Value lost each year (%)</span><input id="dep-v" inputmode="decimal" value="${depOf(A)}"></label></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Save</button></div>`, { size: 'sm', onMount: (s, close) => { s.querySelector('[data-ok]').onclick = async () => { const v = Math.max(0, Math.min(90, parseAmount(s.querySelector('#dep-v').value) || 0)); close(); await save('account', { ...A, depreciation: v }); renderView(); }; } }); },
   'import-into': el => { resetImport(); IMP.source = 'statement'; IMP.accountId = el.dataset.id; go('import'); },
   'rv-post': el => reviewPost(el),
   'rv-del': async el => { if (!(await ask('Delete this transaction?', 'Use this for duplicates or entries that aren’t yours.', { ok: 'Delete', danger: true }))) return; await drop('txn', el.dataset.id); toast('Transaction deleted'); renderView(); },
