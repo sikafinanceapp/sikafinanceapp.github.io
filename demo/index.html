@@ -643,7 +643,7 @@ const CONFIG = {
   APP_NAME: 'Sika',
   TEASER: 'Sika opens on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -3001,7 +3001,7 @@ function bizCard() {
   }).join('')}</div></section>`;
 }
 VIEWS.home = () => {
-  const first = (S.settings.name || '').trim().split(/\s+/)[0];
+  const first = (S.settings.name || '').trim().replace(/\s+/g, ' ');   // the whole name as typed
   const hr = new Date().getHours();
   const greet = (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + esc(first) : '');
   const t = today();
@@ -6280,7 +6280,7 @@ function authCard() {
     case 'vault': return `<h2>Save your recovery key</h2>${m}<p class="muted">Your records will be encrypted with your password. If you ever forget it, this key is the only way back in. Save it now; it won’t be shown again.</p>
       <div class="code">${esc(PENDING.code)}</div><div class="hstack"><button type="button" class="btn ghost sm" id="a-copy">${ic('copy', 16)}Copy</button><button type="button" class="btn ghost sm" id="a-dl">${ic('download', 16)}Save as a file</button></div>
       <form id="a-form" class="stack" novalidate><label class="check small"><input type="checkbox" id="a-saved"><span>I’ve saved my recovery key somewhere safe</span></label>
-      <div class="grid2"><label class="field"><span>Your first name</span><input id="a-name" autocomplete="given-name"></label><label class="field"><span>Main currency</span><select id="a-base">${curOptions(guessCurrency())}</select></label></div>
+      <div class="grid2"><label class="field"><span>Your name (how Sika greets you)</span><input id="a-name" autocomplete="name" maxlength="60"></label><label class="field"><span>Main currency</span><select id="a-base">${curOptions(guessCurrency())}</select></label></div>
       <p class="err" id="a-err"></p><button class="btn brass block" type="submit">Open my vault</button></form>`;
   }
   return '';
@@ -6492,7 +6492,7 @@ async function enterApp() {
   if (!window._ratesTimer) window._ratesTimer = setInterval(() => { if (S.mode && S.settings) refreshRates().then(ch => { if (ch && S.mode && !$('.scrim')) renderView(); }).catch(() => {}); }, 3600e3);
 }
 VIEWS.welcome = () => {
-  const first = (S.settings.name || '').trim().split(/\s+/)[0];
+  const first = (S.settings.name || '').trim().replace(/\s+/g, ' ');   // the whole name as typed
   const tiles = [['bank', 'Bank account'], ['savings', 'Savings'], ['cash', 'Cash wallet'], ['mobile', 'Mobile money'], ['credit_card', 'Credit card'], ['loan', 'Loan'], ['mortgage', 'Mortgage'], ['investment', 'Investments'], ['property', 'Property or land'], ['vehicle', 'Vehicle'], ['receivable', 'Money owed to me'], ['payable', 'Money I owe'], ['trust', 'Money I hold for others'], ['other_asset', 'Something else I own']];
   const p = position();
   return `<div class="page-h"><div><h1>Welcome${first ? ', ' + esc(first) : ''}. Let’s map your money.</h1><p class="muted" style="max-width:64ch">Pick only what fits your life, and add each one with today’s balance. Skip anything that doesn’t apply to you. Nothing connects to your bank, so you decide what’s recorded, and you can add more at any time.</p></div></div>
