@@ -639,7 +639,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -2937,13 +2937,16 @@ function defaultAccount() {
   const pool = liquid.length ? liquid : act;  // with no manual entries yet, prefer the bank or cash account used most
   return (pool.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0) || (used.get(b.id) || 0) - (used.get(a.id) || 0))[0] || act[0] || {}).id;
 }
-const catOptionsFor = (sel, dir) => {
+const catOptionsFor = (sel, dir, withTrust = false) => {
   const main = dir === 'in' ? 'income' : 'expense', other = main === 'income' ? 'expense' : 'income';
   const opt = c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`;
   const list = k => S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel));
   const eq = main === 'income' ? 'capital' : 'drawings';
-  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup><optgroup label="Equity (${main === 'income' ? 'not income' : 'not spending'})"><option value="eq:${eq}" ${sel === 'eq:' + eq ? 'selected' : ''}>⚖️ ${EQUITY[eq].choice}</option></optgroup>${libOptions(main)}`;
+  return `<optgroup label="${main === 'income' ? 'Money in' : 'Spending'}">${list(main).map(opt).join('')}</optgroup><optgroup label="${main === 'income' ? 'Reduces spending in' : 'Reduces money in from'}">${list(other).map(opt).join('')}</optgroup><optgroup label="Equity (${main === 'income' ? 'not income' : 'not spending'})"><option value="eq:${eq}" ${sel === 'eq:' + eq ? 'selected' : ''}>⚖️ ${EQUITY[eq].choice}</option></optgroup>${withTrust ? trustOptions(sel, main) : ''}${libOptions(main)}`;
 };
+// Money that belongs to someone else (for example funds held in trust): it moves to or from a "Funds held in trust" account instead of counting as income or spending
+const trustOptions = (sel, main) => { const tr = S.accounts.filter(a => a.type === 'trust' && !a.archived), lab = main === 'income' ? 'Received and held for others' : 'Paid out of money held for others';
+  return `<optgroup label="Money that belongs to someone else (${main === 'income' ? 'not income' : 'not spending'})">${tr.map(a => `<option value="tr:${a.id}" ${sel === 'tr:' + a.id ? 'selected' : ''}>🔐 ${lab}: ${esc(a.name)}</option>`).join('')}${tr.length ? '' : `<option value="tr:new" ${sel === 'tr:new' ? 'selected' : ''}>🔐 ${lab} (creates a “Funds held in trust” account)</option>`}</optgroup>`; };
 const catOptions = (sel, kind) => ['expense', 'income'].filter(k => !kind || k === kind).map(k => `<optgroup label="${k === 'income' ? 'Money in' : 'Spending'}">${S.categories.filter(c => c.kind === k && (!c.archived || c.id === sel)).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
 function txRow(t, { showAcc = true, running = null, forAcc = null, showDate = true } = {}) {
   const A = ACC.get(t.accountId), B = ACC.get(t.toAccountId);
@@ -3370,15 +3373,18 @@ function txnForm(existing, preset = {}) {
       const drawChips = () => {
         if (type === 'transfer') return;
         const kind = type === 'income' ? 'income' : 'expense';
-        if (cat && !CAT.has(cat) && !String(cat).startsWith('eq:')) cat = null;
+        if (cat && !CAT.has(cat) && !String(cat).startsWith('eq:') && !String(cat).startsWith('tr:')) cat = null;
         if (suggested && !CAT.has(suggested)) suggested = null;
         const list = S.categories.filter(c => c.kind === kind && !c.archived);
         let top = list.slice().sort((a, b) => (usage.get(b.id) || 0) - (usage.get(a.id) || 0)).slice(0, 8);
         for (const id of [suggested, cat]) if (id && CAT.has(id) && !top.some(c => c.id === id)) top = [CAT.get(id), ...top].slice(0, 9);
         chips.innerHTML = top.map(c => `<button type="button" class="chip ${c.id === cat ? 'on' : ''} ${c.id === suggested && c.id !== cat ? 'sugg' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}${c.kind !== kind ? ` <span class="tiny">(${kind === 'income' ? 'reduces spending' : 'reduces money in'})</span>` : ''}</button>`).join('');
-        sel.innerHTML = `<option value="">More categories</option>` + catOptionsFor(cat, kind === 'income' ? 'in' : 'out');
+        // Members who hold money for others see it as a chip too, not only at the end of the menu
+        { const tr = S.accounts.filter(x => x.type === 'trust' && !x.archived); if (tr.length) chips.insertAdjacentHTML('beforeend', tr.slice(0, 2).map(x => `<button type="button" class="chip ${cat === 'tr:' + x.id ? 'on' : ''}" data-c="tr:${x.id}">🔐 ${kind === 'income' ? 'Held for others' : 'Paid out for others'}${tr.length > 1 ? ': ' + esc(x.name) : ''}</button>`).join('')); }
+        sel.innerHTML = `<option value="">More categories</option>` + catOptionsFor(cat, kind === 'income' ? 'in' : 'out', true);
         const note = s.querySelector('#tf-net');
-        if (note && cat && String(cat).startsWith('eq:')) note.textContent = cat === 'eq:capital' ? 'Recorded as capital introduced: it raises your capital in equity and is not counted as income.' : 'Recorded as drawings: it reduces your capital in equity and is not counted as spending.';
+        if (note && cat && String(cat).startsWith('tr:')) { const T = ACC.get(cat.slice(3)), nm = T ? `“${T.name}”` : 'a new “Funds held in trust” account'; note.textContent = kind === 'income' ? `Recorded as money you hold for someone else: it goes into this account and into ${nm} (what you owe them). It is not counted as income.` : `Recorded as paying out money you held for someone else: it comes off ${nm}. It is not counted as spending.`; }
+        else if (note && cat && String(cat).startsWith('eq:')) note.textContent = cat === 'eq:capital' ? 'Recorded as capital introduced: it raises your capital in equity and is not counted as income.' : 'Recorded as drawings: it reduces your capital in equity and is not counted as spending.';
         else if (note) note.textContent = cat && CAT.has(cat) && CAT.get(cat).kind !== kind ? (kind === 'income' ? `This money will reduce your ${CAT.get(cat).name} spending instead of counting as income.` : `This will reduce your ${CAT.get(cat).name} income instead of counting as spending.`) : '';
       };
       const splitSrc = isSplit(existing) ? existing : isSplit(src) ? src : null;
@@ -3477,7 +3483,14 @@ function txnForm(existing, preset = {}) {
         } else {
           if (!cat) { err.textContent = 'Pick a category.'; return; }
           out.toAccountId = null; out.toAmount = null; out.equity = null;
-          if (String(cat).startsWith('eq:')) {
+          if (String(cat).startsWith('tr:')) {
+            // Held for someone else: a transfer with the "Funds held in trust" account (money in: from it into this account; money out: from this account back to it)
+            const here = ACC.get(out.accountId); let T = ACC.get(cat.slice(3));
+            if (T && T.currency !== here.currency) { err.textContent = `“${T.name}” is in ${T.currency}. Pick a held-in-trust account in ${here.currency}, or use Transfer.`; return; }
+            if (!T) { T = { id: uuid(), name: 'Funds held in trust', type: 'trust', currency: here.currency, opening: 0, openedOn: out.date, institution: '', liquid: false, limit: '', note: 'Money that belongs to others', archived: false, createdAt: Date.now() }; await save('account', T); }
+            Object.assign(out, type === 'income' ? { type: 'transfer', accountId: T.id, toAccountId: here.id } : { type: 'transfer', toAccountId: T.id }, { categoryId: null, amount: round2(Math.abs(out.amount)), toAmount: null });
+            if (!out.payee) out.payee = type === 'income' ? 'Received for others' : 'Paid out for others';
+          } else if (String(cat).startsWith('eq:')) {
             const kind = cat.slice(3);
             Object.assign(out, { type: 'adjust', amount: round2(type === 'income' ? out.amount : -out.amount), equity: kind, categoryId: null });
             if (!out.payee) out.payee = EQUITY[kind].label;
@@ -4875,7 +4888,7 @@ const contactLink = () => `<a href="mailto:${SIKA_EMAIL}?subject=${encodeURIComp
 // Settings: send Sika a message (signed in it goes through the email function to the admins, with your email to reply to; elsewhere, your email app)
 function contactPanel() {
   const cloud = S.mode === 'cloud';
-  return `<section class="panel s12" id="contact-sika"><div class="panel-h"><div><h3>Contact Sika</h3><p class="small muted" style="margin-top:2px">Questions, problems or ideas. ${cloud ? 'Sika replies to the email you sign in with.' : `Or email <a href="mailto:${SIKA_EMAIL}">${SIKA_EMAIL}</a>.`} Please don’t include account numbers, passwords or other financial details.</p></div></div>
+  return `<section class="panel s12" id="contact-sika"><div class="panel-h"><div><h3>Contact Sika</h3><p class="small muted" style="margin-top:2px">Questions, problems or ideas. ${cloud ? 'Sika replies from its own email address to the email you sign in with.' : `Or email <a href="mailto:${SIKA_EMAIL}">${SIKA_EMAIL}</a>.`} Please don’t include account numbers, passwords or other financial details.</p></div></div>
     ${cloud ? `<div class="grid2"><label class="field"><span>About</span><select id="ct-topic"><option>A question</option><option>Something isn’t working</option><option>An idea for Sika</option><option>Accountant help</option><option>My account or sign-in</option><option>Something else</option></select></label><span></span></div>
     <label class="field" style="margin-top:12px"><span>Your message</span><textarea id="ct-msg" rows="4" maxlength="2000" placeholder="Tell us what you need"></textarea></label>
     <p class="err" id="ct-err"></p><button class="btn" style="margin-top:6px" data-act="contact-send">${ic('inbox', 16)}Send message</button>` : `<a class="btn" href="mailto:${SIKA_EMAIL}?subject=${encodeURIComponent('Question about Sika')}">${ic('inbox', 16)}Email Sika</a>`}</section>`;
