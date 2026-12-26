@@ -452,6 +452,8 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .combo-list button.on,.combo-list button:hover{background:var(--hair2)}
 .combo-hidden{display:none!important}
 .install-card .install-steps{margin:0 0 4px 18px;line-height:1.7}
+.cm-cats{flex-wrap:wrap;gap:6px}.cm-list{display:grid;gap:8px}.cm-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--hair);border-radius:14px;background:var(--paper);color:inherit;text-decoration:none}.cm-row:hover{border-color:var(--brass,#C9A24D)}.cm-title{font-weight:650;margin-bottom:3px}.cm-stats{display:flex;gap:12px;font-size:13px;color:var(--ink3);flex:none}.cm-body{line-height:1.6;margin-top:10px;overflow-wrap:anywhere}.cm-answer{border:2px solid rgba(43,138,62,.45)}.cm-hidden{opacity:.55}.cm-mod{margin-top:12px;flex-wrap:wrap;gap:6px}.cm-post{margin-bottom:10px}
+.goal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}.goal-bar{height:10px;border-radius:6px;background:var(--hair2);overflow:hidden}.goal-bar i{display:block;height:100%;background:var(--brass,#C9A24D);border-radius:6px}.goal-card .tag.pos-t{background:rgba(43,138,62,.12)}.goal-card .tag.neg-t{background:rgba(201,42,42,.1)}
 .pw-match{display:flex;align-items:center;gap:5px;min-height:18px;margin-top:6px;font-size:13px;color:var(--ink3)}.pw-match.ok{color:#2B8A3E}.pw-match.no{color:#B35C00}
 .pos-t{color:#2B8A3E}.neg-t{color:#C92A2A}.eq-list{display:grid;gap:14px}.eq-row{display:grid;gap:6px;color:inherit;text-decoration:none}.eq-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.eq-bar{height:8px;border-radius:6px;background:rgba(43,138,62,.18);overflow:hidden}.eq-bar i{display:block;height:100%;background:#862E9C;border-radius:6px}.eq-bar.over{background:rgba(201,42,42,.18)}
 .mbars{display:grid;gap:8px}.mbar{display:grid;grid-template-columns:minmax(110px,38%) 1fr auto;gap:10px;align-items:center}.mtrack{height:8px;border-radius:6px;background:var(--hair2);overflow:hidden}.mtrack i{display:block;height:100%;background:var(--brass,#C9A24D);border-radius:6px}
@@ -639,7 +641,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: '',    // teaser only: the Supabase URL, for anonymous demo visit counts
@@ -2809,8 +2811,8 @@ function equitySeries(a, E) {
    ===================================================================== */
 const NAV = [
   ['home', 'Home', 'home'], ['activity', 'Transactions', 'list'], ['accounts', 'Accounts', 'wallet'], ['review', 'Review', 'inbox'],
-  ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['projects', 'Projects', 'flag'], ['budgets', 'Budgets', 'target'], ['recurring', 'Recurring', 'repeat'],
-  ['categories', 'Categories and rules', 'tag'], ['prefs', 'Settings', 'gear'], ['security', 'Security', 'shield'],
+  ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['projects', 'Projects', 'flag'], ['budgets', 'Budgets', 'target'], ['goals', 'Goals', 'calendar'], ['recurring', 'Recurring', 'repeat'],
+  ['categories', 'Categories and rules', 'tag'], ['community', 'Community', 'globe'], ['prefs', 'Settings', 'gear'], ['security', 'Security', 'shield'],
 ];
 const navItems = () => [...NAV, ...(S.isAccountant || S.isAdmin ? [['clients', 'Help requests', 'search']] : []), ...(S.isAdmin ? [['admin', 'Admin', 'users']] : [])];
 const VIEWS = {};
@@ -2864,7 +2866,7 @@ function updatePending() { const n = pendingCount(); $$('[data-pending]').forEac
 function route() {
   const h = decodeURIComponent((location.hash || '').slice(1));
   if (!h || /[=&]/.test(h)) return { name: 'home' };
-  if (h.startsWith('account-')) return { name: 'account', arg: h.slice(8) };
+  if (h.startsWith('account-')) return { name: 'account', arg: h.slice(8) }; if (h.startsWith('topic-')) return { name: 'topic', arg: h.slice(6) };
   if (h.startsWith('report-')) return { name: 'reports', arg: h.slice(7) };
   if (h.startsWith('apply-accountant')) return { name: 'apply', arg: h.slice(17) };
   return { name: h };
@@ -3077,7 +3079,7 @@ VIEWS.home = () => {
   </section>
   ${payPanel(p)}
   ${pend ? `<a class="notice s12" href="#review">${ic('inbox', 20)}<span><b>${plural(pend, 'transaction needs', 'transactions need')} your review.</b> One tap each and your books are up to date.</span></a>` : ''}
-  ${bizCard()}${projCard()}${equityCard()}<section class="panel s8 fill"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" role="img" aria-label="Money in, spending and what you kept, by month for the last 6 months"></canvas></div></section>
+  ${bizCard()}${projCard()}${equityCard()}${goalsCard()}<section class="panel s8 fill"><div class="panel-h"><h3>Money in and out</h3><a href="#report-cashflow">Cash flow statement</a></div><div class="chartbox"><canvas id="c-flow" role="img" aria-label="Money in, spending and what you kept, by month for the last 6 months"></canvas></div></section>
   <section class="panel s4"><div class="panel-h"><h3>Where it went this month</h3><a href="#report-incexp">Details</a></div>
     ${catData.length ? `<div class="chartbox round"><canvas id="c-cat" aria-label="Spending by category"></canvas></div><div class="legend">${catData.map(x => `<div><i class="dot" style="background:${x.c.color}"></i><span>${esc(x.c.name)}</span><b>${money(x.v)}</b></div>`).join('')}</div>` : emptyBox('No spending yet this month', 'Add what you spend and it shows up here.')}
   </section>
@@ -3572,7 +3574,7 @@ function filterAccounts(q) {
   const arch = document.querySelector('.acc-arch'); if (arch) { const any = [...arch.querySelectorAll('.acc-q')].some(x => !x.hidden); arch.hidden = !!k && !any; if (k && any) arch.open = true; }
   const lab = document.getElementById('acct-q-n'); if (lab) lab.innerHTML = k ? (n ? plural(n, 'match', 'matches') + totTxt : 'No accounts match') : '';
 }
-document.addEventListener('input', e => { if (e.target.id === 'acct-q') filterAccounts(e.target.value); });
+document.addEventListener('input', e => { if (e.target.id === 'cm-q') { clearTimeout(CM.t); CM.t = setTimeout(() => { CM.q = e.target.value.trim(); loadCommunity().then(() => { const q = $('#cm-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 350); return; } if (e.target.id === 'acct-q') filterAccounts(e.target.value); });
 VIEWS.accounts = () => {
   const p = position(); const byId = new Map(p.rows.map(r => [r.a.id, r]));
   const active = S.accounts.filter(a => !a.archived), archived = S.accounts.filter(a => a.archived);
@@ -4704,6 +4706,183 @@ function bizForm(b, opts = {}) {
   });
 }
 
+
+/* ---------- Goals: what you're saving towards, and how much to set aside to get there ----------
+   The member enters the target, the date and how often they'll put money in; Sika works out the amount
+   per week or month (with optional interest), tracks progress and says whether it's on track. A calculation, not advice. */
+const goals = () => (S.settings && Array.isArray(S.settings.goals) ? S.settings.goals : []);
+const GOAL_FREQ = { weekly: { label: 'a week', every: 'Every week', per: 52, days: 7 }, biweekly: { label: 'every two weeks', every: 'Every two weeks', per: 26, days: 14 }, monthly: { label: 'a month', every: 'Every month', per: 12 } };
+const GOAL_STARTERS = [['Rent', '🏠'], ['School fees', '🎓'], ['Emergency fund', '🛟'], ['Car', '🚗'], ['Wedding', '💍'], ['Travel', '✈️'], ['Save for a project', '🧱'], ['Something else', '🎯']];
+const inCur = (amt, from, to) => (from === to ? amt : toBase(amt, from) / (fx(to) || 1));
+function goalSaved(g) {
+  const A = g.accountId && ACC.get(g.accountId);
+  if (A) return round2(inCur(valuesAt(today()).get(A.id) || 0, A.currency, g.currency));
+  return round2(Number(g.saved0 || 0) + sum((g.adds || []).map(a => Number(a.amount) || 0)));
+}
+const goalStep = (g, d) => (g.freq === 'monthly' ? addMonths(d, 1) : addDays(d, (GOAL_FREQ[g.freq] || GOAL_FREQ.monthly).days));
+// The contribution dates still to come: from the first date, stepping by the chosen frequency, up to the target date
+function goalDates(g, from) { const out = []; let d = g.first || today(), k = 0; while (d < from && k++ < 5000) d = goalStep(g, d); while (d <= g.due && out.length < 600) { out.push(d); d = goalStep(g, d); } return out; }
+const goalPassed = (g, from, upto) => { let d = g.first || from, n = 0, k = 0; while (d < from && k++ < 5000) d = goalStep(g, d); while (d < upto && n < 5000) { n++; d = goalStep(g, d); } return n; };
+function goalPlan(g) {
+  const F = GOAL_FREQ[g.freq] || GOAL_FREQ.monthly, saved = goalSaved(g), target = Number(g.target) || 0, left = Math.max(0, target - saved);
+  const dates = goalDates(g, today()), n = dates.length, r = (Number(g.rate) || 0) / 100 / F.per;
+  let pay = 0;
+  if (left > 0.005 && n > 0) pay = r > 0 ? Math.max(0, (target - saved * Math.pow(1 + r, n)) * r / (Math.pow(1 + r, n) - 1)) : left / n;
+  // On track? Compare with the plan made when the goal was set: what should be saved by now at that amount
+  const expected = g.plan ? Number(g.planSaved || 0) + Number(g.plan) * goalPassed(g, g.planFrom || today(), today()) : saved;
+  const status = saved >= target - 0.005 ? 'reached' : !n ? 'late' : saved + Math.max(1, target * 0.01) < expected ? 'behind' : 'on';
+  return { saved, target, left, n, next: dates[0], pay: Math.ceil(pay), monthly: Math.ceil(pay * F.per / 12), status, pct: target > 0 ? Math.min(100, Math.round(saved * 100 / target)) : 0, F };
+}
+const GOAL_STATUS = { on: ['On track', 'pos-t'], behind: ['Behind', 'neg-t'], reached: ['Reached', 'pos-t'], late: ['Date passed', 'neg-t'] };
+function goalLine(g, P) {
+  if (P.status === 'reached') return `You’ve reached it: ${money(P.saved, g.currency)} of ${money(P.target, g.currency)}.`;
+  if (P.status === 'late') return `The date has passed with ${money(P.left, g.currency)} still to go. Edit the goal to set a new date.`;
+  const per = g.freq === 'monthly' ? '' : ` (about ${money(P.monthly, g.currency)} a month)`;
+  return `${P.status === 'behind' ? 'To catch up, set' : 'Set'} aside about <b>${money(P.pay, g.currency)} ${P.F.label}</b>${per}, next on ${fmtDate(P.next)}, to reach ${money(P.target, g.currency)} by ${fmtDate(g.due)}.`;
+}
+const GOAL_NOTE = 'A calculation from the details you entered, not financial advice.';
+function goalCardHtml(g) {
+  const P = goalPlan(g), st = GOAL_STATUS[P.status], A = g.accountId && ACC.get(g.accountId), pr = g.projectId && projectOf(g.projectId);
+  return `<section class="panel goal-card"><div class="panel-h"><div><h3>${g.icon || '🎯'} ${esc(g.name)}</h3><p class="small faint">${money(P.target, g.currency)} by ${fmtDate(g.due)}${A ? ` · kept in ${esc(A.name)}` : ' · tracked by hand'}${pr ? ` · pays for ${esc(pr.name)}` : ''}</p></div><span class="tag ${st[1]}">${st[0]}</span></div>
+    <div class="goal-bar"><i style="width:${P.pct}%"></i></div><p class="small" style="margin:8px 0 4px"><b>${money(P.saved, g.currency)}</b> saved of ${money(P.target, g.currency)} · ${P.pct}%</p>
+    <p class="small" style="margin:6px 0 10px">${goalLine(g, P)}</p>
+    <div class="hstack">${A ? '' : `<button class="btn sm" data-act="goal-add" data-id="${g.id}">${ic('plus', 16)}Add money</button>`}<button class="btn sm ghost" data-act="goal-edit" data-id="${g.id}">${ic('edit', 16)}Edit</button>${P.status === 'reached' && pr && !(Number(pr.budget) > 0) ? `<button class="btn sm ghost" data-act="goal-budget" data-id="${g.id}">Use as the project’s budget</button>` : ''}</div></section>`;
+}
+VIEWS.goals = () => {
+  const list = goals().slice().sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  return `<div class="page-h"><div><h1>Goals</h1><p class="muted" style="max-width:68ch">What are you saving towards? Tell Sika the amount and the date, and it works out how much to set aside each week or month, then shows whether you’re on track.</p></div><button class="btn" data-act="goal-new">${ic('plus', 18)}Add a goal</button></div>
+    ${list.length ? `<div class="goal-grid">${list.map(goalCardHtml).join('')}</div>` : emptyBox('No goals yet', 'Rent due next year, school fees, an emergency fund: add one and Sika works out what to set aside.', `<button class="btn" data-act="goal-new">${ic('plus', 16)}Add a goal</button>`)}
+    <p class="tiny faint" style="margin-top:14px">${GOAL_NOTE}</p>`;
+};
+// Home: the goals in view, with progress and what to set aside next
+function goalsCard() {
+  const list = goals().filter(g => goalPlan(g).status !== 'reached').slice(0, 3); if (!goals().length) return '';
+  return `<section class="panel s4"><div class="panel-h"><h3>Goals</h3><a href="#goals">All goals</a></div><div class="eq-list">${(list.length ? list : goals().slice(0, 3)).map(g => { const P = goalPlan(g), st = GOAL_STATUS[P.status];
+    return `<a class="eq-row" href="#goals"><div class="eq-top"><span>${g.icon || '🎯'} <b>${esc(g.name)}</b></span><span class="tiny ${st[1]}">${st[0]}</span></div><div class="goal-bar"><i style="width:${P.pct}%"></i></div><span class="tiny faint">${P.status === 'reached' ? 'Reached' : `About ${money(P.pay, g.currency)} ${P.F.label} · ${money(P.saved, g.currency)} of ${money(P.target, g.currency)}`}</span></a>`; }).join('')}</div><p class="tiny faint" style="margin:10px 0 0">${GOAL_NOTE}</p></section>`;
+}
+function goalForm(g) {
+  const isNew = !g; g = g ? JSON.parse(JSON.stringify(g)) : { id: uuid(), name: '', icon: '🎯', target: '', currency: base(), due: addMonths(today(), 12), saved0: 0, accountId: '', freq: 'monthly', first: today(), rate: '', projectId: '', adds: [] };
+  const accs = S.accounts.filter(a => !a.archived && !isLiab(a)), prs = projects();
+  openModal(`${sheetHead(isNew ? 'Add a goal' : 'Edit goal')}<div class="sheet-b">
+    <label class="field"><span>What are you saving for?</span><input id="gl-name" value="${esc(g.name)}" placeholder="For example: Rent for 2027"></label>
+    <div class="chips" id="gl-start" style="margin:-4px 0 12px">${GOAL_STARTERS.map(([n, i]) => `<button type="button" class="chip" data-n="${esc(n)}" data-i="${i}">${i} ${esc(n)}</button>`).join('')}</div>
+    <div class="grid2"><label class="field"><span>How much do you need?</span><input id="gl-target" inputmode="decimal" value="${g.target}"></label>
+      <label class="field"><span>Currency</span><select id="gl-cur">${curOptions(g.currency)}</select></label></div>
+    <div class="grid2"><label class="field"><span>By when?</span><input id="gl-due" type="date" value="${g.due}"></label>
+      <label class="field"><span>How often will you put money in?</span><select id="gl-freq">${Object.entries(GOAL_FREQ).map(([k, f]) => `<option value="${k}" ${g.freq === k ? 'selected' : ''}>${f.every}</option>`).join('')}</select></label></div>
+    <div class="grid2"><label class="field"><span>First (or next) date you’ll put money in</span><input id="gl-first" type="date" value="${g.first}"></label>
+      <label class="field"><span>Interest it earns (% a year, optional)</span><input id="gl-rate" inputmode="decimal" value="${g.rate ?? ''}" placeholder="0"></label></div>
+    <label class="field"><span>Where will you keep it?</span><select id="gl-acc"><option value="">I’ll track it by hand here</option>${accs.map(a => `<option value="${a.id}" ${g.accountId === a.id ? 'selected' : ''}>${esc(a.name)} (${a.currency})</option>`).join('')}</select><small>Pick a savings account and its balance counts towards the goal. Or track it by hand and add money as you go.</small></label>
+    <label class="field" id="gl-saved-f"><span>How much have you already set aside?</span><input id="gl-saved" inputmode="decimal" value="${g.saved0 || ''}" placeholder="0"></label>
+    ${prs.length ? `<label class="field"><span>Does this goal pay for a project? (optional)</span><select id="gl-proj"><option value="">No</option>${prs.map(p => `<option value="${p.id}" ${g.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+    <div class="notice info small" id="gl-preview" style="margin-top:6px"></div><p class="err" id="gl-err"></p></div>
+    <div class="sheet-f">${isNew ? '' : '<button class="btn ghost danger" data-del>Delete</button>'}<span style="flex:1"></span><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>${isNew ? 'Add goal' : 'Save changes'}</button></div>`, {
+    onMount: (s, close) => {
+      const v = id => s.querySelector('#' + id), read = () => ({ ...g, name: v('gl-name').value.trim(), target: parseAmount(v('gl-target').value) || 0, currency: v('gl-cur').value, due: v('gl-due').value, freq: v('gl-freq').value, first: v('gl-first').value || today(), rate: parseAmount(v('gl-rate').value) || 0, accountId: v('gl-acc').value, saved0: v('gl-acc').value ? 0 : (parseAmount(v('gl-saved').value) || 0), projectId: v('gl-proj') ? v('gl-proj').value : '' });
+      const preview = () => { const x = read(); v('gl-saved-f').hidden = !!x.accountId; if (!(x.target > 0) || !x.due) { v('gl-preview').textContent = 'Enter the amount and the date to see what to set aside.'; return; } const P = goalPlan(x); v('gl-preview').innerHTML = `${goalLine(x, P)}<br><span class="tiny faint">${GOAL_NOTE}</span>`; };
+      s.querySelector('#gl-start').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; g.icon = b.dataset.i; if (!v('gl-name').value.trim() || GOAL_STARTERS.some(([n]) => n === v('gl-name').value.trim())) v('gl-name').value = b.dataset.n === 'Something else' ? '' : b.dataset.n; v('gl-name').focus(); });
+      s.addEventListener('input', preview); s.addEventListener('change', preview); preview();
+      s.querySelector('[data-ok]').onclick = async () => {
+        const x = read(), err = v('gl-err');
+        if (!x.name) { err.textContent = 'Give the goal a name.'; return; } if (!(x.target > 0)) { err.textContent = 'Enter how much you need.'; return; } if (!x.due || x.due <= today()) { err.textContent = 'Pick a date in the future.'; return; }
+        const P = goalPlan({ ...x, plan: 0 }); Object.assign(x, { plan: P.pay, planFrom: today(), planSaved: P.saved });   // the plan "on track" is measured against
+        if (x.icon === '🎯') { const st = GOAL_STARTERS.find(([n]) => x.name.toLowerCase().includes(n.toLowerCase().split(' ')[0])); if (st) x.icon = st[1]; }
+        const list = goals().filter(y => y.id !== x.id); list.push(x); close(); await save('settings', { ...S.settings, goals: list }); toast(isNew ? 'Goal added' : 'Goal saved'); renderView();
+      };
+      const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { if (!(await ask('Delete this goal?', 'Your accounts and transactions don’t change.', { ok: 'Delete', danger: true }))) return; close(); await save('settings', { ...S.settings, goals: goals().filter(y => y.id !== g.id) }); toast('Goal deleted'); renderView(); };
+    },
+  });
+}
+function goalAddForm(g) {
+  openModal(`${sheetHead('Add money to ' + esc(g.name))}<div class="sheet-b"><div class="grid2"><label class="field"><span>Amount (${g.currency})</span><input id="ga-amt" inputmode="decimal"></label><label class="field"><span>Date</span><input id="ga-date" type="date" value="${today()}"></label></div><p class="small muted">This records money you’ve set aside for the goal. It doesn’t move money between your accounts.</p><p class="err" id="ga-err"></p></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Add</button></div>`, {
+    size: 'sm', onMount: (s, close) => { s.querySelector('[data-ok]').onclick = async () => { const a = parseAmount(s.querySelector('#ga-amt').value); if (!(a > 0)) { s.querySelector('#ga-err').textContent = 'Enter an amount.'; return; } const x = { ...g, adds: [...(g.adds || []), { id: uuid(), date: s.querySelector('#ga-date').value || today(), amount: round2(a) }] }; close(); await save('settings', { ...S.settings, goals: goals().map(y => (y.id === g.id ? x : y)) }); toast(`${money(a, g.currency).replace(/<[^>]+>/g, '')} added`); renderView(); }; },
+  });
+}
+
+
+/* ---------- Community: the members' forum (community.sql) ----------
+   Members post under a display name, never their email. Categories, voting on ideas, "mark as answer", reports and admin moderation. */
+const FORUM_CATS = [['announcements', 'Announcements', '📣'], ['questions', 'Questions and how-to', '❓'], ['ideas', 'Ideas', '💡'], ['problems', 'Problems', '🛠️'], ['tips', 'Tips and setups', '✨'], ['ghana', 'Ghana', '🇬🇭'], ['nigeria', 'Nigeria', '🇳🇬'], ['canada', 'Canada', '🇨🇦'], ['kenya', 'Kenya', '🇰🇪'], ['south-africa', 'South Africa', '🇿🇦'], ['uk', 'United Kingdom', '🇬🇧'], ['us', 'United States', '🇺🇸'], ['europe', 'Europe', '🇪🇺'], ['india', 'India', '🇮🇳'], ['other', 'Everywhere else', '🌍']];
+const FCAT = Object.fromEntries(FORUM_CATS.map(c => [c[0], c]));
+const IDEA_STATUS = { planned: 'Planned', building: 'Building', done: 'Done', 'not-planned': 'Not planned' };
+const CM = { cat: '', q: '', me: null, topic: null };
+const relTime = iso => { const t = (Date.now() - new Date(iso)) / 1000; return t < 60 ? 'just now' : t < 3600 ? `${Math.floor(t / 60)} min ago` : t < 86400 ? `${Math.floor(t / 3600)} h ago` : t < 604800 ? `${Math.floor(t / 86400)} d ago` : fmtDate(String(iso).slice(0, 10)); };
+const fmtPost = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow ugc">$1</a>').replace(/\n/g, '<br>');
+const looksSensitive = t => /\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,4}\b/.test(t) || /\b\d{9,}\b/.test(t) || /pass(word|code)\s*[:=]/i.test(t);
+const FORUM_RULES = `<p>The Community is where Sika members help each other. To keep it useful and safe:</p><ul><li><b>Be kind and stay on topic.</b> Disagree with ideas, not people.</li><li><b>Keep your money private.</b> Never post account numbers, card numbers, passwords, recovery keys or anyone’s personal details.</li><li><b>Tips are not advice.</b> Members share what works for them; it is not financial, tax, legal or investment advice.</li><li><b>No adverts, spam, scams or loan offers.</b> Sika is not a lender, and nobody here should offer loans.</li><li><b>Report problems</b> with the Report link. Admins may remove posts, lock topics or pause posting for anyone who breaks these rules.</li></ul><p class="small muted">The Community section of the Terms of Use also applies.</p>`;
+const DEMO_FORUM = (() => { const ago = h => new Date(Date.now() - h * 3600e3).toISOString(); return [
+  { id: 'd1', category: 'announcements', title: 'Welcome to the Sika Community', author_name: 'Sika team', created_at: ago(70), last_at: ago(5), replies: 2, votes: 0, pinned: true, body: 'This is the place to ask questions, share tips and suggest ideas. Please read the Community guidelines, and never post account numbers or passwords.', posts: [{ id: 'd1a', author_name: 'Ama', created_at: ago(30), body: 'Happy to be here! Sika has already changed how I see my money.' }, { id: 'd1b', author_name: 'Kwame A.', created_at: ago(5), body: 'Thanks. Looking forward to the tips section.' }] },
+  { id: 'd2', category: 'questions', title: 'How do I record money I’m holding for my sister?', author_name: 'Kwame A.', created_at: ago(26), last_at: ago(20), replies: 1, votes: 0, answer: 'd2a', body: 'My sister sent me money to pay her school fees. I don’t want it to count as my income.', posts: [{ id: 'd2a', author_name: 'Efua M.', created_at: ago(20), body: 'Choose Money in, then in the category menu pick “Received and held for others”. It goes into a Funds held in trust account, so your income and net worth don’t change. When you pay the fees, use Spent and “Paid out of money held for others”.' }] },
+  { id: 'd3', category: 'ideas', title: 'A darker theme for night drivers', author_name: 'Yaw B.', created_at: ago(50), last_at: ago(12), replies: 3, votes: 14, my_vote: false, status: 'planned', body: 'I record my Bolt fares late at night. A darker theme would be easier on the eyes.', posts: [{ id: 'd3a', author_name: 'Ama', created_at: ago(40), body: '+1, especially on the phone.' }, { id: 'd3b', author_name: 'Chidi O.', created_at: ago(30), body: 'Yes please.' }, { id: 'd3c', author_name: 'Sika team', created_at: ago(12), body: 'Thanks, everyone. We’ve marked this as Planned.' }] },
+  { id: 'd4', category: 'tips', title: 'My 10-minute Sunday routine', author_name: 'Ama', created_at: ago(90), last_at: ago(60), replies: 0, votes: 0, body: 'Review first, then Coming up on Home, then a quick look at Budgets. Once a month I download a full backup. Ten minutes and I know exactly where I stand.', posts: [] },
+  { id: 'd5', category: 'ghana', title: 'Which bank statements import best?', author_name: 'Kofi N.', created_at: ago(120), last_at: ago(100), replies: 1, votes: 0, body: 'Has anyone imported GCB or Fidelity PDFs?', posts: [{ id: 'd5a', author_name: 'Akosua', created_at: ago(100), body: 'Fidelity CSV worked first time for me. For PDFs, check the columns on step 2.' }] },
+]; })();
+async function frpc(fn, args) { const { data, error } = await sb.rpc(fn, args || {}); if (error) throw error; return data; }
+const forumDemo = () => S.mode !== 'cloud';
+const forumMissing = `<div class="notice info small">${ic('flag', 18)}<span>The Community needs <b>community.sql</b> run once in Supabase. Ask Sika’s admin.</span></div>`;
+VIEWS.community = () => { after(loadCommunity); return `<div class="page-h"><div><h1>Community</h1><p class="muted" style="max-width:70ch">Ask questions, share tips and ideas, and help other members. You post under a display name, never your email. Please don’t share account numbers, passwords or other financial details. Members’ tips are not financial advice.</p></div><div class="hstack"><button class="btn ghost sm" data-act="cm-rules">Community guidelines</button><button class="btn" data-act="cm-new">${ic('plus', 18)}New topic</button></div></div><div id="cm-root"><p class="small muted">Loading…</p></div>`; };
+async function loadCommunity() {
+  const root = $('#cm-root'); if (!root) return; let list;
+  try {
+    if (forumDemo()) { CM.me = { name: 'Ama', admin: false }; const q = CM.q.toLowerCase(); list = DEMO_FORUM.filter(t => (!CM.cat || t.category === CM.cat) && (!q || (t.title + ' ' + t.body).toLowerCase().includes(q))).map(t => ({ ...t, answered: !!t.answer })); }
+    else { CM.me = await frpc('forum_me'); if (!CM.me || !CM.me.name) { root.innerHTML = joinBox(); return; } list = await frpc('forum_list', { p_category: CM.cat || null, p_q: CM.q || null, p_limit: 60, p_offset: 0 }); }
+  } catch (e) { root.innerHTML = forumMissing; return; }
+  const chips = `<div class="chips cm-cats">${[['', 'All', '🗂️'], ...FORUM_CATS].map(([k, l, i]) => `<button type="button" class="chip ${CM.cat === k ? 'on' : ''}" data-act="cm-cat" data-k="${k}">${i} ${l}</button>`).join('')}</div>`;
+  const search = `<label class="field" style="margin:12px 0"><input aria-label="Search the Community" id="cm-q" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search topics" value="${esc(CM.q)}"></label>`;
+  const rows = list.length ? `<div class="cm-list">${list.map(t => { const c = FCAT[t.category] || ['', t.category, '💬'];
+    return `<a class="cm-row ${t.hidden ? 'cm-hidden' : ''}" href="#topic-${t.id}"><div class="cm-main"><div class="cm-title">${t.pinned ? '📌 ' : ''}${t.locked ? '🔒 ' : ''}${esc(t.title)}${t.answered ? ' <span class="tag pos-t">Answered</span>' : ''}${t.status ? ` <span class="tag">${IDEA_STATUS[t.status]}</span>` : ''}${t.hidden ? ' <span class="tag neg-t">Hidden</span>' : ''}</div>
+      <div class="tiny faint">${c[2]} ${c[1]} · ${esc(t.author_name)} · ${relTime(t.last_at)}</div></div><div class="cm-stats">${t.category === 'ideas' ? `<span title="Votes">▲ ${t.votes || 0}</span>` : ''}<span title="Replies">💬 ${t.replies || 0}</span></div></a>`; }).join('')}</div>` : emptyBox('Nothing here yet', CM.q ? 'No topics match your search.' : 'Be the first to start a topic.', '');
+  root.innerHTML = `${forumDemo() ? '<p class="tiny faint">Sample topics: in the demo, nothing is posted.</p>' : `<p class="tiny faint">You post as <b>${esc(CM.me.name)}</b>${CM.me.paused ? ' · posting is paused for your account' : ''}</p>`}${chips}${search}${rows}`;
+}
+const joinBox = () => `<section class="panel" style="max-width:640px"><h3>Join the Community</h3><p class="small muted">Choose a display name. Other members see it instead of your email. Use letters, numbers, spaces, dots or dashes (3 to 30 characters).</p>
+  <label class="field"><span>Display name</span><input id="cm-name" maxlength="30" autocomplete="nickname" placeholder="For example: Kwame A."></label>
+  <label class="check"><input type="checkbox" id="cm-agree"> <span>I agree to the <a href="#" data-act="cm-rules">Community guidelines</a> and the Community section of the <a href="#" data-legal="terms">Terms of Use</a>.</span></label>
+  <p class="err" id="cm-err"></p><button class="btn" data-act="cm-join">Join the Community</button></section>`;
+VIEWS.topic = id => { after(() => loadTopic(id)); return `<p><a href="#community">← Community</a></p><div id="cm-topic"><p class="small muted">Loading…</p></div>`; };
+async function loadTopic(id) {
+  const box = $('#cm-topic'); if (!box) return; let t;
+  try {
+    if (forumDemo()) { CM.me = { name: 'Ama', admin: false }; t = DEMO_FORUM.find(x => x.id === id); }
+    else { if (!CM.me) CM.me = await frpc('forum_me'); t = await frpc('forum_topic', { p_id: id }); }
+  } catch (e) { box.innerHTML = forumMissing; return; }
+  if (!t) { box.innerHTML = emptyBox('Topic not found', 'It may have been removed.', '<a class="btn ghost" href="#community">Back to the Community</a>'); return; }
+  CM.topic = t; const c = FCAT[t.category] || ['', t.category, '💬'], admin = CM.me && CM.me.admin, canAnswer = (t.mine || admin) && ['questions', 'problems'].includes(t.category);
+  const posts = (t.posts || []).slice().sort((a, b) => (b.id === t.answer) - (a.id === t.answer));
+  const modBtns = admin ? `<div class="hstack cm-mod"><span class="tiny faint">Admin:</span>${[[t.pinned ? 'unpin' : 'pin', t.pinned ? 'Unpin' : 'Pin'], [t.locked ? 'unlock' : 'lock', t.locked ? 'Unlock' : 'Lock'], [t.hidden ? 'unhide' : 'hide', t.hidden ? 'Unhide' : 'Hide']].map(([a, l]) => `<button class="btn sm quiet" data-act="cm-mod" data-kind="topic" data-id="${t.id}" data-a="${a}">${l}</button>`).join('')}${t.category === 'ideas' ? Object.entries({ ...IDEA_STATUS, none: 'No status' }).map(([k, l]) => `<button class="btn sm quiet ${t.status === k ? 'on' : ''}" data-act="cm-mod" data-kind="topic" data-id="${t.id}" data-a="status:${k}">${l}</button>`).join('') : ''}<button class="btn sm quiet danger" data-act="cm-mod" data-kind="topic" data-id="${t.id}" data-a="delete">Delete</button></div>` : '';
+  box.innerHTML = `<section class="panel"><div class="tiny faint">${c[2]} ${c[1]}${t.pinned ? ' · 📌 Pinned' : ''}${t.locked ? ' · 🔒 Locked' : ''}${t.hidden ? ' · Hidden' : ''}</div><h1 style="font-size:26px;margin:6px 0 4px">${esc(t.title)}</h1>
+      <p class="tiny faint">${esc(t.author_name)} · ${relTime(t.created_at)}${t.status ? ` · <span class="tag">${IDEA_STATUS[t.status]}</span>` : ''}</p><div class="cm-body">${fmtPost(t.body)}</div>
+      <div class="hstack" style="margin-top:10px">${t.category === 'ideas' ? `<button class="btn sm ${t.my_vote ? '' : 'ghost'}" data-act="cm-vote" data-id="${t.id}" data-on="${t.my_vote ? 0 : 1}">▲ ${t.my_vote ? 'Voted' : 'Vote'} · ${t.votes || 0}</button>` : ''}${t.mine ? `<button class="btn sm quiet" data-act="cm-del" data-kind="topic" data-id="${t.id}">Delete my topic</button>` : `<button class="btn sm quiet" data-act="cm-report" data-topic="${t.id}">Report</button>`}</div>${modBtns}</section>
+    <h3 style="margin:18px 0 8px">${plural(posts.length, 'reply', 'replies')}</h3>
+    ${posts.map(p => `<section class="panel cm-post ${p.id === t.answer ? 'cm-answer' : ''} ${p.hidden ? 'cm-hidden' : ''}">${p.id === t.answer ? '<div class="tag pos-t" style="margin-bottom:6px">✓ Answer</div>' : ''}<p class="tiny faint">${esc(p.author_name)} · ${relTime(p.created_at)}${p.hidden ? ' · Hidden' : ''}</p><div class="cm-body">${fmtPost(p.body)}</div>
+      <div class="hstack" style="margin-top:8px">${canAnswer && p.id !== t.answer ? `<button class="btn sm quiet" data-act="cm-answer" data-topic="${t.id}" data-post="${p.id}">Mark as answer</button>` : ''}${p.mine ? `<button class="btn sm quiet" data-act="cm-del" data-kind="post" data-id="${p.id}">Delete</button>` : `<button class="btn sm quiet" data-act="cm-report" data-topic="${t.id}" data-post="${p.id}">Report</button>`}${admin ? `<button class="btn sm quiet" data-act="cm-mod" data-kind="post" data-id="${p.id}" data-a="${p.hidden ? 'unhide' : 'hide'}">${p.hidden ? 'Unhide' : 'Hide'}</button><button class="btn sm quiet danger" data-act="cm-mod" data-kind="post" data-id="${p.id}" data-a="delete">Delete</button>` : ''}</div></section>`).join('')}
+    ${t.locked ? '<p class="small muted">🔒 This topic is locked, so no new replies.</p>' : CM.me && CM.me.name && !CM.me.paused ? `<section class="panel"><label class="field"><span>Your reply</span><textarea id="cm-body" rows="4" maxlength="8000" placeholder="Share what you know. Please don’t include account numbers or passwords."></textarea></label><p class="err" id="cm-rerr"></p><button class="btn" data-act="cm-reply" data-id="${t.id}">Reply</button></section>` : CM.me && CM.me.name ? '<p class="small muted">Posting is paused for your account.</p>' : '<p class="small"><a href="#community">Join the Community</a> to reply.</p>'}`;
+}
+async function forumDo(fn, args, then) {
+  if (forumDemo()) { toast('In the demo, nothing is posted.'); return false; }
+  try { const r = await frpc(fn, args); if (then) await then(r); return true; }
+  catch (e) { const m = String(e.message || e); toast(/NOT_ALLOWED|SIGN_IN/.test(m) ? 'Join the Community first, or your posting is paused.' : /ADMINS_ONLY/.test(m) ? 'Only admins can post announcements.' : /TOO_MANY/.test(m) ? 'You’ve posted a lot today. Please try again tomorrow.' : /LOCKED/.test(m) ? 'This topic is locked.' : 'Couldn’t do that: ' + m, 'warn'); return false; }
+}
+function newTopicForm() {
+  if (!forumDemo() && !(CM.me && CM.me.name)) { toast('Join the Community first: choose a display name.'); location.hash = '#community'; return; }
+  const cats = FORUM_CATS.filter(([k]) => k !== 'announcements' || (CM.me && CM.me.admin));
+  openModal(`${sheetHead('New topic')}<div class="sheet-b"><label class="field"><span>Category</span><select id="nt-cat">${cats.map(([k, l, i]) => `<option value="${k}" ${k === (CM.cat || 'questions') ? 'selected' : ''}>${i} ${l}</option>`).join('')}</select></label>
+    <label class="field"><span>Title</span><input id="nt-title" maxlength="140" placeholder="A short question or idea"></label>
+    <label class="field"><span>Details</span><textarea id="nt-body" rows="6" maxlength="8000" placeholder="Say what you tried and what you expected. Please don’t include account numbers, passwords or other financial details."></textarea></label><p class="err" id="nt-err"></p></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Post topic</button></div>`, {
+    onMount: (s, close) => { s.querySelector('[data-ok]').onclick = async () => { const cat = s.querySelector('#nt-cat').value, title = s.querySelector('#nt-title').value.trim(), body = s.querySelector('#nt-body').value.trim(), err = s.querySelector('#nt-err');
+      if (title.length < 5) { err.textContent = 'Give the topic a title of at least 5 characters.'; return; } if (!body) { err.textContent = 'Add some details.'; return; }
+      if (looksSensitive(title + ' ' + body) && !(await ask('This might contain private details', 'It looks like it could include an account or card number, or a password. Other members will see it. Post anyway?', { ok: 'Post anyway' }))) return;
+      await forumDo('forum_post_topic', { p_category: cat, p_title: title, p_body: body }, id => { close(); toast('Topic posted'); location.hash = '#topic-' + id; }); }; },
+  });
+}
+// Admin page: open reports from members
+async function loadForumReports() {
+  const box = $('#adm-forum'); if (!box) return; let list;
+  try { list = S.mode === 'demo' ? [] : await frpc('forum_reports_open'); } catch (e) { box.innerHTML = `<div class="panel-h"><h3>Community reports</h3></div><div class="notice info small">${ic('flag', 18)}<span>To start the Community, run <b>community.sql</b> in Supabase (once).</span></div>`; return; }
+  box.innerHTML = `<div class="panel-h"><div><h3>Community reports</h3><p class="small muted" style="margin-top:2px">Posts members reported. Open one to read it in full, hide it, or dismiss the report. To pause someone’s posting, enter their display name.</p></div><div class="hstack"><input id="cm-pause-name" placeholder="Display name" style="max-width:180px"><button class="btn sm ghost" data-act="cm-pause" data-on="1">Pause posting</button><button class="btn sm quiet" data-act="cm-pause" data-on="0">Allow again</button></div></div>
+    ${list.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Reported</th><th>Post</th><th>Reason</th><th></th></tr></thead><tbody>${list.map(r => `<tr><td>${fmtStamp(r.created_at)}</td><td><b>${esc(r.title || '')}</b><br><span class="tiny faint">${esc(r.author_name)}: ${esc(r.excerpt || '')}</span></td><td class="small">${esc(r.reason || '')}</td><td class="r"><a class="btn sm quiet" href="#topic-${r.topic_id}">Open</a><button class="btn sm quiet" data-act="cm-mod" data-kind="${r.post_id ? 'post' : 'topic'}" data-id="${r.post_id || r.topic_id}" data-a="hide">Hide</button><button class="btn sm quiet" data-act="cm-resolve" data-id="${r.id}">Dismiss</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">No open reports.</p>'}`;
+}
+
 /* ---------- Projects ---------- */
 VIEWS.projects = () => {
   const list = projects().slice().sort((a, b) => (projectEnded(a) - projectEnded(b)) || String(b.start || '').localeCompare(String(a.start || '')));
@@ -4713,7 +4892,7 @@ VIEWS.projects = () => {
   return head + list.map(pr => {
     const r = projectResult(pr), b = Number(pr.budget) || 0, used = b > 0 ? r.tOut / b : 0, moved = Math.abs(r.putIn) + Math.abs(r.tookOut) > 0.005;
     const shown = r.rows.slice(0, 60);
-    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${pr.icon || '🏗️'} ${esc(pr.name)}</h3><p class="small faint">${esc(projectDates(pr))}${projectEnded(pr) ? ', ended' : ''}</p></div><div class="hstack"><button class="btn sm ghost" data-act="proj-add-txn" data-id="${pr.id}">${ic('plus', 16)}Add transaction</button><button class="btn sm ghost" data-act="edit-proj" data-id="${pr.id}">${ic('edit', 16)}Edit</button></div></div>
+    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${pr.icon || '🏗️'} ${esc(pr.name)}</h3><p class="small faint">${esc(projectDates(pr))}${projectEnded(pr) ? ', ended' : ''}${(() => { const g = goals().find(x => x.projectId === pr.id); if (!g) return ''; const P = goalPlan(g); return ` · <a href="#goals">Funded by goal: ${P.pct}% saved</a>`; })()}</p></div><div class="hstack"><button class="btn sm ghost" data-act="proj-add-txn" data-id="${pr.id}">${ic('plus', 16)}Add transaction</button><button class="btn sm ghost" data-act="edit-proj" data-id="${pr.id}">${ic('edit', 16)}Edit</button></div></div>
       ${pr.note ? `<p class="small muted" style="margin:-4px 0 12px">${esc(pr.note)}</p>` : ''}
       <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Money in</span><b class="pos">${money(r.tIn)}</b></div><div class="ratio"><span class="small muted">Money out</span><b>${money(r.tOut)}</b></div>${r.tIn > 0.005 || (pr.incomeCats || []).length ? `<div class="ratio"><span class="small muted">${r.net >= 0 ? 'Ahead by' : 'Behind by'}</span><b class="${r.net >= 0 ? 'pos' : 'neg'}">${money(Math.abs(r.net))}</b></div>` : ''}${(pr.accounts || []).length ? `<div class="ratio"><span class="small muted">${r.leftOn < today() ? 'In its accounts at the end' : 'In its accounts now'}</span><b>${money(r.left)}</b></div>` : ''}</div>
       ${b > 0 ? `<div class="budget" style="margin-bottom:16px"><div class="budget-t"><span>Budget</span><span>${money(r.tOut)} <span class="faint">of ${money(b)}, ${used > 1 ? money(r.tOut - b) + ' over' : money(b - r.tOut) + ' left'}</span></span></div><div class="bar ${used > 1 ? 'over' : used > 0.85 ? 'warn' : ''}"><i style="--w:${Math.min(100, used * 100).toFixed(1)}%"></i></div></div>` : ''}
@@ -4848,7 +5027,8 @@ const LEGAL = {
 <h4>13. Changes to these terms</h4><p>Sika may update these terms. When it does, you will be shown the new version and asked to accept it before continuing. If you do not agree, you can stop using Sika and delete your account.</p>
 <h4>14. Law and disputes</h4><p>These terms are governed by the laws of Ontario and the federal laws of Canada. If something goes wrong, please contact Sika first; we will try to resolve it with you within 30 days. If we cannot, claims may be brought in the courts of Ontario, or in the courts or consumer bodies where you live if your local law gives you that right. Nothing in these terms removes rights that the law where you live says cannot be removed.</p>
 <h4>15. General</h4><p>If any part of these terms cannot be enforced, the rest still applies. Not enforcing a term is not giving it up. Sika may transfer these terms to a company or organisation that takes over running Sika, and will tell you if it does. These terms, the Privacy Notice and, when you use them, the Accountant Help Terms are the whole agreement between you and Sika.</p>
-<h4>16. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
+<h4>16. Community</h4><p>If you use the Community, you post under a display name you choose. Keep posts respectful and lawful. Don't post account or card numbers, passwords, recovery keys or other people's personal information, and don't post adverts, spam, scams or loan offers. Your posts are visible to other Sika members. You keep ownership of what you post and allow Sika to show it in the Community. Sika may remove posts, lock topics or pause posting for anyone who breaks these terms or the Community guidelines. Members' posts are their own views, not Sika's, and are not financial, tax, legal or investment advice; Sika is not responsible for them. You can delete your own posts.</p>
+<h4>17. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
   privacy: { title: 'Privacy Notice', body: `
 <p><b>Effective December 23, 2026.</b> This notice explains how Sika, operated from Ontario, Canada, collects, uses and protects personal information.</p>
 <h4>1. How Sika is designed</h4><p>Your financial records are encrypted on your own device before they are saved, and Sika is designed so that its administrator cannot read them. Sika uses reasonable safeguards to protect information, but no system is perfectly secure.</p>
@@ -4860,8 +5040,9 @@ const LEGAL = {
 <h4>7. How long it is kept</h4><p>For as long as your account is open. When you delete your account, your records, keys and profile are deleted; copies in routine backups are cleared on their normal cycle. Sika may keep limited records, such as agreement and consent records, for as long as needed for legal purposes or to resolve disputes.</p>
 <h4>8. Your choices and rights</h4><p>You can view, correct, download and delete your information in Sika, and withdraw a request to an accountant at any time. Depending on where you live, you may have further rights. To use them, contact us and we will respond within the time the law requires.</p>
 <h4>9. Children</h4><p>Sika is not for anyone under 16. If we learn that a child's information has been collected, we will delete it.</p>
-<h4>10. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
-<h4>11. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
+<h4>10. Community</h4><p>If you join the Community, Sika stores your display name and the topics, replies, votes and reports you make. Other members see your display name and posts, never your email address. Admins can see reports and remove posts. Community posts are not encrypted like your records, so don't share financial details in them. You can delete your posts, and deleting your Sika account deletes them too.</p>
+<h4>11. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
+<h4>12. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
   help: { title: 'Accountant Help Terms', body: `
 <p>These terms apply each time you share records with an accountant through Sika. You accept them before sending a request, in addition to the Terms of Use.</p>
 <h4>What is shared</h4><ul><li>An encrypted copy of the records you choose: all of them, or part (the accounts and dates you pick).</li><li>Balances, transactions, categories and amounts are shown so the accountant can help.</li><li>Account, business and project names are partly hidden, like a card number. Your name and email are not shown; the accountant sees you as an anonymous member number.</li></ul>
@@ -6054,9 +6235,10 @@ async function loadAdmin() {
       <div style="margin-top:10px"><button class="btn ghost sm" data-act="adm-ann">Save announcement</button></div></section>
     <section class="panel s12"><div class="panel-h"><h3>Invites</h3></div>${invites.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>${invites.map(i => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.email || i.note || 'Anyone with the code')}</td><td>${i.uses} of ${i.max_uses}</td><td>${i.expires_at ? fmtStamp(i.expires_at) : 'Never'}</td><td>${invStatus(i)}</td><td>${!i.revoked && i.uses < i.max_uses ? `<button class="btn sm quiet" data-act="adm-share" data-code="${esc(i.code)}" data-email="${esc(i.email || '')}">Share</button><button class="btn sm quiet" data-act="adm-revoke" data-code="${esc(i.code)}">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyBox('No invites yet', 'Create one above and send the link.')}</section>
     <section class="panel s12" id="adm-admins"><div class="panel-h"><h3>Admins</h3></div><p class="small muted">Loading…</p></section>
+    <section class="panel s12" id="adm-forum"><div class="panel-h"><h3>Community reports</h3></div><p class="small muted">Loading…</p></section>
     <section class="panel s12"><div class="panel-h"><h3>People</h3><span class="small faint">Sign-in details only. Financial records are not visible.</span></div><div class="tablewrap"><table class="mini"><thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Encrypted records</th><th>Set up</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.u_email)}</td><td>${fmtStamp(u.u_joined)}</td><td>${fmtStamp(u.u_last_seen)}</td><td class="r">${Number(u.u_records).toLocaleString()}</td><td>${u.u_has_vault ? '<span class="tag pos">Yes</span>' : '<span class="tag warn">Not yet</span>'}</td><td>${u.u_is_admin ? '<span class="tag brass">Admin</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>
     </div><div class="dash" id="adm-guide" style="margin-top:18px"></div><div class="dash" id="adm-demo" style="margin-top:18px"></div><div class="dash" id="adm-help" style="margin-top:18px"></div>`;
-    drawAdminAnalytics(ov); loadMemberStats(); loadAdmins(users); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
+    drawAdminAnalytics(ov); loadMemberStats(); loadAdmins(users); loadForumReports(); { const ag = $('#adm-guide'); if (ag) ag.innerHTML = adminGuidePanel(); } loadDemoReach(); loadAdminHelp();
   const su = ov.signups_by_month || [], act = ov.activity_by_day || [];
   const suMap = new Map(su.map(x => [x.m, x.n])), months = lastMonths(12);
   mkChart('c-adm-su', () => ({ type: 'bar', data: { labels: months.map(fmtMonth), datasets: [{ data: months.map(m => suMap.get(m) || 0), backgroundColor: cssv('--brass'), borderRadius: 6, maxBarThickness: 26 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
@@ -6869,6 +7051,9 @@ function buildDemo(code = 'CA') {
   const budgets = P.budgets.map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
   const rules = [{ id: uuid(), text: P.rule[0], match: 'contains', dir: 'out', categoryId: ck(P.rule[1]), transferTo: null, createdAt: Date.now() }];
   const settings = { id: uuid(), name: P.person, base: P.cur, dateOrder: P.order, theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, demoCountry: P.code, createdAt: Date.now() };
+  // Sample goals, so the Goals page has something to show (Ghana and Canada)
+  { const DG = { GH: [['Rent for next year', '🏠', 12000, 9, 3000], ['Emergency fund', '🛟', 6000, 12, 1800]], CA: [['Emergency fund', '🛟', 6000, 12, 2500], ['Trip to Ghana', '✈️', 3500, 8, 900]] }[P.code];
+    if (DG) { const m0 = monthStart(t), first = addMonths(m0, 1); settings.goals = DG.map(([name, icon, target, months, saved0]) => ({ id: uuid(), name, icon, target, currency: P.cur, due: addMonths(m0, months), saved0, accountId: '', freq: 'monthly', first, rate: 0, projectId: '', adds: [], plan: Math.ceil((target - saved0) / months), planFrom: t, planSaved: saved0 })); } }
   if (P.carLoan && A.carloan) settings.businesses = [...(settings.businesses || []), { id: uuid(), name: 'Bolt and Uber driving', icon: '🚖', kind: 'driving', incomeCats: [ck('rideshare_in')], costCats: [{ id: ck('transport'), share: 70, cos: false, steps: [{ from: null, share: 70 }] }], costAccounts: [{ id: A.carloan.id, mode: 'interest', share: 100, steps: [{ from: null, share: 100 }] }] }];
   const R2 = (kind, list) => list.map(o => ({ id: o.id, kind, data: o }));
   return [...R2('settings', [settings]), ...R2('account', accounts), ...R2('category', cats), ...R2('txn', txns), ...R2('recurring', recurring), ...R2('budget', budgets), ...R2('rule', rules)];
@@ -6915,6 +7100,27 @@ const ACT = {
   'add-account': () => accountForm(),
   'edit-account': el => accountForm(ACC.get(el.dataset.id)),
   'update-balance': el => updateBalance(ACC.get(el.dataset.id)),
+  'cm-cat': el => { CM.cat = el.dataset.k; loadCommunity(); },
+  'cm-new': () => newTopicForm(),
+  'cm-rules': () => openModal(`${sheetHead('Community guidelines')}<div class="sheet-b">${FORUM_RULES}</div><div class="sheet-f"><button class="btn" data-close>Got it</button></div>`, { size: 'sm' }),
+  'cm-join': async () => { const n = ($('#cm-name') || {}).value?.trim() || '', err = $('#cm-err'); if (!$('#cm-agree').checked) { err.textContent = 'Tick the box to agree to the guidelines.'; return; } if (n.length < 3) { err.textContent = 'Choose a display name of at least 3 characters.'; return; }
+    try { await frpc('forum_join', { p_name: n }); toast(`Welcome, ${n}`); loadCommunity(); } catch (e) { const m = String(e.message || e); err.textContent = /NAME_TAKEN/.test(m) ? 'That name is taken. Try another.' : /BAD_NAME/.test(m) ? 'Use 3 to 30 letters, numbers, spaces, dots or dashes, and no email address.' : 'Couldn’t join: ' + m; } },
+  'cm-reply': async el => { const body = ($('#cm-body') || {}).value?.trim() || ''; if (!body) { $('#cm-rerr').textContent = 'Write a reply first.'; return; }
+    if (looksSensitive(body) && !(await ask('This might contain private details', 'It looks like it could include an account or card number, or a password. Other members will see it. Post anyway?', { ok: 'Post anyway' }))) return;
+    await forumDo('forum_reply', { p_topic: el.dataset.id, p_body: body }, () => { toast('Reply posted'); loadTopic(el.dataset.id); }); },
+  'cm-vote': el => forumDo('forum_vote', { p_topic: el.dataset.id, p_on: el.dataset.on === '1' }, () => loadTopic(el.dataset.id)),
+  'cm-answer': el => forumDo('forum_answer', { p_topic: el.dataset.topic, p_post: el.dataset.post }, () => { toast('Marked as the answer'); loadTopic(el.dataset.topic); }),
+  'cm-report': el => { openModal(`${sheetHead('Report this post')}<div class="sheet-b"><p class="small muted">Admins will look at it. The member isn’t told who reported it.</p><label class="field"><span>What’s wrong? (optional)</span><textarea id="rp-why" rows="3" maxlength="500" placeholder="For example: it shares someone’s account number, or it’s a scam"></textarea></label></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Send report</button></div>`, { size: 'sm', onMount: (s, close) => { s.querySelector('[data-ok]').onclick = async () => { const ok = await forumDo('forum_report', { p_topic: el.dataset.topic || null, p_post: el.dataset.post || null, p_reason: s.querySelector('#rp-why').value.trim() }); close(); if (ok) toast('Thanks. Admins will take a look.'); }; } }); },
+  'cm-del': async el => { if (!(await ask(el.dataset.kind === 'topic' ? 'Delete your topic?' : 'Delete your reply?', el.dataset.kind === 'topic' ? 'Its replies are deleted too.' : 'This can’t be undone.', { ok: 'Delete', danger: true }))) return;
+    await forumDo('forum_delete_own', { p_kind: el.dataset.kind, p_id: el.dataset.id }, () => { toast('Deleted'); if (el.dataset.kind === 'topic') location.hash = '#community'; else loadTopic(CM.topic.id); }); },
+  'cm-mod': async el => { const a = el.dataset.a; if (a === 'delete' && !(await ask('Delete for everyone?', 'This removes it permanently. Hiding keeps it for admins to see.', { ok: 'Delete', danger: true }))) return;
+    await forumDo('forum_mod', { p_kind: el.dataset.kind, p_id: el.dataset.id, p_action: a }, () => { toast('Done'); if (route().name === 'admin') loadForumReports(); else if (a === 'delete' && el.dataset.kind === 'topic') location.hash = '#community'; else loadTopic(CM.topic.id); }); },
+  'cm-resolve': el => forumDo('forum_resolve', { p_id: el.dataset.id }, () => { toast('Report dismissed'); loadForumReports(); }),
+  'cm-pause': el => { const n = ($('#cm-pause-name') || {}).value?.trim(); if (!n) { toast('Enter the display name first.'); return; } forumDo('forum_pause', { p_name: n, p_paused: el.dataset.on === '1' }, () => toast(el.dataset.on === '1' ? `${n} can no longer post` : `${n} can post again`)); },
+  'goal-new': () => goalForm(),
+  'goal-edit': el => goalForm(goals().find(g => g.id === el.dataset.id)),
+  'goal-add': el => goalAddForm(goals().find(g => g.id === el.dataset.id)),
+  'goal-budget': async el => { const g = goals().find(x => x.id === el.dataset.id), pr = g && projectOf(g.projectId); if (!pr) return; await save('settings', { ...S.settings, projects: projects().map(p => (p.id === pr.id ? { ...p, budget: Number(g.target) } : p)) }); toast(`${pr.name} now has a budget of ${money(g.target, g.currency).replace(/<[^>]+>/g, '')}`); renderView(); },
   'eq-dep': el => { const A = ACC.get(el.dataset.id); if (!A) return; openModal(`${sheetHead('How fast does it lose value?')}<div class="sheet-b"><p class="small muted">Used only for estimates of future equity. Cars often lose 10 to 20% a year; land and houses may keep or gain value (enter 0).</p><label class="field"><span>Value lost each year (%)</span><input id="dep-v" inputmode="decimal" value="${depOf(A)}"></label></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Save</button></div>`, { size: 'sm', onMount: (s, close) => { s.querySelector('[data-ok]').onclick = async () => { const v = Math.max(0, Math.min(90, parseAmount(s.querySelector('#dep-v').value) || 0)); close(); await save('account', { ...A, depreciation: v }); renderView(); }; } }); },
   'import-into': el => { resetImport(); IMP.source = 'statement'; IMP.accountId = el.dataset.id; go('import'); },
   'rv-post': el => reviewPost(el),
