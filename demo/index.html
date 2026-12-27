@@ -450,6 +450,7 @@ table.var td:nth-child(n+2),table.var th:nth-child(n+2){text-align:right;white-s
 .combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:264px;overflow:auto;background:var(--paper);border:1px solid var(--hair);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:4px}
 .combo-list button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
 .combo-list button.on,.combo-list button:hover{background:var(--hair2)}
+.combo-list .combo-grp{margin:8px 10px 2px;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
 .combo-hidden{display:none!important}
 .install-card .install-steps{margin:0 0 4px 18px;line-height:1.7}
 .cm-cats{flex-wrap:wrap;gap:6px}.cm-list{display:grid;gap:8px}.cm-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--hair);border-radius:14px;background:var(--paper);color:inherit;text-decoration:none}.cm-row:hover{border-color:var(--brass,#C9A24D)}.cm-title{font-weight:650;margin-bottom:3px}.cm-stats{display:flex;gap:12px;font-size:13px;color:var(--ink3);flex:none}.cm-body{line-height:1.6;margin-top:10px;overflow-wrap:anywhere}.cm-answer{border:2px solid rgba(43,138,62,.45)}.cm-hidden{opacity:.55}.cm-mod{margin-top:12px;flex-wrap:wrap;gap:6px}.cm-post{margin-bottom:10px}
@@ -646,7 +647,7 @@ const CONFIG = {
   TEASER: 'Early access by invite now · open to everyone on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -715,18 +716,25 @@ function installCard() {
 }
 // A search field above any long account menu: typing narrows the list and picks the first match
 function addSelectSearch(sel) {
-  const real = [...sel.options].filter(o => o.value);
-  if (sel.dataset.srch || real.length <= 8) return;
-  sel.dataset.srch = '1';
+  const real = [...sel.options].filter(o => o.value), acc = sel.hasAttribute('data-acc-search');
+  // Accounts from 9 choices; any other long menu (categories, currencies…) from 13. Menus showing several rows at once keep their own look.
+  if (sel.dataset.srch || real.length <= (acc ? 8 : 12) || sel.size > 1 || sel.multiple || sel.hasAttribute('data-nosearch')) return;
+  sel.dataset.srch = '1'; const what = acc ? 'accounts' : /categor/i.test((sel.closest('.field') || {}).textContent || '') || sel.id.endsWith('cat') ? 'categories' : 'the list';
   const box = document.createElement('div'); box.className = 'combo';
-  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'combo-in'; inp.autocomplete = 'off'; inp.setAttribute('autocorrect', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-label', 'Search accounts');
+  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'combo-in'; inp.autocomplete = 'off'; inp.setAttribute('autocorrect', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-label', 'Search ' + what);
   const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
   sel.parentNode.insertBefore(box, sel); box.append(inp, list); sel.classList.add('combo-hidden');
-  const label = () => { const o = sel.options[sel.selectedIndex]; inp.value = o && o.value ? o.textContent : ''; inp.placeholder = o && !o.value ? o.textContent : 'Type to search accounts'; };
+  const label = () => { const o = sel.options[sel.selectedIndex]; inp.value = o && o.value ? o.textContent : ''; inp.placeholder = o && !o.value ? o.textContent : 'Type to search ' + what; };
   const render = q => {
     const words = normText(q).trim().split(' ').filter(Boolean);
-    const opts = [...sel.options].filter(o => o.value && words.every(w => normText(o.textContent).includes(w)));
-    list.innerHTML = opts.length ? opts.map(o => `<button type="button" role="option" data-v="${esc(o.value)}" class="${o.value === sel.value ? 'on' : ''}">${esc(o.textContent)}</button>`).join('') : '<p class="tiny faint" style="margin:8px 10px">No accounts match</p>';
+    const nm = o => normText(o.textContent), hit = o => o.value && words.every(w => nm(o).includes(w)), rank = o => (words.length && !(' ' + nm(o)).includes(' ' + words[0]) ? 1 : 0), btn = o => `<button type="button" role="option" data-v="${esc(o.value)}" class="${o.value === sel.value ? 'on' : ''}">${esc(o.textContent)}</button>`;
+    // Keep the menu's groups (Spending, Income, Sika's list…) as headings, showing only those with a match
+    let html = '', n = 0;
+    for (const el of sel.children) {
+      if (el.tagName === 'OPTGROUP') { const os = [...el.children].filter(hit).sort((x, y) => rank(x) - rank(y)); if (os.length) { html += `<p class="combo-grp">${esc(el.label)}</p>` + os.map(btn).join(''); n += os.length; } }
+      else if (hit(el)) { html += btn(el); n++; }
+    }
+    list.innerHTML = n ? html : `<p class="tiny faint" style="margin:8px 10px">Nothing matches “${esc(q.trim())}”</p>`;
   };
   const open = () => { render(''); list.hidden = false; inp.setAttribute('aria-expanded', 'true'); };
   inp.addEventListener('focus', () => { inp.select(); open(); });
@@ -740,9 +748,10 @@ function addSelectSearch(sel) {
   inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); label(); }, 160));
   inp.addEventListener('keydown', e => { if (e.key === 'Escape') inp.blur(); if (e.key === 'Enter') { const f = list.querySelector('button[data-v]'); if (f) { e.preventDefault(); f.click(); } } });
   sel.addEventListener('change', label);
+  new MutationObserver(() => { label(); if (!list.hidden) render(document.activeElement === inp ? inp.value : ''); }).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['selected'] });
   label();
 }
-new MutationObserver(() => document.querySelectorAll('select[data-acc-search]:not([data-srch])').forEach(addSelectSearch)).observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(() => document.querySelectorAll('select:not([data-srch]):not([data-nosearch])').forEach(addSelectSearch)).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('.list-filter'); if (!f) return; const box = document.getElementById(f.dataset.for); if (!box) return; const words = normText(f.value).trim().split(' ').filter(Boolean); box.querySelectorAll('label').forEach(l => { l.hidden = !!words.length && !words.every(w => normText(l.textContent).includes(w)); }); });
 // The teaser has no sign-in, but can still show the published user guide
 function teaserGuide() {
@@ -3221,13 +3230,30 @@ function accRow(a, r) {
 }
 
 /* ---------- Transactions ---------- */
-const F = { q: '', month: '', acc: '', cat: '', type: '', limit: 150 };
+const F = { q: '', dmode: '', d1: '', d2: '', acc: '', cat: '', type: '', limit: 150 };
+// Dates on the Transactions page: quick choices, one day, a range (as far back as your records go) or a single month
+const DATE_PRESETS = [['', 'All time'], ['this-month', 'This month'], ['last-month', 'Last month'], ['last30', 'Last 30 days'], ['this-year', 'This year'], ['last-year', 'Last year'], ['last12', 'Last 12 months'], ['day', 'A single day…'], ['range', 'A date range…']];
+function txDateRange() {
+  const t = today(), y = Number(t.slice(0, 4)), m0 = monthStart(t), m = F.dmode;
+  if (!m) return null;
+  if (m === 'this-month') return [m0, t];
+  if (m === 'last-month') { const s = addMonths(m0, -1); return [s, addDays(m0, -1)]; }
+  if (m === 'last30') return [addDays(t, -29), t];
+  if (m === 'this-year') return [`${y}-01-01`, t];
+  if (m === 'last-year') return [`${y - 1}-01-01`, `${y - 1}-12-31`];
+  if (m === 'last12') return [addMonths(m0, -11), t];
+  if (m === 'day') return F.d1 ? [F.d1, F.d1] : null;
+  if (m === 'range') { if (!F.d1 && !F.d2) return null; const a = F.d1 || '0000-01-01', b = F.d2 || '9999-12-31'; return a <= b ? [a, b] : [b, a]; }
+  if (m.startsWith('m:')) { const k = m.slice(2) + '-01'; return [k, addDays(addMonths(k, 1), -1)]; }
+  return null;
+}
+const txDateLabel = () => { const r = txDateRange(); if (!r) return ''; const [a, b] = r; if (F.dmode.startsWith('m:')) return fmtMonthLong(F.dmode.slice(2)); if (a === b) return fmtDate(a); return `${a.startsWith('0000') ? 'up to' : fmtDate(a) + ' –'} ${b.startsWith('9999') ? 'today' : fmtDate(b)}`.replace('up to today', 'all dates'); };
 function filteredTxns(noSearch) {
   if (F.acc && !ACC.has(F.acc)) F.acc = '';  // the filtered account was deleted: show all accounts again
   if (F.cat && !CAT.has(F.cat)) F.cat = '';
-  const q = noSearch ? '' : F.q.trim().toLowerCase(), qn = parseAmount(F.q);
+  const q = noSearch ? '' : F.q.trim().toLowerCase(), qn = parseAmount(F.q), dr = txDateRange();
   return S.txns.filter(t => {
-    if (F.month && monthKey(t.date) !== F.month) return false;
+    if (dr && (t.date < dr[0] || t.date > dr[1])) return false;
     if (F.acc && t.accountId !== F.acc && t.toAccountId !== F.acc) return false;
     if (F.cat && t.categoryId !== F.cat && !(t.splits || []).some(p => p.categoryId === F.cat) && !(loanInt(t) && loanIntCat(ACC.get(t.toAccountId)) === F.cat)) return false;
     if (F.type === 'review') { if (t.status !== 'review') return false; } else if (F.type && t.type !== F.type) return false;
@@ -3331,7 +3357,8 @@ function drawTxList() {
   for (const t of list) { const A = ACC.get(t.accountId); if (!A) continue; if (t.type === 'transfer') { const li = loanInt(t), B = li && ACC.get(t.toAccountId); if (B) exp += toBase(li, B.currency); continue; } for (const p of isSplit(t) ? splitLines(t).filter(x => !x.equity) : [t]) { if (p.type === 'income') inc += toBase(p.amount, A.currency); if (p.type === 'expense') exp += toBase(p.amount, A.currency); } }
   drawSelBar(list);
   const all = F.q.trim() ? filteredTxns(true) : null, t0 = all ? txTotals(all) : null;   // while searching: each figure out of the total before the search
-  $('#tx-sum').innerHTML = !list.length ? '' : all ? `${list.length} of ${plural(all.length, 'transaction')}. Money in ${money(inc)} of ${money(t0.inc)}, spent ${money(exp)} of ${money(t0.exp)}.` : `${plural(list.length, 'transaction')}. Money in ${money(inc)}, spent ${money(exp)}.`;
+  const per = txDateLabel() ? `, ${txDateLabel()}` : '';
+  $('#tx-sum').innerHTML = !list.length ? (per ? `No transactions${per}.` : '') : all ? `${list.length} of ${plural(all.length, 'transaction')}${per}. Money in ${money(inc)} of ${money(t0.inc)}, spent ${money(exp)} of ${money(t0.exp)}.` : `${plural(list.length, 'transaction')}${per}. Money in ${money(inc)}, spent ${money(exp)}.`;
   if (!list.length) { box.innerHTML = emptyBox(S.txns.length ? 'Nothing matches' : 'No transactions yet', S.txns.length ? 'Try a different search or clear the filters.' : 'Add one with the plus button or import a statement.'); return; }
   let html = '', day = '';
   for (const t of list.slice(0, F.limit)) { if (t.date !== day) { day = t.date; html += `<div class="day"><span>${fmtDay(day)}</span></div>`; } html += TXSEL ? selRow(t) : txRow(t, { showDate: false }); }
@@ -3343,18 +3370,23 @@ VIEWS.activity = () => {
   after(() => {
     if (F.acc && !ACC.has(F.acc)) F.acc = ''; if (F.cat && !CAT.has(F.cat)) F.cat = '';
     const bind = (id, k, ev = 'change') => { const el = $('#' + id); if (!el) return; el.value = F[k]; el.addEventListener(ev, () => { F[k] = el.value; F.limit = 150; drawTxList(); }); };
-    bind('f-q', 'q', 'input'); bind('f-month', 'month'); bind('f-acc', 'acc'); bind('f-cat', 'cat'); bind('f-type', 'type');
+    bind('f-q', 'q', 'input'); bind('f-acc', 'acc'); bind('f-cat', 'cat'); bind('f-type', 'type');
+    const ds = $('#f-dates'), d1 = $('#f-d1'), d2 = $('#f-d2'), dr = $('#f-dr');
+    const showDates = () => { const m = F.dmode; dr.hidden = m !== 'day' && m !== 'range'; d2.hidden = $('#f-to').hidden = m !== 'range'; $('#f-from').textContent = m === 'day' ? 'Day' : 'From'; d1.value = F.d1; d2.value = F.d2; d1.setAttribute('aria-label', m === 'day' ? 'Day' : 'From'); d2.setAttribute('aria-label', 'To'); };
+    if (ds) { ds.value = F.dmode; showDates();
+      ds.addEventListener('change', () => { F.dmode = ds.value; if (F.dmode === 'day' && !F.d1) F.d1 = today(); if (F.dmode === 'range' && !F.d1 && !F.d2) { F.d1 = today().slice(0, 4) + '-01-01'; F.d2 = today(); } showDates(); F.limit = 150; drawTxList(); });
+      [d1, d2].forEach(el => el.addEventListener('change', () => { F.d1 = d1.value; F.d2 = d2.value; F.limit = 150; drawTxList(); })); }
     drawTxList();
   });
   return `<div class="page-h"><div><h1>Transactions</h1><p class="muted">Everything you’ve recorded or imported.</p></div>
   <div class="hstack"><button class="btn ghost" data-act="tx-select" aria-pressed="${TXSEL ? 'true' : 'false'}">${ic('check', 18)}${TXSEL ? 'Done selecting' : 'Select'}</button><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
   <div class="panel"><div class="ctl-row">
     <label class="field" style="flex:2;min-width:200px"><span>Search</span><input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" id="f-q" placeholder="Payee, note or amount"></label>
-    <label class="field"><span>Month</span><select id="f-month"><option value="">All months</option>${months.map(k => `<option value="${k}">${fmtMonthLong(k)}</option>`).join('')}</select></label>
+    <div class="field"><span>Dates</span><select id="f-dates" aria-label="Dates">${DATE_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}${months.length ? `<optgroup label="Months">${months.map(k => `<option value="m:${k}">${fmtMonthLong(k)}</option>`).join('')}</optgroup>` : ''}</select></div>
     <label class="field"><span>Account</span><select id="f-acc"><option value="">All accounts</option>${S.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Category</span><select id="f-cat"><option value="">All categories</option>${catOptions()}</select></label>
     <label class="field"><span>Show</span><select id="f-type"><option value="">Everything</option><option value="expense">Spending</option><option value="income">Money in</option><option value="transfer">Transfers</option><option value="adjust">Balance updates, capital and drawings</option><option value="review">Needs review</option></select></label>
-  </div><div id="tx-bar"></div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
+  </div><div class="hstack" id="f-dr" style="gap:8px;margin:0 0 12px;flex-wrap:wrap;align-items:center;max-width:520px" hidden><span class="small muted" id="f-from">From</span><input type="date" id="f-d1" style="width:auto;flex:0 1 220px;min-width:150px"><span class="small muted" id="f-to">to</span><input type="date" id="f-d2" style="width:auto;flex:0 1 220px;min-width:150px"></div><div id="tx-bar"></div><p class="small muted" id="tx-sum" style="margin-bottom:4px"></p><div id="txlist" class="rows"></div></div>`;
 };
 
 /* ---------- Add / edit transaction ---------- */
@@ -3388,7 +3420,10 @@ function txnForm(existing, preset = {}) {
       <label class="field"><span>Date</span><input type="date" id="tf-date" value="${t.date}"></label>
     </div>
     <label class="field" id="tf-toamt-w" hidden><span id="tf-toamt-l">Amount received</span><input id="tf-toamt" inputmode="decimal" value="${t.toAmount ?? ''}"><small>These accounts use different currencies. Enter what arrived.</small></label>
-    <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small>${(() => { const r = ruleOfTxn(existing); return r ? `<div class="notice info small" id="tf-rule" style="margin-top:8px">${ic('repeat', 16)}<span>Sorted by your rule <b>“${esc(r.text)}”</b>${r.amtMode && r.amtMode !== 'any' ? ` (when ${esc(ruleAmtTxt(r))})` : ''} → ${esc(ruleTarget(r))}. Wrong? <button type="button" class="link" id="tf-rule-edit">Change this rule</button> to fix it here and in the ${plural(ruleSorted(ruleWhy(r)).length, 'transaction')} it sorted.</span></div>` : ''; })()}</div>
+    <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small>${(() => { if (!existing || (existing.type !== 'income' && existing.type !== 'expense')) return ''; const r = ruleOfTxn(existing), m = r ? null : ruleMatching(existing), amtTxt = x => (x.amtMode && x.amtMode !== 'any' ? ` (when ${esc(ruleAmtTxt(x))})` : '');
+      if (r) return `<div class="notice info small" id="tf-rule" style="margin-top:8px">${ic('repeat', 16)}<span>Sorted by your rule <b>“${esc(r.text)}”</b>${amtTxt(r)} → ${esc(ruleTarget(r))}. Wrong? <button type="button" class="link" id="tf-rule-edit" data-rule="${r.id}">Change this rule</button> to fix it here and in the ${plural(ruleSorted(ruleWhy(r)).length, 'transaction')} it sorted.</span></div>`;
+      if (m) return `<div class="notice info small" id="tf-rule" style="margin-top:8px">${ic('repeat', 16)}<span>Your rule <b>“${esc(m.text)}”</b>${amtTxt(m)} matches this and files as ${esc(ruleTarget(m))}; this entry was filed another way. <button type="button" class="link" id="tf-rule-edit" data-rule="${m.id}">Change this rule</button></span></div>`;
+      return `<p class="small faint" id="tf-rule" style="margin:8px 0 0">${ic('repeat', 14)} No rule for this description yet. <button type="button" class="link" id="tf-rule-new">Make a rule</button> so entries like this are filed for you.</p>`; })()}</div>
     <button type="button" class="link small split-on" id="tf-split-on">${ic('split', 15)} Split across several categories</button>
     <div class="field" id="tf-split-w" hidden><span>Split across categories</span><small>Share this amount between categories, for example part groceries and part phone bill. Each line can also be a “reduces” choice, drawings or capital.</small>
       <div id="tf-split-rows" class="split-rows"></div>
@@ -3457,7 +3492,9 @@ function txnForm(existing, preset = {}) {
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
         drawChips(); drawSplit();
       };
-      { const rb = s.querySelector('#tf-rule-edit'); if (rb) rb.onclick = () => { const r = ruleOfTxn(existing); if (r) ruleForm(r, { after: () => close() }); }; }
+      { const rb = s.querySelector('#tf-rule-edit'); if (rb) rb.onclick = () => { const r = S.rules.find(x => x.id === rb.dataset.rule); if (r) ruleForm(r, { after: () => close() }); };
+        const rn = s.querySelector('#tf-rule-new'); if (rn) rn.onclick = () => { const t = existing, tk = merchantTokens(t.raw || t.payee || ''), words = (tk[0] && tk[0].length >= 4 ? tk.slice(0, 1) : tk.slice(0, 2)).join(' '), cat = q('tf-cat').value || t.categoryId;
+          ruleForm(null, { preset: { text: words || normText(t.payee || '').trim(), dir: signedOf(t) >= 0 ? 'in' : 'out', categoryId: CAT.has(cat) ? cat : '' }, skipId: null, after: () => close() }); }; }
       q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense';
         if (existing && existing.type === 'transfer' && type !== 'transfer') { const dest = type === 'income' ? existing.toAccountId : existing.accountId; if (dest && [...q('tf-acc').options].some(o => o.value === dest)) q('tf-acc').value = dest; }  // money in lands in the To account; money out leaves the From account
         if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; parts.forEach(p => { if (String(p.cat).startsWith('eq:')) p.cat = ''; }); refresh(); });
@@ -5902,9 +5939,28 @@ async function refileByRule(oldWhy, r, skipId) {
   if (upd.length) await save('txn', upd);
   return upd.length;
 }
+// The first of your rules that matches a transaction's description, direction and amount (whether or not it filed it)
+function ruleMatching(t) {
+  if (!t || (t.type !== 'income' && t.type !== 'expense')) return null;
+  const desc = t.raw || t.payee || '', text = normText(desc), mtext = ' ' + merchantTokens(desc).join(' ') + ' ', dir = signedOf(t) >= 0 ? 'in' : 'out';
+  return rulesInOrder().find(r => r.text && (!r.dir || r.dir === 'any' || r.dir === dir) && ruleHit(r, text, mtext) && ruleAmountOk(r, t.amount)) || null;
+}
+// Entries a rule would file differently today (not ones you changed by hand)
+const ruleWouldChange = (r, skipId) => S.txns.filter(t => t.id !== skipId && (t.type === 'income' || t.type === 'expense') && t.why !== 'Changed by you' && ruleMatching({ ...t }) && ruleMatching(t).id === r.id && (r.categoryId ? t.categoryId !== r.categoryId : true));
+async function applyRuleToExisting(r, skipId) {
+  const list = ruleWouldChange(r, skipId), why = ruleWhy(r), upd = [];
+  for (const t of list) {
+    const b = r.rename ? { ...t, payee: r.rename } : t;
+    if (r.equity) upd.push({ ...asEquity(b, r.equity), why });
+    else if (r.transferTo && ACC.has(r.transferTo) && r.transferTo !== t.accountId) { const out = signedOf(t) < 0; upd.push({ ...b, type: 'transfer', accountId: out ? t.accountId : r.transferTo, toAccountId: out ? r.transferTo : t.accountId, categoryId: null, amount: Math.abs(t.amount), status: 'posted', flag: null, suggestion: null, why }); }
+    else if (r.categoryId && CAT.has(r.categoryId)) upd.push({ ...withCategory(b, r.categoryId), status: 'posted', flag: null, suggestion: null, why });
+  }
+  if (upd.length) await save('txn', upd);
+  return upd.length;
+}
 function ruleForm(r, opts = {}) {
   const isNew = !r;
-  r = r ? { ...r } : { id: uuid(), text: '', match: 'contains', dir: 'any', categoryId: '', transferTo: null, rename: '', createdAt: Date.now() };
+  r = r ? { ...r } : { id: uuid(), text: '', match: 'contains', dir: 'any', categoryId: '', transferTo: null, rename: '', createdAt: Date.now(), ...(opts.preset || {}) };
   openModal(`${sheetHead(isNew ? 'Add rule' : 'Edit rule')}<div class="sheet-b">
     <div class="grid2"><label class="field"><span>When the description</span><select id="rl-match"><option value="contains" ${r.match === 'contains' ? 'selected' : ''}>contains</option><option value="starts" ${r.match === 'starts' ? 'selected' : ''}>starts with</option><option value="equals" ${r.match === 'equals' ? 'selected' : ''}>is exactly</option></select></label><label class="field"><span>This text</span><input id="rl-text" value="${esc(r.text)}" placeholder="for example: tim hortons"></label></div>
     <div class="grid2"><label class="field"><span>And the amount (optional)</span><select id="rl-amode">${Object.entries(AMT_RULE).map(([k, l]) => `<option value="${k}" ${(r.amtMode || 'any') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -5928,7 +5984,9 @@ function ruleForm(r, opts = {}) {
         const out = { ...r, amtMode: am, amt: am === 'any' ? null : round2(a1), amt2: am === 'between' ? round2(a2) : null, text, match: s.querySelector('#rl-match').value, dir: s.querySelector('#rl-dir').value, rename: s.querySelector('#rl-rename').value.trim(), categoryId: v.startsWith('acc:') || v.startsWith('eq:') ? null : v, transferTo: v.startsWith('acc:') ? v.slice(4) : null, equity: v.startsWith('eq:') ? v.slice(3) : null };
         const oldWhy = isNew ? null : ruleWhy(r), before = oldWhy ? ruleSorted(oldWhy).length : 0;
         close(); await save('rule', out); const n = await reclassifyReview();
-        let m = 0; if (before && (await ask('Apply the change to what this rule already sorted?', `This rule has sorted ${plural(before, 'transaction')}. Sika can file ${before === 1 ? 'it' : 'them'} again with the changed rule. Entries you changed by hand stay as they are.`, { ok: `Re-file ${plural(before, 'transaction')}`, cancel: 'Only new ones' }))) m = await refileByRule(oldWhy, out);
+        let m = 0;
+        if (isNew) { const w = ruleWouldChange(out, opts.skipId).length; if (w && (await ask('File matching transactions too?', `${plural(w, 'transaction')} you already have ${w === 1 ? 'matches' : 'match'} this rule and ${w === 1 ? 'is' : 'are'} filed differently. File ${w === 1 ? 'it' : 'them'} with the rule as well? Entries you changed by hand stay as they are.`, { ok: `File ${plural(w, 'transaction')}`, cancel: 'Only new ones' }))) m = await applyRuleToExisting(out, opts.skipId); }
+        if (before && (await ask('Apply the change to what this rule already sorted?', `This rule has sorted ${plural(before, 'transaction')}. Sika can file ${before === 1 ? 'it' : 'them'} again with the changed rule. Entries you changed by hand stay as they are.`, { ok: `Re-file ${plural(before, 'transaction')}`, cancel: 'Only new ones' }))) m = await refileByRule(oldWhy, out);
         toast([m ? `${plural(m, 'transaction')} re-filed` : '', n ? `${plural(n, 'waiting transaction')} sorted` : ''].filter(Boolean).join(' · ') || 'Rule saved'); if (opts.after) opts.after(); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { close(); await drop('rule', r.id); toast('Rule deleted'); renderView(); };
