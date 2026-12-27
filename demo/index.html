@@ -645,7 +645,7 @@ const CONFIG = {
   APP_NAME: 'Sika',
   TEASER: 'Early access by invite now · open to everyone on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -1586,11 +1586,11 @@ function health() {
   const pending = pendingCount();
   const recent = S.txns.some(t => t.date >= addDays(today(), -7));
   const parts = [
-    { k: 'Saving rate', v: pct(sr), pts: clamp(sr / 0.2, 0, 1) * 25, tip: 'Aim to keep at least 20% of what comes in. Small cuts in your top spending category add up fast.' },
-    { k: 'Cash cushion', v: runway >= 24 ? '24+ months' : runway.toFixed(1) + ' months', pts: clamp(runway / 6, 0, 1) * 25, tip: 'Build cash that covers 3 to 6 months of spending before taking on new commitments.' },
-    { k: 'Debt to assets', v: pct(dta), pts: clamp(1 - dta / 0.8, 0, 1) * 25, tip: 'Pay down the debt with the highest interest first, starting with credit cards.' },
-    { k: 'Budgets on track', v: bud.length ? `${onTrack} of ${bud.length}` : 'none set', pts: bud.length ? (onTrack / bud.length) * 15 : 6, tip: 'Set a monthly budget for your three biggest spending categories.' },
-    { k: 'Books up to date', v: pending ? plural(pending, 'to review') : 'yes', pts: (pending === 0 ? 5 : 0) + (recent ? 5 : 0), tip: 'Clear your review list and log spending at least weekly.' },
+    { k: 'Saving rate', v: pct(sr), pts: clamp(sr / 0.2, 0, 1) * 25, tip: 'Many people aim to keep about 20% of what comes in. Your biggest spending category is a common place to look first.' },
+    { k: 'Cash cushion', v: runway >= 24 ? '24+ months' : runway.toFixed(1) + ' months', pts: clamp(runway / 6, 0, 1) * 25, tip: 'A common guide is cash that covers 3 to 6 months of spending before taking on new commitments.' },
+    { k: 'Debt to assets', v: pct(dta), pts: clamp(1 - dta / 0.8, 0, 1) * 25, tip: 'A common approach is to pay down the debt with the highest interest first, which is often a credit card.' },
+    { k: 'Budgets on track', v: bud.length ? `${onTrack} of ${bud.length}` : 'none set', pts: bud.length ? (onTrack / bud.length) * 15 : 6, tip: 'Many people set a monthly budget for their three biggest spending categories.' },
+    { k: 'Books up to date', v: pending ? `${pending} to review` : 'yes', pts: (pending === 0 ? 5 : 0) + (recent ? 5 : 0), tip: 'Clearing your review list and recording spending each week keeps this score accurate.' },
   ];
   const score = Math.round(sum(parts.map(x => x.pts)));
   const weakest = parts.slice().sort((a, b) => (a.pts / (a.k === 'Budgets on track' ? 15 : a.k === 'Books up to date' ? 10 : 25)) - (b.pts / (b.k === 'Budgets on track' ? 15 : b.k === 'Books up to date' ? 10 : 25)))[0];
@@ -3086,7 +3086,7 @@ VIEWS.home = () => {
   <section class="panel s4"><div class="panel-h"><h3>Financial health</h3><a href="#security" class="sr">About</a></div>
     ${hs.enough ? `<div class="health"><div class="ring" style="--p:${hs.score}"><div><span><b>${hs.score}</b><br><span class="tiny muted">${hs.label}</span></span></div></div>
     <div class="metric-list">${hs.parts.map(x => `<div><span class="muted">${x.k}</span><b>${esc(x.v)}</b></div>`).join('')}</div></div>
-    <p class="small muted" style="margin-top:14px">${esc(hs.tip)}</p>` : emptyBox('Your score is warming up', 'Record about two weeks of money in and out and your health score appears here.')}
+    <p class="small muted" style="margin-top:14px">${esc(hs.tip)}</p><p class="tiny faint" style="margin:6px 0 0">A general guide from your own records, not financial advice.</p>` : emptyBox('Your score is warming up', 'Record about two weeks of money in and out and your health score appears here.')}
   </section>
   <section class="panel s4"><div class="panel-h"><h3>Budgets this month</h3><a href="#budgets">${S.budgets.length ? 'All budgets' : 'Set budgets'}</a></div>
     ${buds.length ? buds.map(({ b, spent }) => budgetRow(b, spent)).join('') : emptyBox('No budgets yet', 'Pick your top spending categories and give each a monthly limit.', `<a class="btn sm ghost" href="#budgets">Set a budget</a>`)}
@@ -3107,7 +3107,7 @@ function insights(p, m, hs) {
   if (hs.enough) out.push({ icon: '🛟', color: '#0C8599', text: `Your available cash covers about ${hs.runway >= 24 ? 'two years or more' : esc(hs.runway.toFixed(1)) + ' months'} of your usual spending.` });
   if (cur.inc > 0) out.push({ icon: cur.net >= 0 ? '🌱' : '⚠️', color: cur.net >= 0 ? '#1E7D57' : '#B3364D', text: cur.net >= 0 ? `You’ve kept ${pct(cur.rate)} of this month’s income so far.` : `You’ve spent ${money(-cur.net)} more than came in this month.` });
   const cards = S.accounts.filter(a => a.type === 'credit_card' && Number(a.limit) > 0 && !a.archived);
-  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits, with ${money(Math.max(0, lim - owed))} still available to spend. ${high ? 'Keeping it under 30% is kinder to your credit score.' : 'Nicely under 30%.'}` }); }
+  if (cards.length) { const owed = sum(cards.map(a => -balanceOf(a))), lim = sum(cards.map(a => Number(a.limit))); const u = lim > 0 ? owed / lim : 0, high = Math.round(u * 100) >= 30; out.push({ icon: '💳', color: high ? '#B3364D' : '#1E7D57', text: `Your cards are at ${pct(u)} of their limits, with ${money(Math.max(0, lim - owed))} still available to spend. ${high ? 'Many people keep card use under 30% of their limits, a common guide for credit scores.' : 'That’s under 30%, a common guide for credit scores.'}` }); }
   const st = streak(); if (st >= 2) out.push({ icon: '🔥', color: '#E8590C', text: `You’ve logged spending ${st} days in a row. Keep the streak going.` });
   if (missingFx.size) out.push({ icon: '💱', color: '#B88A2E', text: `Add an exchange rate for ${esc([...missingFx].join(', '))} in Settings so your totals include it.` });
   return out;
@@ -4458,7 +4458,7 @@ VIEWS.budgets = () => {
   return `<div class="page-h"><div><h1>Budgets</h1><p class="muted">Monthly targets for money in and limits for spending, in ${base()}. Compare them with what happened in <a class="link" href="#report-variance">Budget vs actual</a>.</p></div><div class="hstack"><select id="bm" aria-label="Month">${lastMonths(12).reverse().map(k => `<option value="${k}" ${k === BM ? 'selected' : ''}>${fmtMonthLong(k)}</option>`).join('')}</select><button class="btn" data-act="add-budget">${ic('plus', 18)}Add budget</button></div></div>
   ${all.length ? `${targets.length ? `<div class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Money in targets</h3><span class="small faint">${money(sum(targets.map(x => x.spent)))} of ${money(sum(targets.map(x => x.b.amount)))}</span></div><div class="rows">${trows}</div></div>` : ''}
     ${list.length ? `<div class="ratio-strip" style="margin:0 0 16px"><div class="ratio"><span class="small muted">Budgeted spending</span><b>${money(totB)}</b></div><div class="ratio"><span class="small muted">Spent in budgets</span><b>${money(totS)}</b></div><div class="ratio"><span class="small muted">Left</span><b class="${totB - totS >= 0 ? 'pos' : 'neg'}">${money(totB - totS)}</b></div><div class="ratio"><span class="small muted">Spending without a budget</span><b>${money(unb)}</b></div></div><div class="panel"><div class="panel-h"><h3>Spending limits</h3></div><div class="rows">${rows}</div></div>` : ''}`
-  : `<div class="panel">${emptyBox('No budgets yet', 'Set a monthly target for money coming in, such as Uber earnings, and limits for the categories where your money goes fastest. Sika suggests an amount from your recent months.', `<button class="btn" data-act="add-budget">${ic('plus', 18)}Add your first budget</button>`)}</div>`}`;
+  : `<div class="panel">${emptyBox('No budgets yet', 'Set a monthly target for money coming in, such as Uber earnings, and limits for the categories where your money goes fastest. Sika shows what you spent in recent months as a starting point.', `<button class="btn" data-act="add-budget">${ic('plus', 18)}Add your first budget</button>`)}</div>`}`;
 };
 function budgetForm(b) {
   const isNew = !b;
@@ -4779,7 +4779,7 @@ function goalForm(g) {
     <div class="sheet-f">${isNew ? '' : '<button class="btn ghost danger" data-del>Delete</button>'}<span style="flex:1"></span><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>${isNew ? 'Add goal' : 'Save changes'}</button></div>`, {
     onMount: (s, close) => {
       const v = id => s.querySelector('#' + id), read = () => ({ ...g, name: v('gl-name').value.trim(), target: parseAmount(v('gl-target').value) || 0, currency: v('gl-cur').value, due: v('gl-due').value, freq: v('gl-freq').value, first: v('gl-first').value || today(), rate: parseAmount(v('gl-rate').value) || 0, accountId: v('gl-acc').value, saved0: v('gl-acc').value ? 0 : (parseAmount(v('gl-saved').value) || 0), projectId: v('gl-proj') ? v('gl-proj').value : '' });
-      const preview = () => { const x = read(); v('gl-saved-f').hidden = !!x.accountId; if (!(x.target > 0) || !x.due) { v('gl-preview').textContent = 'Enter the amount and the date to see what to set aside.'; return; } const P = goalPlan(x); v('gl-preview').innerHTML = `${goalLine(x, P)}<br><span class="tiny faint">${GOAL_NOTE}</span>`; };
+      const preview = () => { const x = read(); v('gl-saved-f').hidden = !!x.accountId; if (!(x.target > 0) || !x.due) { v('gl-preview').textContent = 'Enter the amount and the date to see what to set aside.'; return; } const P = goalPlan(x); v('gl-preview').innerHTML = `<span>${goalLine(x, P)}<br><span class="tiny faint">${GOAL_NOTE}</span></span>`; };
       s.querySelector('#gl-start').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; g.icon = b.dataset.i; if (!v('gl-name').value.trim() || GOAL_STARTERS.some(([n]) => n === v('gl-name').value.trim())) v('gl-name').value = b.dataset.n === 'Something else' ? '' : b.dataset.n; v('gl-name').focus(); });
       s.addEventListener('input', preview); s.addEventListener('change', preview); preview();
       s.querySelector('[data-ok]').onclick = async () => {
@@ -5547,7 +5547,7 @@ async function loadDemoReach() {
   const mins = sec => sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min` : sec >= 60 ? `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s` : `${Math.round(sec)} s`;
   const days = (() => { const m = new Map((r.by_day || []).map(x => [x.d, num(x.n)])), out = []; for (let i = DEMO_DAYS - 1; i >= 0; i--) { const d = addDays(today(), -i); out.push([d, m.get(d) || 0]); } return out; })();
   const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'demo/';
-  box.innerHTML = `<section class="panel s12"><div class="panel-h"><div><h3>Demo reach</h3><p class="small muted">Who is trying the public demo and the demo on this site. Anonymous counts only: no names, emails or amounts.</p></div>
+  box.innerHTML = `<section class="panel s12"><div class="panel-h"><div><h3>Demo reach</h3><p class="small muted">Who is trying the public demo and the demo on this site. Anonymous counts only: no names, emails or amounts. Days are counted in Ghana time (GMT), so “today” starts at 7 pm in Toronto.</p></div>
       <label class="field" style="margin:0;min-width:140px"><span>Period</span><select id="dr-days">${[7, 30, 90].map(d => `<option value="${d}" ${d === DEMO_DAYS ? 'selected' : ''}>Last ${d} days</option>`).join('')}</select></label></div>
     <div class="ratio-strip" style="margin:6px 0 16px">
       <div class="ratio"><span class="small muted">Visitors</span><b>${num(r.visitors)}</b><span class="tiny faint">${num(r.today)} today</span></div>
@@ -6254,6 +6254,7 @@ function adminAnalytics(ov) {
   const bar = (label, n, t, sub = '') => `<div class="geo-row"><span class="geo-l">${label}</span><span class="geo-b"><i style="--w:${pctOf(n, t)}%"></i></span><span class="geo-n">${pctOf(n, t)}%</span>${sub ? `<span class="tiny faint geo-s">${sub}</span>` : ''}</div>`;
   const tile = (label, value, sub = '') => `<div class="ratio"><span class="small muted">${label}</span><b>${value}</b>${sub ? `<span class="tiny faint">${sub}</span>` : ''}</div>`;
   return `<div class="panel-h adm-growth" style="margin:22px 0 6px"><h3 style="font-size:20px;white-space:nowrap">Growth and reach</h3><div class="seg" role="group" aria-label="Period" style="max-width:440px;flex:1">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '12 months']].map(([d, l]) => `<button type="button" data-act="adm-days" data-v="${d}" class="${ADM_DAYS === d ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  <p class="tiny faint" style="margin:0 0 10px">Days are counted in Ghana time (GMT), so “today” starts at 7 pm in Toronto.</p>
   <div class="ratio-strip" style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
     ${tile('Visits', (ov.visits_period || 0).toLocaleString(), `in the last ${ov.period_days} days`)}
     ${tile('Visitors', ov.visitors_period || 0, `${ov.visitors_period ? ((ov.visits_period || 0) / ov.visitors_period).toFixed(1) : 0} visits each`)}
@@ -6319,7 +6320,7 @@ async function loadMemberStats() {
   const FEAT = { budget: 'Set a budget', install: 'Installed on Home Screen or Dock', recurring: 'Added a bill or recurring item', business: 'Added a business', project: 'Added a project', accountant: 'Asked an accountant' };
   const feats = [{ feature: 'Brought in a statement', members: m.importers || 0 }, ...(m.features || []).map(f => ({ feature: FEAT[f.feature] || f.feature, members: f.members }))].sort((a, b) => b.members - a.members);
   const days = m.signups_by_day || [], dmax = Math.max(1, ...days.map(x => x.n));
-  box.innerHTML = `<h3 style="font-size:20px;margin:26px 0 8px">Members</h3>
+  box.innerHTML = `<h3 style="font-size:20px;margin:26px 0 4px">Members</h3><p class="tiny faint" style="margin:0 0 10px">Days are counted in Ghana time (GMT), so “today” starts at 7 pm in Toronto.</p>
     <div class="ratio-strip" style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
       ${tile('New members', (m.signups || 0).toLocaleString(), growth == null ? `in the last ${m.days} days` : `${growth >= 0 ? '+' : ''}${growth}% on the ${m.days} days before`)}
       ${tile('Demo to sign-up', pct(m.from_demo, m.demo_visitors) + '%', `${(m.from_demo || 0).toLocaleString()} of ${(m.demo_visitors || 0).toLocaleString()} demo visitors joined`)}
