@@ -642,7 +642,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -2611,6 +2611,15 @@ const TZ_COUNTRY = (() => {
   add('AU', 'Australia/Sydney Australia/Melbourne Australia/Brisbane Australia/Perth Australia/Adelaide Australia/Hobart Australia/Darwin'); add('NZ', 'Pacific/Auckland');
   return m;
 })();
+// New member notice for Sika's Gmail: the place comes from the device's time zone (for example Africa/Accra → Accra, Ghana); never GPS or IP
+function notifySignup() {
+  try {
+    const c = usageContext(), tz = c.p_tz || '', city = tz.includes('/') ? tz.split('/').pop().replace(/_/g, ' ') : '';
+    let country = ''; try { country = c.p_region ? new Intl.DisplayNames(['en'], { type: 'region' }).of(c.p_region) : ''; } catch { country = c.p_region || ''; }
+    const place = [city, country].filter(Boolean).join(', ') || tz || 'Unknown';
+    Promise.resolve(sb.functions.invoke('sika-notify', { body: { type: 'signup', id: place.slice(0, 80), to: tz.slice(0, 60) } })).then(() => {}, () => {});
+  } catch { /* the notice is a nice-to-have; sign-up never waits for it */ }
+}
 function usageContext() {
   let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* old browser */ }
   const lang = (navigator.language || '').slice(0, 16), ua = navigator.userAgent || '';
@@ -5123,7 +5132,7 @@ const LEGAL = {
   privacy: { title: 'Privacy Notice', body: `
 <p><b>Effective December 23, 2026.</b> This notice explains how Sika, operated from Ontario, Canada, collects, uses and protects personal information.</p>
 <h4>1. How Sika is designed</h4><p>Your financial records are encrypted on your own device before they are saved, and Sika is designed so that its administrator cannot read them. Sika uses reasonable safeguards to protect information, but no system is perfectly secure.</p>
-<h4>2. What Sika collects</h4><ul><li><b>Account details:</b> your email address and sign-in details. Your password is never stored in readable form.</li><li><b>Your records and settings:</b> stored in encrypted form.</li><li><b>Usage counts:</b> which features and pages are used, how long a visit lasts, the kind of device, a rough region taken from your device's time zone, the link you first came from (for example an Instagram or WhatsApp link) and whether you tried the demo first. These never include the content of your records.</li><li><b>Agreement records:</b> which version of these documents you accepted, and when; and, when you ask an accountant for help, what you chose to share and which accountant handled the request.</li><li><b>Accountants:</b> the details accountants give when they apply, such as name, designation and location.</li><li><b>The demo:</b> anonymous visit counts only.</li></ul><p>Our hosting providers may briefly log technical information, such as IP addresses, for security and operations.</p>
+<h4>2. What Sika collects</h4><ul><li><b>Account details:</b> your email address and sign-in details. Your password is never stored in readable form.</li><li><b>Your records and settings:</b> stored in encrypted form.</li><li><b>Usage counts:</b> which features and pages are used, how long a visit lasts, the kind of device, a rough region taken from your device's time zone, the link you first came from (for example an Instagram or WhatsApp link) and whether you tried the demo first. These never include the content of your records. When you create an account, Sika’s team receives a short notice with that rough region and link, never your name or email address.</li><li><b>Agreement records:</b> which version of these documents you accepted, and when; and, when you ask an accountant for help, what you chose to share and which accountant handled the request.</li><li><b>Accountants:</b> the details accountants give when they apply, such as name, designation and location.</li><li><b>The demo:</b> anonymous visit counts only.</li></ul><p>Our hosting providers may briefly log technical information, such as IP addresses, for security and operations.</p>
 <h4>3. How it is used</h4><p>To provide and secure Sika, send sign-in and account emails and the notices you ask for, prevent misuse, improve Sika using usage counts, and meet legal obligations. Sika does not sell your personal information.</p>
 <h4>4. Who it is shared with</h4><ul><li><b>Service providers</b> that host the website, store data, manage sign-in and send email for Sika, only so Sika can run.</li><li><b>An accountant</b>, only when you choose to share, and only what you choose.</li><li><b>Authorities</b>, when the law requires it. Encrypted records remain unreadable to Sika.</li><li><b>A new operator</b>, if Sika's operations are transferred to a company or organisation, which will be bound by this notice.</li></ul>
 <h4>5. Where it is processed</h4><p>Sika's database is in Canada. Website hosting and email providers may process information in the United States or other countries, whose laws may differ from those where you live.</p>
@@ -6804,6 +6813,7 @@ const AUTH_SUBMIT = {
     if (error) throw new Error(/duplicate|conflict/i.test(error.message) ? 'This account already has a vault. Refresh and sign in again.' : error.message);
     const init = { name: val('a-name').trim(), base: val('a-base') };
     await Vault.open(PENDING.raw); PENDING = null;
+    notifySignup();
     await enterCloud(init);
   },
 };
