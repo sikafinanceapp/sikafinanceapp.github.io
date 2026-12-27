@@ -644,8 +644,9 @@ const CONFIG = {
   SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: 'Early access by invite now · open to everyone on December 28, 2026.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
+  SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -1498,6 +1499,13 @@ function upcoming(days = 30) {
   const t = today(), end = addDays(t, days), out = [];
   for (const r of S.recurring) { if (!r.active) continue; for (const d of occurrences(r, r.auto ? addDays(t, 1) : addDays(t, -60), end)) out.push({ r, d }); }
   return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+// The line under Safe to spend. Below zero, it says what is bigger than the cash and by how much, instead of only a minus figure
+function stsNote(p, sts) {
+  if (sts.value >= 0) return sts.out > 0 ? `After card balances and ${money(sts.out)} of bills due` : 'Add recurring bills to sharpen this';
+  const parts = [p.cards > 0.005 ? [`card balances (${money(p.cards)})`, 'are'] : null, p.trust > 0.005 ? [`money held for others (${money(p.trust)})`, 'is'] : null, sts.out > 0.005 ? [`bills due (${money(sts.out)})`, 'are'] : null].filter(Boolean);
+  const list = parts.length > 1 ? parts.slice(0, -1).map(x => x[0]).join(', ') + ' and ' + parts[parts.length - 1][0] : parts.length ? parts[0][0] : 'payments due';
+  return `Your ${list} ${parts.length > 1 ? 'add up to' : parts.length ? parts[0][1] : 'are'} ${money(-sts.value)} more than your available cash (${money(p.liquid)})`;
 }
 function safeToSpend(p) {
   let out = 0, inn = 0;
@@ -3072,8 +3080,8 @@ VIEWS.home = () => {
     <div class="hero-chart"><canvas id="c-nw" aria-label="Net worth over the last 12 months"></canvas></div>
   </section>
   <section class="kpis s12" aria-label="This month at a glance">
-    <div class="kpi"><p class="kpi-l">Available cash</p><p class="fig kpi-v">${money(p.liquid)}</p><p class="kpi-s">${p.cards + p.trust > 0.005 ? `${money(p.liquid - p.cards - p.trust)} after ${p.cards > 0.005 && p.trust > 0.005 ? 'cards and money held in trust' : p.trust > 0.005 ? 'money held in trust' : 'card balances'}` : 'Cash, bank and mobile money'}</p></div>
-    <div class="kpi" title="An estimate from your own records, not financial advice"><p class="kpi-l">Safe to spend, next 30 days</p><p class="fig kpi-v ${sts.value < 0 ? 'neg' : ''}">${money(sts.value)}</p><p class="kpi-s">${sts.out > 0 ? `After card balances and ${money(sts.out)} of bills due` : 'Add recurring bills to sharpen this'} · an estimate, not advice</p></div>
+    <div class="kpi"><p class="kpi-l">Available cash</p><p class="fig kpi-v">${money(p.liquid)}</p><p class="kpi-s">${p.cards + p.trust > 0.005 ? (p.liquid - p.cards - p.trust < 0 ? `${money(p.cards + p.trust - p.liquid)} less than you owe on ${p.cards > 0.005 && p.trust > 0.005 ? 'cards and money held in trust' : p.trust > 0.005 ? 'money held in trust' : 'your cards'}` : `${money(p.liquid - p.cards - p.trust)} after ${p.cards > 0.005 && p.trust > 0.005 ? 'cards and money held in trust' : p.trust > 0.005 ? 'money held in trust' : 'card balances'}`) : 'Cash, bank and mobile money'}</p></div>
+    <div class="kpi" title="An estimate from your own records, not financial advice"><p class="kpi-l">Safe to spend, next 30 days</p><p class="fig kpi-v ${sts.value < 0 ? 'neg' : ''}">${money(sts.value)}</p><p class="kpi-s">${stsNote(p, sts)} · an estimate, not advice</p></div>
     <div class="kpi"><p class="kpi-l">Money in, ${esc(monthName)}</p><p class="fig kpi-v pos">${money(cur.inc)}</p><p class="kpi-s">${money(prev.inc)} last month</p></div>
     <div class="kpi"><p class="kpi-l">Spent, ${esc(monthName)}</p><p class="fig kpi-v">${money(cur.exp)}</p><p class="kpi-s">${paceTxt}</p></div>
   </section>
@@ -3357,7 +3365,7 @@ function txnForm(existing, preset = {}) {
       <label class="field"><span>Date</span><input type="date" id="tf-date" value="${t.date}"></label>
     </div>
     <label class="field" id="tf-toamt-w" hidden><span id="tf-toamt-l">Amount received</span><input id="tf-toamt" inputmode="decimal" value="${t.toAmount ?? ''}"><small>These accounts use different currencies. Enter what arrived.</small></label>
-    <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small></div>
+    <div class="field" id="tf-cat-w"><span>Category</span><div class="chips" id="tf-chips"></div><select id="tf-cat" aria-label="All categories" style="margin-top:6px"></select><small id="tf-net" class="brass"></small>${(() => { const r = ruleOfTxn(existing); return r ? `<div class="notice info small" id="tf-rule" style="margin-top:8px">${ic('repeat', 16)}<span>Sorted by your rule <b>“${esc(r.text)}”</b> → ${esc(ruleTarget(r))}. Wrong? <button type="button" class="link" id="tf-rule-edit">Change this rule</button> to fix it here and in the ${plural(ruleSorted(ruleWhy(r)).length, 'transaction')} it sorted.</span></div>` : ''; })()}</div>
     <button type="button" class="link small split-on" id="tf-split-on">${ic('split', 15)} Split across several categories</button>
     <div class="field" id="tf-split-w" hidden><span>Split across categories</span><small>Share this amount between categories, for example part groceries and part phone bill. Each line can also be a “reduces” choice, drawings or capital.</small>
       <div id="tf-split-rows" class="split-rows"></div>
@@ -3426,6 +3434,7 @@ function txnForm(existing, preset = {}) {
         q('tf-toamt-w').hidden = !diff; if (diff) q('tf-toamt-l').textContent = `Amount received in ${B.currency}`;
         drawChips(); drawSplit();
       };
+      { const rb = s.querySelector('#tf-rule-edit'); if (rb) rb.onclick = () => { const r = ruleOfTxn(existing); if (r) ruleForm(r, { after: () => close() }); }; }
       q('tf-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; const k = type === 'income' ? 'income' : 'expense';
         if (existing && existing.type === 'transfer' && type !== 'transfer') { const dest = type === 'income' ? existing.toAccountId : existing.accountId; if (dest && [...q('tf-acc').options].some(o => o.value === dest)) q('tf-acc').value = dest; }  // money in lands in the To account; money out leaves the From account
         if (type === 'transfer' && cameIn && !t.toAccountId) { q('tf-to').value = homeAcc; const other = [...q('tf-acc').options].find(o => o.value !== homeAcc); if (other && q('tf-acc').value === homeAcc) q('tf-acc').value = other.value; } if (cat && (String(cat).startsWith('eq:') || (CAT.get(cat) && CAT.get(cat).kind !== k))) cat = null; suggested = null; parts.forEach(p => { if (String(p.cat).startsWith('eq:')) p.cat = ''; }); refresh(); });
@@ -3505,9 +3514,19 @@ function txnForm(existing, preset = {}) {
           if (!out.payee) out.payee = c.name;
           }
         }
+        // Filed by one of your rules, and you picked another category: offer to change the rule and re-file what it sorted
+        let refiled = 0; const rr = ruleOfTxn(existing);
+        if (rr && (out.type === 'income' || out.type === 'expense') && out.categoryId && CAT.has(out.categoryId) && out.categoryId !== existing.categoryId) {
+          const others = ruleSorted(ruleWhy(rr)).filter(x => x.id !== existing.id).length;
+          if (await ask('Change your rule too?', `This was sorted by your rule <b>“${esc(rr.text)}”</b>. Change the rule to <b>${esc(CAT.get(out.categoryId).name)}</b>${others ? ` and re-file the ${plural(others, 'other transaction')} it sorted` : ''}? Entries you changed by hand stay as they are.`, { ok: others ? `Change rule and re-file ${others}` : 'Change the rule', cancel: 'Just this one' })) {
+            const oldWhy = ruleWhy(rr), nr = { ...rr, categoryId: out.categoryId, transferTo: null, equity: null };
+            await save('rule', nr); refiled = await refileByRule(oldWhy, nr, existing.id); out.why = ruleWhy(nr);
+          } else out.why = 'Changed by you';
+        } else if (rr && out.categoryId !== existing.categoryId) out.why = 'Changed by you';
         S.ui.lastAcc = accountId;
         close();
         await save('txn', out);
+        if (refiled) toast(`Rule changed, and ${plural(refiled, 'other transaction')} re-filed`);
         let msg = isNew ? 'Transaction added' : review ? 'Posted' : 'Changes saved';
         if (review && type === 'transfer') {
           const cp = S.txns.find(o => o.id !== out.id && o.status === 'review' && o.accountId === out.toAccountId && signedOf(o) > 0 && Math.abs(o.amount - (out.toAmount ?? out.amount)) < 0.01 && Math.abs(daysBetween(o.date, out.date)) <= 5);
@@ -5827,7 +5846,28 @@ function catForm(c) {
     },
   });
 }
-function ruleForm(r) {
+
+// Which of your rules filed a transaction: rules mark what they file with “Your rule for “…””
+const ruleWhy = r => `Your rule for “${r.text}”`;
+const ruleOfTxn = t => (t && t.why && String(t.why).startsWith('Your rule for “') ? S.rules.find(r => ruleWhy(r) === t.why) || null : null);
+const ruleTarget = r => (r.equity ? (EQUITY[r.equity] || {}).choice || 'equity' : r.transferTo ? `a transfer to ${(ACC.get(r.transferTo) || {}).name || 'an account'}` : (CAT.get(r.categoryId) || {}).name || 'a category');
+const ruleSorted = why => S.txns.filter(t => t.why === why && (t.type === 'income' || t.type === 'expense'));
+// After a rule changes, file again everything it had already sorted (posted entries too). Entries you changed by hand no longer carry the rule's mark, so they stay as you left them.
+async function refileByRule(oldWhy, r, skipId) {
+  const upd = [];
+  for (const t of ruleSorted(oldWhy)) {
+    if (t.id === skipId) continue;
+    const text = normText(t.raw || t.payee), mtext = ' ' + merchantTokens(t.raw || t.payee).join(' ') + ' ', dir = signedOf(t) >= 0 ? 'in' : 'out';
+    if (!ruleHit(r, text, mtext) || (r.dir && r.dir !== 'any' && r.dir !== dir)) continue;
+    const why = ruleWhy(r), base = r.rename ? { ...t, payee: r.rename } : t;
+    if (r.equity) upd.push({ ...asEquity(base, r.equity), why });
+    else if (r.transferTo && ACC.has(r.transferTo) && r.transferTo !== t.accountId) { const out = signedOf(t) < 0; upd.push({ ...base, type: 'transfer', accountId: out ? t.accountId : r.transferTo, toAccountId: out ? r.transferTo : t.accountId, categoryId: null, amount: Math.abs(t.amount), status: 'posted', flag: null, suggestion: null, why }); }
+    else if (r.categoryId && CAT.has(r.categoryId)) upd.push({ ...withCategory(base, r.categoryId), status: 'posted', flag: null, suggestion: null, why });
+  }
+  if (upd.length) await save('txn', upd);
+  return upd.length;
+}
+function ruleForm(r, opts = {}) {
   const isNew = !r;
   r = r ? { ...r } : { id: uuid(), text: '', match: 'contains', dir: 'any', categoryId: '', transferTo: null, rename: '', createdAt: Date.now() };
   openModal(`${sheetHead(isNew ? 'Add rule' : 'Edit rule')}<div class="sheet-b">
@@ -5843,7 +5883,10 @@ function ruleForm(r) {
         if (!text) { s.querySelector('#rl-err').textContent = 'Enter the text to look for.'; return; }
         if (!v) { s.querySelector('#rl-err').textContent = 'Choose a category or an account.'; return; }
         const out = { ...r, text, match: s.querySelector('#rl-match').value, dir: s.querySelector('#rl-dir').value, rename: s.querySelector('#rl-rename').value.trim(), categoryId: v.startsWith('acc:') || v.startsWith('eq:') ? null : v, transferTo: v.startsWith('acc:') ? v.slice(4) : null, equity: v.startsWith('eq:') ? v.slice(3) : null };
-        close(); await save('rule', out); const n = await reclassifyReview(); toast(n ? `Rule saved. ${plural(n, 'waiting transaction was', 'waiting transactions were')} sorted.` : 'Rule saved'); renderView();
+        const oldWhy = isNew ? null : ruleWhy(r), before = oldWhy ? ruleSorted(oldWhy).length : 0;
+        close(); await save('rule', out); const n = await reclassifyReview();
+        let m = 0; if (before && (await ask('Apply the change to what this rule already sorted?', `This rule has sorted ${plural(before, 'transaction')}. Sika can file ${before === 1 ? 'it' : 'them'} again with the changed rule. Entries you changed by hand stay as they are.`, { ok: `Re-file ${plural(before, 'transaction')}`, cancel: 'Only new ones' }))) m = await refileByRule(oldWhy, out);
+        toast([m ? `${plural(m, 'transaction')} re-filed` : '', n ? `${plural(n, 'waiting transaction')} sorted` : ''].filter(Boolean).join(' · ') || 'Rule saved'); if (opts.after) opts.after(); renderView();
       };
       const del = s.querySelector('[data-del]'); if (del) del.onclick = async () => { close(); await drop('rule', r.id); toast('Rule deleted'); renderView(); };
     },
@@ -6471,7 +6514,7 @@ function authCard() {
   switch (v) {
     case 'loading': return `<div class="center-screen" style="min-height:40vh"><div class="spinner"></div></div>`;
     case 'demo-only': return CONFIG.TEASER
-      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p><p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()} · ${contactLink()}</p>`
+      ? `<h2>Take ${esc(CONFIG.APP_NAME)} for a spin</h2>${m}<div class="notice small">${ic('sparkle' in ICONS ? 'sparkle' : 'bolt', 18)}<span><b>${esc(CONFIG.TEASER)}</b></span></div><p class="muted">Explore with sample data: add a purchase, import a statement, open the reports. Nothing you add here is saved anywhere except this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button>${CONFIG.SIGNUP_URL ? `<a class="btn block" style="margin-top:10px" href="${esc(CONFIG.SIGNUP_URL)}">${ic('plus', 18)}Create your free account</a><p class="small faint">Sika is free. Your own account takes a minute, and your records are encrypted on your device.</p>` : '<p class="small faint">Want your own private, encrypted account at launch? Ask the person who shared this link for an invite.</p>'}<p class="tiny faint legal-links">${guideURL() ? `<a href="${guideURL()}" target="_blank" rel="noopener">User guide (PDF)</a> · ` : ''}${legalLinks()} · ${contactLink()}</p>`
       : `<h2>Explore ${esc(CONFIG.APP_NAME)}</h2>${m}<p class="muted">This copy isn’t connected to a database yet, so it runs as a demo. Sample data is created and stays only on this device.</p><button type="button" class="btn brass block" id="a-demo">${ic('bolt', 18)}Open the demo</button><p class="small faint">Setting it up for real? Follow the README to connect a free Supabase project. Then people can create private, encrypted accounts.</p>`;
     case 'signin': return `${sw('signin')}${m}<form id="a-form" class="stack" novalidate>
       <label class="field"><span>Email</span><input type="email" id="a-email" name="username" autocomplete="username" required></label>${pwField('Password')}
