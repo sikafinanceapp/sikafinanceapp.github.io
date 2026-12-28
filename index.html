@@ -648,7 +648,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -1637,21 +1637,21 @@ function health() {
    ===================================================================== */
 const KEYWORDS = [
   ['family', 'out', ['remitly', 'western union', 'worldremit', 'world remit', 'sendwave', 'moneygram', 'taptap', 'lemfi', 'afriex', 'nala', 'ria money', 'xoom', 'mukuru', 'chipper']],
-  ['fees', 'out', ['service charge', 'monthly fee', 'account fee', 'plan fee', 'nsf', 'overdraft fee', 'atm fee', 'interac fee', 'annual fee', 'foreign transaction fee', 'fx fee', 'transaction fee', 'e transfer fee', 'bank charge*', 'momo charge', 'maintenance fee', 'monthly account fee']],
+  ['fees', 'out', ['service charge', 'monthly fee', 'account fee', 'plan fee', 'nsf', 'overdraft fee', 'atm fee', 'interac fee', 'annual fee', 'foreign transaction fee', 'fx fee', 'transaction fee', 'e transfer fee', 'bank charge*', 'momo charge', 'transfer fee', 'e levy', 'e service bundle charge', 'cot charges', 'salary commission', 'visa card monthly fee', 'statement printing fee', 'atm fee', 'transaction fee', 'maintenance fee', 'monthly account fee']],
   ['interest_out', 'out', ['interest charge', 'purchase interest', 'cash advance interest', 'overdraft interest', 'loan interest', 'interest charged']],
   ['dining', 'out', ['uber eats', 'ubereats', 'skip the dishes', 'skipthedishes', 'doordash', 'door dash', 'tim hortons', 'starbucks', 'mcdonald', 'mcdonalds', 'kfc', 'subway', 'a w', 'wendy', 'wendys', 'burger king', 'popeyes', 'pizza*', 'domino', 'dominos', 'chipotle', 'harvey', 'harveys', 'swiss chalet', 'mary brown', 'chick fil a', 'restaurant*', 'cafe', 'coffee', 'bistro', 'grill', 'shawarma', 'sushi', 'pho', 'eatery', 'bakery', 'krispy kreme', 'dairy queen', 'five guys', 'taco bell', 'osmow', 'osmows', 'barburrito', 'second cup', 'booster juice', 'jollibee', 'denny', 'east side mario']],
   ['groceries', 'out', ['costco', 'loblaws', 'no frills', 'nofrills', 'zehrs', 'sobeys', 'metro', 'food basics', 'freshco', 'real canadian superstore', 'superstore', 'farm boy', 't t supermarket', 'whole foods', 'safeway', 'kroger', 'aldi', 'lidl', 'tesco', 'sainsbury', 'asda', 'shoprite', 'grocery*', 'groceries', 'supermarket', 'fresh market', 'african market', 'afro caribbean', 'instacart', 'iga', 'save on foods', 'fortinos', 'valu mart', 'independent grocer', 'walmart supercentre', 'adonis', 'nations fresh', 'food lion', 'trader joe']],
   ['utilities', 'out', ['hydro', 'enbridge', 'kitchener utilities', 'waterloo north hydro', 'enova', 'alectra', 'hydro one', 'toronto hydro', 'water bill', 'electricity', 'reliance home', 'union gas', 'ecg', 'gwcl', 'utility*', 'utilities']],
   ['transport', 'out', ['esso', 'petro canada', 'petrocan', 'shell', 'pioneer', 'ultramar', 'husky', 'mobil', 'chevron', 'irving', 'circle k', 'gas station', 'fuel', 'goil', 'total energies', 'star oil', 'car wash', 'jiffy lube', 'midas', 'mr lube', 'oil change', 'tire*', '407 etr', 'serviceontario', 'service ontario', 'auto parts', 'canadian tire gas', 'costco gas', 'gas bar']],
   ['transit', 'out', ['uber', 'lyft', 'bolt', 'presto', 'grt', 'grand river transit', 'ttc', 'go transit', 'metrolinx', 'via rail', 'greyhound', 'parking', 'impark', 'honk', 'paybyphone', 'taxi', 'flixbus']],
-  ['phone', 'out', ['rogers', 'bell canada', 'bell mobility', 'telus', 'fido', 'koodo', 'virgin plus', 'virgin mobile', 'freedom mobile', 'public mobile', 'chatr', 'lucky mobile', 'videotron', 'cogeco', 'shaw', 'vodafone', 'airteltigo', 'telecel', 'mtn airtime', 'starlink', 'teksavvy']],
+  ['phone', 'out', ['rogers', 'bell canada', 'bell mobility', 'telus', 'fido', 'koodo', 'virgin plus', 'virgin mobile', 'freedom mobile', 'public mobile', 'chatr', 'lucky mobile', 'videotron', 'cogeco', 'shaw', 'vodafone', 'airteltigo', 'telecel', 'airtime', 'data bundle', 'staff bundle', 'mtn airtime', 'telecel airtime', 'starlink', 'teksavvy']],
   ['subscriptions', 'out', ['netflix', 'spotify', 'disney plus', 'disneyplus', 'prime video', 'amazon prime', 'apple com bill', 'apple music', 'icloud', 'google storage', 'google one', 'youtube premium', 'crave', 'adobe', 'microsoft 365', 'office 365', 'openai', 'chatgpt', 'claude ai', 'anthropic', 'dropbox', 'audible', 'paramount', 'dazn', 'showmax', 'linkedin premium', 'patreon', 'canva']],
   ['home', 'out', ['home depot', 'lowe', 'lowes', 'rona', 'home hardware', 'wayfair', 'structube', 'the brick', 'sleep country']],
   ['shopping', 'out', ['amazon', 'amzn', 'best buy', 'canadian tire', 'dollarama', 'dollar tree', 'winners', 'homesense', 'marshalls', 'ikea', 'shein', 'temu', 'aliexpress', 'ebay', 'etsy', 'staples', 'the source', 'apple store', 'walmart', 'wal mart', 'giant tiger', 'indigo', 'michaels', 'jumia', 'melcom', 'game stores', 'costco wholesale online']],
   ['health', 'out', ['shoppers drug', 'rexall', 'pharmacy', 'pharmasave', 'drug mart', 'dental', 'dentist', 'clinic', 'hospital', 'physio*', 'optometr*', 'lenscrafters', 'medical', 'lifelabs', 'dynacare', 'chiropract*']],
   ['personal', 'out', ['salon', 'barber*', 'spa', 'sephora', 'nails', 'beauty', 'ulta', 'hair']],
   ['clothing', 'out', ['h m', 'zara', 'old navy', 'gap', 'uniqlo', 'nike', 'adidas', 'sport chek', 'marks', 'foot locker', 'aritzia', 'roots', 'lululemon', 'simons', 'reitmans', 'urban planet', 'ardene']],
-  ['insurance', 'out', ['insurance', 'intact', 'belair', 'aviva', 'td insurance', 'sun life', 'manulife', 'canada life', 'allstate', 'cooperators', 'co operators', 'economical', 'sonnet', 'state farm', 'geico', 'sanlam', 'star assurance']],
+  ['insurance', 'out', ['bancassurance', 'starlife', 'star life', 'siclife', 'sic life', 'insurance', 'intact', 'belair', 'aviva', 'td insurance', 'sun life', 'manulife', 'canada life', 'allstate', 'cooperators', 'co operators', 'economical', 'sonnet', 'state farm', 'geico', 'sanlam', 'star assurance']],
   ['entertainment', 'out', ['cineplex', 'cinema', 'landmark cinemas', 'steam', 'playstation', 'xbox', 'nintendo', 'ticketmaster', 'eventbrite', 'bowling', 'museum', 'concert']],
   ['education', 'out', ['tuition', 'northeastern', 'university', 'college', 'coursera', 'udemy', 'edx', 'bookstore', 'chegg', 'school fees', 'pearson', 'ielts']],
   ['kids', 'out', ['daycare', 'childcare', 'child care', 'toys r us', 'toys', 'carters', 'children s place', 'summer camp']],
@@ -1659,13 +1659,13 @@ const KEYWORDS = [
   ['travel', 'out', ['air canada', 'westjet', 'flair', 'porter', 'swoop', 'expedia', 'booking com', 'airbnb', 'hotel', 'marriott', 'hilton', 'emirates', 'klm', 'ethiopian', 'air france', 'british airways', 'lufthansa', 'delta', 'united airlines', 'turkish airlines', 'kenya airways', 'africa world', 'qatar airways']],
   ['giving', 'out', ['church', 'donation', 'charity', 'tithe', 'offering', 'gofundme', 'canadahelps', 'mosque', 'temple', 'unicef', 'red cross']],
   ['taxes', 'out', ['cra', 'canada revenue', 'revenue agency', 'tax payment', 'property tax', 'gra', 'income tax', 'hst payment']],
-  ['salary', 'in', ['payroll', 'salary', 'pay deposit', 'direct deposit', 'dir dep', 'wages', 'paycheque', 'paycheck']],
+  ['salary', 'in', ['cag salary', 'staff salary', 'salary advance', 'allowance', 'payroll', 'salary', 'pay deposit', 'direct deposit', 'dir dep', 'wages', 'paycheque', 'paycheck']],
   ['benefits', 'in', ['canada child benefit', 'ccb', 'gst credit', 'gst hst credit', 'gst', 'ontario trillium', 'trillium', 'canada fed', 'fed govt', 'prov govt', 'ei benefit', 'employment insurance', 'oas', 'cpp', 'government of canada']],
-  ['interest_in', 'in', ['interest earned', 'interest paid', 'interest', 'dividend*', 'int paid', 'bonus interest']],
-  ['refunds', 'in', ['refund', 'reversal', 'return', 'cashback', 'cash back', 'rebate', 'reimbursement', 'reimburse*']],
+  ['interest_in', 'in', ['interest capitalization', 'interest earned', 'interest paid', 'interest', 'dividend*', 'int paid', 'bonus interest']],
+  ['refunds', 'in', ['gcb cashback', 'policy surrender', 'refund', 'reversal', 'return', 'cashback', 'cash back', 'rebate', 'reimbursement', 'reimburse*']],
 ];
 const PRIORITY = ['family', 'fees', 'interest_out'];
-const TRANSFER_WORDS = ['rogers bank', 'pc financial', 'bank maste', 'master card', 'mastercard', 'credit card', 'triangle', 'canadian tire bank', 'neo financial', 'ws investments', 'wealthsimple', 'questrade', 'moomoo', 'scotia', 'td visa', 'amex', 'american express', 'to tangerine', 'from tangerine', 'payment thank you', 'payment received', 'thank you for your payment', 'paiement merci', 'credit card payment', 'card payment', 'payment from', 'payment to', 'transfer', 'tfr', 'xfer', 'e transfer', 'etransfer', 'internet transfer', 'online transfer', 'to savings', 'from savings', 'to chequing', 'from chequing', 'atm withdrawal', 'cash withdrawal', 'abm withdrawal', 'atm wd', 'momo transfer', 'mobile money transfer', 'wise', 'own account', 'loan payment', 'mortgage payment', 'visa payment', 'mastercard payment', 'amex payment', 'pymt', 'pmt'];
+const TRANSFER_WORDS = ['ghanapay transfer', 'standing order', 'staff loan repayment', 'staff loan granted', 'momo to bank', 'to gcb bank', 'gcb mobile app', 'cash in from', 'cash out at', 'from momo wallet', 'to momo', 'gcb prepaid card', 'prepaid card top', 'transfer to account', 'gcb atm', 'rogers bank', 'pc financial', 'bank maste', 'master card', 'mastercard', 'credit card', 'triangle', 'canadian tire bank', 'neo financial', 'ws investments', 'wealthsimple', 'questrade', 'moomoo', 'scotia', 'td visa', 'amex', 'american express', 'to tangerine', 'from tangerine', 'payment thank you', 'payment received', 'thank you for your payment', 'paiement merci', 'credit card payment', 'card payment', 'payment from', 'payment to', 'transfer', 'tfr', 'xfer', 'e transfer', 'etransfer', 'internet transfer', 'online transfer', 'to savings', 'from savings', 'to chequing', 'from chequing', 'atm withdrawal', 'cash withdrawal', 'abm withdrawal', 'atm wd', 'momo transfer', 'mobile money transfer', 'wise', 'own account', 'loan payment', 'mortgage payment', 'visa payment', 'mastercard payment', 'amex payment', 'pymt', 'pmt'];
 const NOISE = new Set(['pos', 'purchase', 'debit', 'credit', 'visa', 'mastercard', 'mc', 'interac', 'retail', 'ca', 'on', 'qc', 'bc', 'ab', 'mb', 'sk', 'ns', 'nb', 'canada', 'www', 'com', 'inc', 'ltd', 'llc', 'store', 'the', 'and', 'of', 'in', 'at', 'to', 'from', 'card', 'tap', 'contactless', 'sq', 'sp', 'tst', 'pp', 'paypal', 'idp', 'opos', 'pre', 'auth', 'preauthorized', 'ach', 'ref', 'no', 'fpos', 'apos', 'mobile', 'online', 'bill', 'pmt', 'pymt', 'eft', 'deposit', 'withdrawal', 'payment', 'payments', 'transfer', 'etransfer', 'wkly', 'weekly', 'bi', 'ref']);
 const normText = s => ' ' + String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
 const kwMatch = (text, kw) => kw.endsWith('*') ? text.includes(' ' + kw.slice(0, -1)) : text.includes(' ' + kw + ' ');
@@ -1674,7 +1674,64 @@ const merchantKey = desc => merchantTokens(desc).slice(0, 2).join(' ');
 const titleCase = s => s.replace(/\b([a-z])([a-z']*)/g, (m, a, b) => (m.length <= 2 ? m.toUpperCase() : a.toUpperCase() + b));
 // Statement detail lines such as Revolut's "Reference: …", "To: LemFi, 00000028", "From: …" or "Card: …" follow the real name: the payee is what comes before them
 const payeePart = desc => { const d = String(desc || ''), m = d.match(/\s(?:reference|ref|card|to|from)\s*:\s/i); return m && m.index > 1 ? d.slice(0, m.index) : d; };
-const cleanPayee = desc => { const t = merchantTokens(payeePart(desc)).slice(0, 4).join(' '); return t ? titleCase(t) : String(desc || '').trim().slice(0, 40) || 'Unknown'; };
+// Ghanaian bank statement wording (taught from real GCB statements, Dec 28, 2026): turn bank codes into names people recognise
+const TC = s => titleCase(String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()).replace(/ (TO|AT|OF|IN|ON|BY|OR|For|And|The|From|With)\b/g, m => m.toLowerCase());
+function ghBankPayee(desc) {
+  // drop bank reference codes that a PDF can mix into the description (555INWC232150275, 301ACWD24053000K, /Chq_No - 000114, 405FTRE2400900M8)
+  const d = String(desc || '').replace(/\b\d{3}[A-Z]{3,6}\d{4,}[A-Z0-9]*\b/gi, ' ').replace(/\/?\s*Chq_No\s*-?\s*\d*/gi, ' ').replace(/\s+/g, ' ').trim(); let m;
+  if (!d) return null;
+  const FCB_WORDS = s => s.replace(/\bALL'?CE\b/gi, 'allowance').replace(/\bADD\b/g, 'additional').replace(/\bINSUR\b/gi, 'insurance').replace(/\bDED\b/g, 'deduction').replace(/\bMKTING\b/gi, 'marketing').replace(/\bIRO\b/g, 'for').replace(/\bSAL\b/gi, 'salary').replace(/\bRESP\b/gi, 'responsibility').replace(/\s*·\s*/g, ' ');
+  if (/^GP\b.*GPAY|GPAY-FTD/i.test(d)) return { out: 'GhanaPay transfer', in: 'GhanaPay transfer (received)' };
+  if (/^(?:Account Transfer|txn) · TX TO WALLET/i.test(d)) return 'Transfer to wallet';
+  if (/^(?:Account Transfer|txn) · TX FEE/i.test(d)) return 'Transaction fee';
+  if ((m = d.match(/^(?:Account Transfer|txn) · ([^·]+?)(?: · (.+))?$/i))) return m[2] ? TC(FCB_WORDS(m[2])).replace(/\bBdd\b/, 'BDD') : `Transfer: ${TC(m[1])}`;
+  if ((m = d.match(/^Standing Order · (.+)$/i))) return `Standing order: ${TC(m[1])}`;
+  if ((m = d.match(/^Repayment\s*-\s*S(?:ta|at)ff Loan (Principal|Interest)/i))) return /principal/i.test(m[1]) ? 'Staff loan repayment' : 'Staff loan interest';
+  if ((m = d.match(/^Misc\.? Credits · (.+)$/i))) return TC(FCB_WORDS(m[1]));
+  if ((m = d.match(/^(?:Cheque|Chq) Withdrawal · CHQ ?(?:NO)?\.? ?\d+ (WD BY|PD TO) (.+)$/i))) return `${/PD/i.test(m[1]) ? 'Cheque paid to' : 'Cheque withdrawal:'} ${TC(m[2].replace(/\s*·\s*/g, ' '))}`;
+  if ((m = d.match(/^Cheque for Clearing · CHQ ?(?:NO)?\.? ?\d+ IFO (.+)$/i))) return `Cheque to ${TC(m[1].replace(/\s*·\s*/g, ' '))}`;
+  if ((m = d.match(/B2W MoMo\s*:\s*0?(\d{9})/i))) return `To MoMo 0${m[1]}`;
+  if ((m = d.match(/MOMO (?:TRANSFER|TRF|TRSF) TO (\S+)/i))) return `To MoMo ${m[1].toUpperCase()}`;
+  if ((m = d.match(/MOMO (?:TRANSFER|TRF|TRSF) FROM (\S+)/i))) return `From MoMo ${m[1].toUpperCase()}`;
+  if (/W2B MoMo/i.test(d)) return 'From MoMo wallet';
+  if ((m = d.match(/TOPUP\s*:\s*(MTN|VODAFONE|TELECEL|AIRTELTIGO|AT)\b/i))) return `${m[1].toUpperCase() === 'MTN' ? 'MTN' : TC(m[1])} airtime`;
+  if (/^FUNDS TRANSFER$/i.test(d)) return 'Transfer fee';
+  if (/^E-?LEVY( FEE)?$/i.test(d)) return 'E-levy';
+  if (/^GIP TRANSFER$/i.test(d)) return 'Transfer fee (GIP)';
+  if (/^SAL(ARY)? COMMISSION$|SAL FOR .* COMM$/i.test(d)) return 'Salary commission';
+  if (/E-?SERVICE BUNDLE CHARGE/i.test(d)) return 'E-service bundle charge';
+  if (/^COT CHARGES?/i.test(d)) return 'COT charges';
+  if (/VISA (PLATINUM|GOLD|CLASSIC)? ?MONTHLY SERVICE FEE/i.test(d)) return 'Visa card monthly fee';
+  if (/ATM FEES?/i.test(d)) return 'ATM fee';
+  if (/VISA STATEMENT PRINTED|PAGES .*STATEMENT/i.test(d)) return 'Statement printing fee';
+  if (/INTEREST CAPITALI[SZ]ATION/i.test(d)) return 'Interest';
+  if ((m = d.match(/\b([A-Z]{2,6}) SAL(?:ARY)? FOR [A-Z]+/i))) return `${m[1].toUpperCase()} salary`;
+  if (/BANCA .*DED/i.test(d)) return 'Bancassurance deduction';
+  if (/STAR ?LIFE/i.test(d)) return /SURRENDER/i.test(d) ? 'StarLife policy surrender' : 'StarLife Assurance';
+  if (/SIC ?LIFE/i.test(d)) return 'SIC Life Insurance';
+  if (/^SURRENDER-/i.test(d)) return 'Insurance policy surrender';
+  if (/cashback from the GCB/i.test(d)) return 'GCB cashback';
+  if (/To Prepaid Card/i.test(d)) return 'To GCB prepaid card';
+  if (/VISA Card Top Up/i.test(d)) return 'Visa prepaid card top-up';
+  if ((m = d.match(/Transfer to (\d{10,16})\s*(.*?)\s*T\d{10,}/i))) return `Transfer to account …${m[1].slice(-4)}`;
+  if ((m = d.match(/Transfer to ([A-Z][A-Z &.,'-]{3,}?)\s+\d{8,}/i))) return TC(m[1].replace(/\s+(VIA|REF|FOR|BY)\b.*$/i, ''));
+  if ((m = d.match(/Cash Deposit (?:BY )?(.+)$/i))) return `Cash deposit: ${TC(m[1])}`;
+  if ((m = d.match(/Clg Chq pd-([^~]+)/i))) return `Cheque paid: ${TC(m[1])}`;
+  if ((m = d.match(/Cheque Withdrawal (.+?)(?: CHQ NO \d+)?$/i))) return `Cheque withdrawal: ${TC(m[1])}`;
+  if ((m = d.match(/CHQ NO \d+ B\/?O (.+?) IFO (.+)$/i))) return { out: `Cheque to ${TC(m[2])}`, in: `Cheque from ${TC(m[1])}` };
+  if ((m = d.match(/CHQ.*?\bBO ([A-Z][A-Z &.'-]+?)~/i))) return `Cheque from ${TC(m[1])}`;
+  // card lines: 420409******2965 <terminal> <place or merchant> … (GCB ATMs have terminals starting 0301; TD#### TD BANK is a Canadian ATM)
+  if ((m = d.match(/^\d{6}\*{4,}\d{4}\s+(\S+)\s+(.+?)\s+(?:\d{3}[-\s]?\d{3}[-\s]?\d{4}\s+)?(?:000)?(GH|CA|US|GB)\s+\d{6,}$/i))) {
+    const term = m[1], where = m[2].replace(/\*+\d+/g, '').replace(/\s{2,}.*$/, '').trim();
+    if (/^0301/.test(term)) return `GCB ATM ${TC(where.replace(/\s+CAPE COAST$/i, ''))}`;
+    if (/^TD\d+/i.test(term) || /\bBANK\b/i.test(where)) return `ATM ${TC(where)}`;
+    return TC(where.replace(/\s+(ACCRA|KUMASI|TAKORADI|CAPE COAST|TEMA|KITCHENER|WATERLOO|TORONTO)$/i, ''));
+  }
+  return null;
+}
+const ghPick = (g, dir) => { const v = typeof g === 'string' ? g : (dir === 'in' ? g.in : g.out); return dir === 'in' && /^(GCB )?ATM /.test(v) ? v + ' (reversal)' : v; };   // money back from an ATM line is a reversed withdrawal
+const cleanPayee = (desc, dir) => { const g = ghBankPayee(desc); if (g) return ghPick(g, dir); const t = merchantTokens(payeePart(desc)).slice(0, 4).join(' '); return t ? titleCase(t) : String(desc || '').trim().slice(0, 40) || 'Unknown'; };
+const ghPayeeText = (desc, signed) => { const g = ghBankPayee(desc); return !g ? '' : ghPick(g, signed >= 0 ? 'in' : 'out'); };
 function learned() {
   if (_learned) return _learned;
   const m = new Map();
@@ -1711,7 +1768,7 @@ function ruleHit(r, text, mtext) {
 }
 function classify(desc, signed) {
   const dir = signed >= 0 ? 'in' : 'out';
-  const text = normText(desc), payee = cleanPayee(desc), mtext = ' ' + merchantTokens(desc).join(' ') + ' ';
+  const text = normText(desc) + normText(ghPayeeText(desc, signed)).slice(1), payee = cleanPayee(desc, signed >= 0 ? 'in' : 'out'), mtext = ' ' + merchantTokens(desc).join(' ') + ' ';
   for (const r of rulesInOrder()) {
     if (!r.text || (r.dir && r.dir !== 'any' && r.dir !== dir) || !ruleHit(r, text, mtext) || !ruleAmountOk(r, signed)) continue;
     if (r.equity) return { kind: 'equity', equity: r.equity, payee: r.rename || payee, conf: 1, why: ruleWhy(r) };
@@ -1748,7 +1805,9 @@ function classify(desc, signed) {
     }
     if (hit) return { kind: 'cat', categoryId: hit.c.id, payee, conf: dir === 'in' ? 0.9 : 0.85, why: `Matches your category “${hit.c.name}”` };
   }
-  const tw = TRANSFER_WORDS.find(w => kwMatch(text, w));
+  // when Sika knows the bank's wording ("Account Transfer · … · SALARY ADVANCE"), judge transfers by that meaning, not by the word "transfer"
+  const ghp = ghPayeeText(desc, signed), twText = ghp && !/^Transfer:/.test(ghp) ? normText(ghp) : text;
+  const tw = TRANSFER_WORDS.find(w => kwMatch(twText, w));
   if (tw) return { kind: 'transfer?', payee, conf: 0.5, why: `Looks like a move between your own accounts (“${tw}”)` };
   const k = kwHit(null); if (k) return k;
   if (dir === 'in') {
@@ -2121,10 +2180,21 @@ function normalizeRows(t, map, opts) {
   const signed = map.amount >= 0 && t.rows.some(r => parseAmount(r[map.amount]) < 0 && !/^(t|transfer)$/i.test(String(map.type >= 0 ? r[map.type] : '').trim()));
   const xferSigned = map.type >= 0 && map.amount >= 0 && t.rows.some(r => TRANSFER_TYPES.test(String(r[map.type] ?? '').trim()) && parseAmount(r[map.amount]) < 0);
   const earning = c => EARN_WORDS.test(c) || S.categories.some(x => x.kind === 'income' && !x.archived && normText(cleanCatName(x.name)) === normText(cleanCatName(c)));
+  const negMostly = k => { if (map[k] < 0) return false; let n = 0, p = 0; for (const r of t.rows) { const v = parseAmount(r[map[k]]); if (v < 0) n++; else if (v > 0) p++; } return n > p; };
+  const debNeg = negMostly('debit'), credNeg = negMostly('credit');
+  let lastMain = null;
   t.rows.forEach((r, i) => {
-    const date = map.date >= 0 ? parseDate(r[map.date], opts.order) : null; if (!date) return;
+    const date = map.date >= 0 ? parseDate(r[map.date], opts.order) : null;
+    if (!date) {
+      // a line with no date and no money that follows a transaction continues its description (name, purpose, reference)
+      const money = ['amount', 'debit', 'credit', 'bal'].some(k => map[k] >= 0 && parseAmount(r[map[k]]));
+      const extra = (g(r, 'desc') || r.map(x => String(x ?? '').trim()).filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
+      if (lastMain && !money && extra && !/balance at|opening balance|closing balance|^total|^page \d/i.test(extra)) { lastMain.desc = `${lastMain.desc} · ${extra}`; lastMain.more = true; }
+      return;
+    }
     let amt, kind = null; const ty = g(r, 'type'), tv = ty.toLowerCase();
-    if (opts.mode === 'split') { const d = Math.abs(parseAmount(map.debit >= 0 ? r[map.debit] : '')) || 0, c = Math.abs(parseAmount(map.credit >= 0 ? r[map.credit] : '')) || 0; amt = c - d; }
+    if (opts.mode === 'split') { const dv = parseAmount(map.debit >= 0 ? r[map.debit] : '') || 0, cv = parseAmount(map.credit >= 0 ? r[map.credit] : '') || 0;
+      const d = debNeg ? Math.abs(dv) : dv, c = credNeg ? Math.abs(cv) : cv; amt = c - d; }
     else {
       amt = map.amount >= 0 ? parseAmount(r[map.amount]) : NaN; if (isNaN(amt)) return;
       if (opts.mode === 'type') {
@@ -2143,11 +2213,13 @@ function normalizeRows(t, map, opts) {
     const catKind = kind === 'out' ? 'out' : kind === 'in' ? 'in' : null; if (catKind) kind = null;
     const it = { i, date, amount: amt, catKind, desc: [g(r, 'desc'), g(r, 'desc2')].filter(Boolean).join(' '), category: g(r, 'category'), sub: g(r, 'sub'), account: g(r, 'account'), currency: g(r, 'currency').toUpperCase(), notes: g(r, 'notes'), ref: g(r, 'ref'), type: ty, extra: g(r, 'extra'), accType: g(r, 'accType'), kind, counterparty: '', cpSure: false, opening: false, excluded: false };
     if (prof && prof.row) { prof.row(it, { signed, holder: t.holder || '', col: name => { const k = hIdx(name); return k >= 0 ? String(r[k] ?? '').trim() : ''; } }); if (it.counterparty) it.cpSure = true; }
-    if (!it.counterparty) { const m = PAYEE_TRANSFER.exec(it.desc); if (m) { it.kind = it.kind || 'transfer?'; it.counterparty = m[1].trim(); } }
+    // bank wording Sika already understands (a salary advance, an allowance…) isn't a transfer to a person
+    const known = ghBankPayee(it.desc), knownName = typeof known === 'string' && !/^Transfer:/.test(known);
+    if (!it.counterparty && !knownName) { const m = PAYEE_TRANSFER.exec(it.desc); if (m) { it.kind = it.kind || 'transfer?'; it.counterparty = m[1].trim(); } }
     it.amount = round2(it.amount);
     if (!it.desc) it.desc = it.notes || cleanCatName(it.category) || (it.counterparty ? 'Transfer' : '(no description)');
     if (it.sub && normText(it.sub) === normText(it.category)) it.sub = '';
-    out.push(it);
+    out.push(it); lastMain = it;
     // Fees and levies charged on the same transaction become their own lines, so the balance still adds up
     let fee = Math.abs(parseAmount(g(r, 'fee'))) || 0; const levy = Math.abs(parseAmount(g(r, 'levy'))) || 0;
     // With the balance before and after each line, anything taken beyond the amount was a fee (even if a PDF hid that column)
@@ -2175,11 +2247,15 @@ const APP_PROFILES = [
   { id: 'mtnmomo2', name: 'MTN MoMo', statement: true, feeName: 'MoMo fee', test: h => h.has('payment type') && h.has('account name') && (h.has('to/from') || h.has('to / from')) && h.has('amount'),
     cols: { date: ['date & time', 'date and time', 'date'], amount: ['amount'], type: ['payment type'], fee: ['fees', 'fee'], levy: ['tax', 'e-levy'], bal: ['balance'], ref: ['transaction id'] }, mode: 'single',
     row: (it, c) => {
-      const ty = String(it.type || '').toUpperCase(), name = c.col('account name'), refx = c.col('reference'), ref = refx === '-' ? '' : refx, phone = c.col('to/from') || c.col('to / from'), out = it.amount < 0;
+      const footer = v => String(v || '').replace(/\s*Page \d+ of \d+.*$/i, '').trim();   // a page footer can bleed into the last line of a page
+      const ty = String(it.type || '').toUpperCase(), name = footer(c.col('account name')), refx = footer(c.col('reference')), ref = refx === '-' ? '' : refx, phone = c.col('to/from') || c.col('to / from'), out = it.amount < 0;
       const who = s => titleWords(String(s || '').split(',')[0].trim()), src = (ref.match(/from (.+)$/i) || [])[1];
       let d;
       if (/AIRTIME/.test(ty)) d = 'Airtime';
-      else if (/BUNDLE/i.test(name)) d = 'MTN data bundle';
+      else if (/BUNDLE/i.test(name) || /\bbundle\b/i.test(ref)) d = /staff/i.test(ref) ? 'MTN staff bundle' : 'MTN data bundle';
+      // "GCB Bank ova" with GCBMOBILEA:… is money pulled from the wallet into a bank account (the bank's app)
+      else if (/^DEBIT/.test(ty) && /\bova\b/i.test(name) && /bank/i.test(name)) d = 'To ' + titleWords(name.replace(/\s*ova\b.*$/i, '')).replace(/^Gcb\b/, 'GCB') + (/GCBMOBILE/i.test(ref) ? ' (GCB Mobile app)' : '');
+      else if (/^DEBIT/.test(ty) && /transflow/i.test(name)) d = 'TransFlow market voucher';
       else if (/bills\.?\s*inv/i.test(name)) d = 'Bill payment' + (ref ? ': ' + ref : '');
       else if (/interoperability/i.test(name)) d = (out ? 'Sent to ' : 'Received from ') + (who(ref) || 'another network') + (src ? ` (${titleWords(src)})` : '');
       else if (/MOMO TO BANK/.test(ty)) d = 'MoMo to bank account ' + phone.replace(/\s+/g, '');
@@ -6911,9 +6987,9 @@ function moreMenu() {
 const DEMO_COUNTRIES = [
   { code: 'CA', flag: '🇨🇦', name: 'Canada', cur: 'CAD', person: 'Ama', order: 'MDY',
     accounts: { chq: ['Everyday Chequing', 'bank', 2650, 'TD'], sav: ['High-Interest Savings', 'savings', 4800, 'EQ Bank'], cash: ['Cash wallet', 'cash', 140, ''], wallet: ['MTN MoMo', 'mobile', 1800, 'MTN Ghana', { cur: 'GHS' }],
-      card: ['Visa Infinite', 'credit_card', 520, 'TD', { limit: 6000 }], inv: ['TFSA', 'investment', 7600, 'Wealthsimple'], loan: ['Car loan', 'loan', 15400, 'RBC'] },
+      card: ['Visa Infinite', 'credit_card', 520, 'TD', { limit: 6000 }], inv: ['TFSA', 'investment', 7600, 'Wealthsimple'] },
     salary: { amt: 2385.4, freq: 'biweekly', payee: 'Payroll deposit' },
-    m: [[1, 'chq', 1650, 'housing', 'Rent'], [3, 'chq', 415, null, 'Car loan payment', { to: 'loan' }], [3, 'chq', 62.3, 'interest_out', 'Car loan interest'], [5, 'chq', 160, 'insurance', 'Intact Insurance'],
+    m: [[1, 'chq', 1650, 'housing', 'Rent'], [5, 'chq', 160, 'insurance', 'Intact Insurance'],
       [6, 'chq', 400, null, 'Monthly savings', { to: 'sav' }], [7, 'chq', 250, null, 'TFSA contribution', { to: 'inv' }], [8, 'card', 75.14, 'phone', 'Rogers'], [9, 'chq', 100, null, 'ATM withdrawal', { to: 'cash' }],
       [10, 'chq', 300, 'family', 'Remitly'], [11, 'card', [40, 160], 'kids', ['Swim lessons', 'Toys R Us', 'School supplies']], [12, 'card', 18.99, 'subscriptions', 'Netflix'], [14, 'card', 11.99, 'subscriptions', 'Spotify'],
       [15, 'chq', 200, null, 'Send to MoMo', { to: 'wallet', rate: 8.1 }], [16, 'chq', [70, 120], 'utilities', 'Enbridge Gas'], [18, 'chq', [85, 140], 'utilities', 'Waterloo North Hydro'],
@@ -6924,8 +7000,9 @@ const DEMO_COUNTRIES = [
       [null, 0.32, 'card', [4, 38], 'dining', ['Tim Hortons', 'Starbucks', 'Uber Eats', 'Osmow’s', 'Swiss Chalet']], [1, 0.8, 'card', [48, 78], 'transport', ['Petro-Canada', 'Esso', 'Costco Gas']],
       [null, 0.06, 'card', [15, 120], 'shopping', ['Amazon', 'Dollarama', 'Canadian Tire', 'Best Buy']], [null, 0.02, 'cash', [5, 30], 'dining', ['Market snacks']], [null, 0.02, 'cash', [3.35, 3.35], 'transit', ['Bus fare']], [null, 0.02, 'cash', [20, 30], 'personal', ['Barber']]],
     review: [[1, 'card', 64.2, 'Amzn Mktp', 'AMZN MKTP CA*2K4L19 WWW.AMAZON.CA', 'shopping', 'amzn'], [2, 'card', 23.75, 'Kofi Cafe', 'SQ *KOFI CAFE WATERLOO ON'], [3, 'chq', 120, 'E Transfer Kwame', 'INTERAC E-TRANSFER TO KWAME A', 'transfer', 'e transfer']],
-    rec: [['Rent', 'chq', 1650, 'housing', 1], ['Car loan payment', 'chq', 415, null, 3, { to: 'loan' }], ['Rogers', 'card', 75.14, 'phone', 8], ['Netflix', 'card', 18.99, 'subscriptions', 12], ['Hydro bill', 'chq', 110, 'utilities', 18, { auto: false }]],
-    budgets: [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]], rule: ['remitly', 'family'] },
+    rec: [['Rent', 'chq', 1650, 'housing', 1], ['Rogers', 'card', 75.14, 'phone', 8], ['Netflix', 'card', 18.99, 'subscriptions', 12], ['Hydro bill', 'chq', 110, 'utilities', 18, { auto: false }]],
+    budgets: [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]], rule: ['remitly', 'family'],
+      carLoan: { car: ['Toyota RAV4', 'Uber car'], openValue: 26000, drop: [320, 390], loan: ['Car loan', 'RBC'], principal: 34500, payment: 690, rate: 8.49, monthsAgo: 17, payFrom: 'chq', fares: [70, 140], fuel: [35, 65], farePayees: ['Uber'], fuelPayees: ['Petro-Canada', 'Esso', 'Shell'], biz: 'Uber driving' } },
 
   { code: 'US', flag: '🇺🇸', name: 'United States', cur: 'USD', person: 'Jasmine', order: 'MDY',
     accounts: { chq: ['Chase Total Checking', 'bank', 2300, 'Chase'], sav: ['High-Yield Savings', 'savings', 5400, 'Ally Bank'], cash: ['Cash wallet', 'cash', 120, ''],
@@ -7185,8 +7262,8 @@ function buildDemo(code = 'CA') {
     for (let i = 0; i < 6; i++) { const ms = monthStart(addMonths(start, i)); if (ms >= first) X(ms, from, A.carloan, C.payment, 'Car loan payment');
       const d27 = addDays(ms, 26); if (d27 <= t) txns.push({ id: uuid(), date: d27, type: 'adjust', accountId: A.car.id, amount: -amt(C.drop[0], C.drop[1]), payee: 'Value update', note: '', status: 'posted', source: 'manual', createdAt: ts(d27) }); }
     for (let d = start; d <= t; d = addDays(d, 1)) { if (dOf(d).getDay() === 0) continue;
-      if (rnd() < 0.85) T(d, 'income', from, amt(C.fares[0], C.fares[1]), 'rideshare_in', pick(['Bolt', 'Uber']));
-      if (rnd() < 0.45) T(d, 'expense', from, amt(C.fuel[0], C.fuel[1]), 'transport', pick(['Goil', 'Star Oil', 'Shell'])); }
+      if (rnd() < 0.85) T(d, 'income', from, amt(C.fares[0], C.fares[1]), 'rideshare_in', pick(C.farePayees || ['Bolt', 'Uber']));
+      if (rnd() < 0.45) T(d, 'expense', from, amt(C.fuel[0], C.fuel[1]), 'transport', pick(C.fuelPayees || ['Goil', 'Star Oil', 'Shell'])); }
   }
   // Pay the card each month for the previous month’s spending
   if (A.card) {
@@ -7215,7 +7292,7 @@ function buildDemo(code = 'CA') {
   // Sample goals, so the Goals page has something to show (Ghana and Canada)
   { const DG = { GH: [['Rent for next year', '🏠', 12000, 9, 3000], ['Emergency fund', '🛟', 6000, 12, 1800]], CA: [['Emergency fund', '🛟', 6000, 12, 2500], ['Trip to Ghana', '✈️', 3500, 8, 900]] }[P.code];
     if (DG) { const m0 = monthStart(t), first = addMonths(m0, 1); settings.goals = DG.map(([name, icon, target, months, saved0]) => ({ id: uuid(), name, icon, target, currency: P.cur, due: addMonths(m0, months), saved0, accountId: '', freq: 'monthly', first, rate: 0, projectId: '', adds: [], plan: Math.ceil((target - saved0) / months), planFrom: t, planSaved: saved0 })); } }
-  if (P.carLoan && A.carloan) settings.businesses = [...(settings.businesses || []), { id: uuid(), name: 'Bolt and Uber driving', icon: '🚖', kind: 'driving', incomeCats: [ck('rideshare_in')], costCats: [{ id: ck('transport'), share: 70, cos: false, steps: [{ from: null, share: 70 }] }], costAccounts: [{ id: A.carloan.id, mode: 'interest', share: 100, steps: [{ from: null, share: 100 }] }] }];
+  if (P.carLoan && A.carloan) settings.businesses = [...(settings.businesses || []), { id: uuid(), name: P.carLoan.biz || 'Bolt and Uber driving', icon: '🚖', kind: 'driving', incomeCats: [ck('rideshare_in')], costCats: [{ id: ck('transport'), share: 70, cos: false, steps: [{ from: null, share: 70 }] }], costAccounts: [{ id: A.carloan.id, mode: 'interest', share: 100, steps: [{ from: null, share: 100 }] }] }];
   const R2 = (kind, list) => list.map(o => ({ id: o.id, kind, data: o }));
   return [...R2('settings', [settings]), ...R2('account', accounts), ...R2('category', cats), ...R2('txn', txns), ...R2('recurring', recurring), ...R2('budget', budgets), ...R2('rule', rules)];
 }
