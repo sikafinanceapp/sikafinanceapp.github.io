@@ -648,7 +648,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -1084,7 +1084,7 @@ const Cloud = {
   async load() {
     const out = []; const size = 1000; this.unreadable = 0;
     for (let from = 0; ; from += size) {
-      const { data, error } = await sb.from('records').select('id,kind,payload').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + size - 1);
+      const { data, error } = await sb.from('records').select('id,kind,payload').eq('user_id', S.user.id).order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + size - 1);
       if (error) throw error;
       const dec = await Promise.all(data.map(async r => { try { return { id: r.id, kind: r.kind, data: await Vault.unseal(r.payload, r.id) }; } catch { this.unreadable++; return null; } }));
       for (const d of dec) if (d) out.push(d);
@@ -1096,7 +1096,7 @@ const Cloud = {
     const rows = await Promise.all(list.map(async r => ({ id: r.id, user_id: S.user.id, kind: r.kind, payload: await Vault.seal(r.data, r.id) })));
     for (let i = 0; i < rows.length; i += 250) { const { error } = await sb.from('records').upsert(rows.slice(i, i + 250)); if (error) throw error; }
   },
-  async remove(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; } },
+  async remove(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from('records').delete().eq('user_id', S.user.id).in('id', ids.slice(i, i + 200)); if (error) throw error; } },
   async log(event, qty = 1) { try { await sb.rpc('log_event', { p_event: event, p_qty: qty }); } catch { /* metrics are best-effort */ } },
 };
 let Backend = Demo;
@@ -2989,6 +2989,7 @@ function renderBanner() {
   const el = $('#banner'); if (!el) return;
   const parts = [];
   if (AUDIT.on) parts.push(auditBanner());
+  if (REP.on) parts.push(repBanner());
   if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">${S.settings.demoEmpty ? 'You’re trying an empty Sika' : 'You’re exploring with sample data'} for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button> · <button type="button" class="link" data-act="demo-switch" data-start="${S.settings.demoEmpty ? 'sample' : 'empty'}">${S.settings.demoEmpty ? 'Load sample data' : 'Start empty'}</button>. ${S.settings.demoEmpty ? 'Add an account and a few entries to see how it works.' : 'Try anything: add, import, edit.'} ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
@@ -3515,6 +3516,7 @@ function txnForm(existing, preset = {}) {
       if (r) return `<div class="notice info small" id="tf-rule" style="margin-top:8px">${ic('repeat', 16)}<span>Sorted by your rule <b>“${esc(r.text)}”</b>${amtTxt(r)} → ${esc(ruleTarget(r))}. Wrong? <button type="button" class="link" id="tf-rule-edit" data-rule="${r.id}">Change this rule</button> to fix it here and in the ${plural(ruleSorted(ruleWhy(r)).length, 'transaction')} it sorted.</span></div>`;
       if (m) return `<div class="notice info small" id="tf-rule" style="margin-top:8px">${ic('repeat', 16)}<span>Your rule <b>“${esc(m.text)}”</b>${amtTxt(m)} matches this and files as ${esc(ruleTarget(m))}; this entry was filed another way. <button type="button" class="link" id="tf-rule-edit" data-rule="${m.id}">Change this rule</button></span></div>`;
       return `<p class="small faint" id="tf-rule" style="margin:8px 0 0">${ic('repeat', 14)} No rule for this description yet. <button type="button" class="link" id="tf-rule-new">Make a rule</button> so entries like this are filed for you.</p>`; })()}</div>
+    ${existing && existing.by ? `<p class="tiny faint" style="margin:6px 0 0">${ic('shield', 13)} Recorded by ${esc(existing.by)}${existing.byAt ? ' on ' + fmtDate(String(existing.byAt).slice(0, 10)) : ''}, acting for you</p>` : ''}
     <button type="button" class="link small split-on" id="tf-split-on">${ic('split', 15)} Split across several categories</button>
     <div class="field" id="tf-split-w" hidden><span>Split across categories</span><small>Share this amount between categories, for example part groceries and part phone bill. Each line can also be a “reduces” choice, drawings or capital.</small>
       <div id="tf-split-rows" class="split-rows"></div>
@@ -5210,7 +5212,7 @@ const LEGAL = {
 <h4>14. Law and disputes</h4><p>These terms are governed by the laws of Ontario and the federal laws of Canada. If something goes wrong, please contact Sika first; we will try to resolve it with you within 30 days. If we cannot, claims may be brought in the courts of Ontario, or in the courts or consumer bodies where you live if your local law gives you that right. Nothing in these terms removes rights that the law where you live says cannot be removed.</p>
 <h4>15. General</h4><p>If any part of these terms cannot be enforced, the rest still applies. Not enforcing a term is not giving it up. Sika may transfer these terms to a company or organisation that takes over running Sika, and will tell you if it does. These terms, the Privacy Notice and, when you use them, the Accountant Help Terms are the whole agreement between you and Sika.</p>
 <h4>16. Community</h4><p>If you use the Community, you post under a display name you choose. Keep posts respectful and lawful. Don't post account or card numbers, passwords, recovery keys or other people's personal information, and don't post adverts, spam, scams or loan offers. Your posts are visible to other Sika members. You keep ownership of what you post and allow Sika to show it in the Community. Sika may remove posts, lock topics or pause posting for anyone who breaks these terms or the Community guidelines. Members' posts are their own views, not Sika's, and are not financial, tax, legal or investment advice; Sika is not responsible for them. You can delete your own posts.</p>
-<h4>17. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
+<h4>17. Representatives</h4><p>You can invite another Sika member to act for you as your representative and choose what they can do: view only, record and import, or full access. A representative uses their own account and never your password, recovery key or account settings. You are responsible for what your representatives do in your records, as if you had done it yourself, and for choosing people you trust. You can change a representative’s role or remove them at any time; removing them ends their access straight away, and re-locking your records also stops anything they saw before from being opened again. If you act as someone’s representative, act only within the role they gave you and in their interest. Sika provides the tools only and is not responsible for what representatives or the members who appoint them do.</p><h4>18. Contact</h4><p>Questions: sika.finance.app@gmail.com.</p>` },
   privacy: { title: 'Privacy Notice', body: `
 <p><b>Effective December 23, 2026.</b> This notice explains how Sika, operated from Ontario, Canada, collects, uses and protects personal information.</p>
 <h4>1. How Sika is designed</h4><p>Your financial records are encrypted on your own device before they are saved, and Sika is designed so that its administrator cannot read them. Sika uses reasonable safeguards to protect information, but no system is perfectly secure.</p>
@@ -5223,8 +5225,9 @@ const LEGAL = {
 <h4>8. Your choices and rights</h4><p>You can view, correct, download and delete your information in Sika, and withdraw a request to an accountant at any time. Depending on where you live, you may have further rights. To use them, contact us and we will respond within the time the law requires.</p>
 <h4>9. Children</h4><p>Sika is not for anyone under 16. If we learn that a child's information has been collected, we will delete it.</p>
 <h4>10. Community</h4><p>If you join the Community, Sika stores your display name and the topics, replies, votes and reports you make. Other members see your display name and posts, never your email address. Admins can see reports and remove posts. Community posts are not encrypted like your records, so don't share financial details in them. You can delete your posts, and deleting your Sika account deletes them too.</p>
-<h4>11. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
-<h4>12. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
+<h4>11. Representatives</h4><p>If you invite a representative, Sika stores who they are, the role you chose and a copy of your records key locked so that only their device can open it. Sika cannot open that copy, your key or your records. Your representative can read your records and change them as far as their role allows, and changes they make show their name. If you act for someone, they see your email address and your name on changes you make. Either of you can end it at any time.</p>
+<h4>12. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
+<h4>13. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
   help: { title: 'Accountant Help Terms', body: `
 <p>These terms apply each time you share records with an accountant through Sika. You accept them before sending a request, in addition to the Terms of Use.</p>
 <h4>What is shared</h4><ul><li>An encrypted copy of the records you choose: all of them, or part (the accounts and dates you pick).</li><li>Balances, transactions, categories and amounts are shown so the accountant can help.</li><li>Account, business and project names are partly hidden, like a card number. Your name and email are not shown; the accountant sees you as an anonymous member number.</li></ul>
@@ -5367,6 +5370,206 @@ const AcctKeys = {
     const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: epk }, priv, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     return TD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(w.iv) }, k, b64d(w.ct)));
   },
+};
+/* ---------- Authorized representatives (representatives.sql, Dec 28, 2026) ----------
+   A member invites another member to act for them without sharing login details. The member's device locks a copy of their
+   records key with the representative's public key; the database lets that person read, and by role change, those rows only.
+   The encryption itself is unchanged: records are still sealed with the member's own key. */
+const REP_ROLES = { view: ['View only', 'Sees everything, changes nothing'], record: ['Record and import', 'Adds, fixes and deletes transactions, and imports statements'], full: ['Full access', 'Everything except your password, recovery key, representatives and account'] };
+const REP = { on: false };
+const RepVault = Object.create(Vault);
+const MemberKeys = {
+  async ensure() {
+    if (S.mode !== 'cloud' || REP.on || AUDIT.on || !S.settings) return;
+    try {
+      let priv = S.settings.repKey;
+      if (!priv) { const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']); priv = await crypto.subtle.exportKey('jwk', kp.privateKey); await save('settings', { ...S.settings, repKey: priv }); }
+      await sb.rpc('set_member_key', { p_pub: { kty: priv.kty, crv: priv.crv, x: priv.x, y: priv.y, ext: true } });
+    } catch { /* representatives.sql not run yet */ }
+  },
+  async unwrap(w, priv) {
+    const pk = await crypto.subtle.importKey('jwk', priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+    const epk = await crypto.subtle.importKey('jwk', w.epk, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: epk }, pk, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return TD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(w.iv) }, k, b64d(w.ct)));
+  },
+};
+const repName = () => (S.settings && S.settings.name) || (S.user && S.user.email) || 'Your representative';
+// The representative's storage: the member's rows, sealed with the member's key, written under the member's id
+const RepStore = {
+  async load() {
+    const out = []; const size = 1000; let bad = 0;
+    for (let from = 0; ; from += size) {
+      const { data, error } = await sb.from('records').select('id,kind,payload').eq('user_id', REP.owner).order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + size - 1);
+      if (error) throw error;
+      const dec = await Promise.all(data.map(async r => { try { return { id: r.id, kind: r.kind, data: await RepVault.unseal(r.payload, r.id) }; } catch { bad++; return null; } }));
+      for (const d of dec) if (d) out.push(d);
+      if (data.length < size) break;
+    }
+    REP.unreadable = bad; return out;
+  },
+  async put(list) {
+    if (REP.role === 'view') return repDenied('You can view these records, but not change them.');
+    const ok = REP.role === 'full' ? list : list.filter(r => r.kind === 'txn' || r.kind === 'import');
+    if (ok.length < list.length && list.some(r => r.kind !== 'settings' && r.kind !== 'txn' && r.kind !== 'import')) repDenied('Your role covers transactions and imports only, so that change wasn’t saved.');
+    if (!ok.length) return;
+    const stamp = { by: REP.me, byAt: new Date().toISOString() };
+    const rows = await Promise.all(ok.map(async r => ({ id: r.id, user_id: REP.owner, kind: r.kind, payload: await RepVault.seal(r.kind === 'txn' ? { ...r.data, ...stamp } : r.data, r.id) })));
+    for (let i = 0; i < rows.length; i += 250) { const { error } = await sb.from('records').upsert(rows.slice(i, i + 250)); if (error) throw error; }
+  },
+  async remove(ids) {
+    if (REP.role === 'view') return repDenied('You can view these records, but not change them.');
+    let list = ids;
+    if (REP.role === 'record') { const mine = new Set([...S.txns, ...S.imports].map(o => o.id)); list = ids.filter(id => mine.has(id) || REP.lastTxnIds.has(id)); if (list.length < ids.length) repDenied('Your role covers transactions and imports only.'); }
+    for (let i = 0; i < list.length; i += 200) { const { error } = await sb.from('records').delete().eq('user_id', REP.owner).in('id', list.slice(i, i + 200)); if (error) throw error; }
+  },
+  async log() {},
+};
+let REP_RELOAD = null;
+function repDenied(msg) {
+  toast(msg, 'warn', 5000);
+  clearTimeout(REP_RELOAD); REP_RELOAD = setTimeout(async () => { if (!REP.on) return; try { applyRecords(await RepStore.load()); reindex(); renderView(); } catch { /* keep what is shown */ } }, 300);
+}
+async function enterRep(row) {
+  if (!row || row.direction !== 'in' || row.status !== 'active') return;
+  if (!S.settings.repKey) { toast('Sign in again on this device, then try once more.', 'warn'); return; }
+  $('#root').innerHTML = loadingScreen(`Opening ${esc(row.owner_name || row.other_email)}’s records…`);
+  try {
+    const raw = b64d(await MemberKeys.unwrap(row.wrapped, S.settings.repKey));
+    await RepVault.open(raw); raw.fill(0);
+    const keep = ['settings', 'accounts', 'categories', 'txns', 'rules', 'budgets', 'recurring', 'imports', 'isAdmin', 'isAccountant', 'ui'];
+    Object.assign(REP, { on: true, id: row.id, owner: null, name: row.owner_name || row.other_email, email: row.other_email, role: row.role, me: repName(), own: Object.fromEntries(keep.map(k => [k, S[k]])), ownBackend: Backend, lastTxnIds: new Set() });
+    const { data: who, error: e0 } = await sb.from('delegations').select('owner').eq('id', row.id).single(); if (e0) throw e0; REP.owner = who.owner;
+    Backend = RepStore;
+    applyRecords(await RepStore.load());
+    if (!S.settings) throw new Error('Their records couldn’t be opened.');
+    REP.lastTxnIds = new Set(S.txns.map(t => t.id)); S.isAdmin = false; S.isAccountant = false;
+    reindex(); renderShell(); location.hash = '#home'; renderView();
+    toast(`You’re now working in ${REP.name}’s records (${REP_ROLES[REP.role][0].toLowerCase()}).`, 'ok', 5000);
+  } catch (e) { console.error(e); exitRep(true); toast('Their records couldn’t be opened. They may have removed or re-locked your access.', 'err', 6000); }
+}
+function exitRep(quiet) {
+  if (REP.on) { Object.assign(S, REP.own); Backend = REP.ownBackend; }
+  RepVault.close(); Object.assign(REP, { on: false, own: null, owner: null });
+  reindex(); renderShell(); location.hash = '#prefs'; renderView();
+  if (!quiet) toast('Back in your own records');
+}
+const repBanner = () => `<div class="notice audit-bar" style="margin-bottom:10px">${ic('shield', 18)}<span class="small">You’re working in <b>${esc(REP.name)}</b>’s records as their representative · <b>${esc(REP_ROLES[REP.role][0])}</b>. Transactions you add or change show your name.</span><button class="btn sm" data-act="rep-exit" style="margin-left:auto">Back to my records</button></div>`;
+// Settings panel: people who act for you, and records you manage
+function repPanel() {
+  if (S.mode !== 'cloud' || REP.on || AUDIT.on) return '';
+  after(loadRepPanel);
+  return `<section class="panel s12" id="rep-panel"><h3>Representatives</h3><p class="small muted" style="margin:4px 0 12px">Let someone you trust act for you, such as a family member or a bookkeeper, without sharing your password. They need their own Sika account. You choose what they can do, and you can remove them at any time.</p><div id="rep-body"><p class="small muted">Loading…</p></div></section>`;
+}
+let REP_ROWS = [];
+async function loadRepPanel() {
+  const box = $('#rep-body'); if (!box) return;
+  try { const { data, error } = await sb.rpc('rep_list'); if (error) throw error; REP_ROWS = data || []; }
+  catch { box.innerHTML = '<p class="small muted">Representatives aren’t set up yet. (Admin: run representatives.sql in Supabase.)</p>'; return; }
+  const outs = REP_ROWS.filter(r => r.direction === 'out'), ins = REP_ROWS.filter(r => r.direction === 'in');
+  const roleTag = r => `<span class="tag">${esc(REP_ROLES[r.role][0])}</span>`;
+  box.innerHTML = `<h4 style="margin:6px 0 6px">People who act for you</h4>
+    ${outs.length ? `<div class="rows">${outs.map(r => `<div class="row" style="cursor:default"><span class="row-m"><span class="row-t">${esc(r.other_email)} ${roleTag(r)} ${r.status === 'invited' ? '<span class="tag warn">Invited</span>' : ''}</span><span class="row-s">${esc(REP_ROLES[r.role][1])}</span></span><span class="hstack" style="gap:6px"><button class="btn sm ghost" data-act="rep-role" data-id="${r.id}">Change role</button><button class="btn sm ghost" data-act="rep-remove" data-id="${r.id}">Remove</button></span></div>`).join('')}</div>` : '<p class="small muted">No one acts for you yet.</p>'}
+    <button class="btn sm" data-act="rep-invite" style="margin-top:10px">${ic('plus', 16)}Invite a representative</button>
+    <h4 style="margin:18px 0 6px">Records you manage</h4>
+    ${ins.length ? `<div class="rows">${ins.map(r => `<div class="row" style="cursor:default"><span class="row-m"><span class="row-t">${esc(r.owner_name || r.other_email)} ${roleTag(r)}</span><span class="row-s">${esc(r.other_email)}${r.status === 'invited' ? ' · invited you to act for them' : ''}</span></span><span class="hstack" style="gap:6px">${r.status === 'invited' ? `<button class="btn sm" data-act="rep-accept" data-id="${r.id}">Accept</button>` : `<button class="btn sm" data-act="rep-open" data-id="${r.id}">Open their records</button>`}<button class="btn sm ghost" data-act="rep-leave" data-id="${r.id}">${r.status === 'invited' ? 'Decline' : 'Step down'}</button></span></div>`).join('')}</div>` : '<p class="small muted">No one has asked you to act for them.</p>'}`;
+}
+function repInviteForm() {
+  openModal(`${sheetHead('Invite a representative')}<div class="sheet-b">
+    <label class="field"><span>Their email (the one they use for Sika)</span><input id="ri-email" type="email" autocomplete="off" placeholder="name@example.com"></label>
+    <label class="field"><span>What they can do</span><select id="ri-role">${Object.entries(REP_ROLES).map(([k, [l, d]]) => `<option value="${k}" ${k === 'record' ? 'selected' : ''}>${l}: ${d}</option>`).join('')}</select></label>
+    <label class="check"><input type="checkbox" id="ri-ok"><span>I’m responsible for what my representative does in my records, and I can remove them at any time.</span></label>
+    <p class="small muted">They’ll see your records the next time they open Sika and accept. Your password stays yours.</p><p class="err" id="ri-err"></p></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save>Send invitation</button></div>`, {
+    size: 'sm', onMount: (s, close) => {
+      s.querySelector('[data-save]').onclick = async () => {
+        const err = s.querySelector('#ri-err'), email = s.querySelector('#ri-email').value.trim(), role = s.querySelector('#ri-role').value; err.textContent = '';
+        if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter their email address.'; return; }
+        if (!s.querySelector('#ri-ok').checked) { err.textContent = 'Tick the box to confirm.'; return; }
+        const btn = s.querySelector('[data-save]'); btn.disabled = true;
+        try {
+          const { data, error } = await sb.rpc('rep_lookup', { p_email: email }); if (error) throw error;
+          const hit = Array.isArray(data) ? data[0] : data;
+          if (!hit || !hit.pub) { err.textContent = 'We couldn’t find a Sika member with that email who has signed in recently. Ask them to create an account or sign in once, then try again.'; btn.disabled = false; return; }
+          const wrapped = await AcctKeys.wrap(hit.pub, b64e(Vault.raw));
+          const { data: did, error: e2 } = await sb.rpc('rep_invite', { p_rep: hit.rep, p_role: role, p_wrapped: wrapped, p_owner_name: (S.settings.name || S.user.email).slice(0, 80) }); if (e2) throw e2;
+          // an email tells them too (best effort: the invitation also waits for them in Sika)
+          let mailed = false; try { const r = await sb.functions.invoke('sika-notify', { body: { type: 'rep_invite', id: did } }); mailed = !r.error; } catch { /* email is a bonus */ }
+          close(); toast(`Invitation sent to ${email}.${mailed ? ' We’ve emailed them too.' : ''} They’ll also see it in Sika, under Settings, Representatives.`, 'ok', 6000); loadRepPanel();
+        } catch (x) { err.textContent = /TOO_MANY/.test(x.message || '') ? 'You can have up to 10 representatives.' : 'Couldn’t send the invitation. Check your connection and try again.'; btn.disabled = false; }
+      };
+    },
+  });
+}
+function repRoleForm(r) {
+  openModal(`${sheetHead(`What ${esc(r.other_email)} can do`)}<div class="sheet-b"><div class="stack">${Object.entries(REP_ROLES).map(([k, [l, d]]) => `<label class="check"><input type="radio" name="rr" value="${k}" ${r.role === k ? 'checked' : ''}><span><b>${l}</b><br><span class="small muted">${d}</span></span></label>`).join('')}</div></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save>Save</button></div>`, {
+    size: 'sm', onMount: (s, close) => { s.querySelector('[data-save]').onclick = async () => { const v = s.querySelector('input[name=rr]:checked').value; const { error } = await sb.rpc('rep_set_role', { p_id: r.id, p_role: v }); if (error) { toast('Couldn’t change the role.', 'err'); return; } close(); toast('Role changed'); loadRepPanel(); }; },
+  });
+}
+function repRemoveForm(r) {
+  openModal(`${sheetHead(`Remove ${esc(r.other_email)}?`)}<div class="sheet-b"><p class="muted">They lose access to your records straight away.</p>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="rr-lock"><span><b>Also re-lock my records</b><br><span class="small muted">Sika locks your records with a new key, so nothing they saw before can be opened again. You’ll need your password, and you’ll get a new recovery key to save.</span></span></label>
+    <label class="field" id="rr-pw-f" hidden style="margin-top:8px"><span>Your password</span><input id="rr-pw" type="password" autocomplete="current-password"></label><p class="err" id="rr-err"></p></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn danger" data-save>Remove</button></div>`, {
+    size: 'sm', onMount: (s, close) => {
+      s.querySelector('#rr-lock').onchange = e => { s.querySelector('#rr-pw-f').hidden = !e.target.checked; };
+      s.querySelector('[data-save]').onclick = async () => {
+        const err = s.querySelector('#rr-err'), lock = s.querySelector('#rr-lock').checked, pw = s.querySelector('#rr-pw').value; err.textContent = '';
+        if (lock && !pw) { err.textContent = 'Enter your password to re-lock.'; return; }
+        const btn = s.querySelector('[data-save]'); btn.disabled = true; btn.textContent = lock ? 'Re-locking…' : 'Removing…';
+        try {
+          const { error } = await sb.rpc('rep_remove', { p_id: r.id }); if (error) throw error;
+          if (lock) { const code = await repRelock(pw); close(); recoveryModal(code, () => toast('Records re-locked and new recovery key saved')); }
+          else { close(); toast('Representative removed'); }
+          loadRepPanel();
+        } catch (x) { err.textContent = x.message || 'Something went wrong. Try again.'; btn.disabled = false; btn.textContent = 'Remove'; }
+      };
+    },
+  });
+}
+// Re-lock: a fresh records key; every record sealed again with it; password and recovery wrappings replaced; remaining representatives get a new locked copy
+async function repRelock(password) {
+  const { data: v, error } = await sb.from('vaults').select('wrapped_dek').eq('user_id', S.user.id).single(); if (error) throw error;
+  const cur = await deriveFromPassword(password, S.user.email);
+  try { await unwrapKey(v.wrapped_dek, cur.kek); } catch { throw new Error('That password isn’t right.'); }
+  const oldRaw = new Uint8Array(Vault.raw), newRaw = crypto.getRandomValues(new Uint8Array(32));
+  const all = [{ id: S.settings.id || 'settings', kind: 'settings', data: S.settings }, ...Object.entries(COLL).flatMap(([k, coll]) => S[coll].map(o => ({ id: o.id, kind: k, data: o })))];
+  const { data: ids } = await sb.from('records').select('id,kind').eq('user_id', S.user.id); const known = new Map((ids || []).map(r => [r.id, r.kind]));
+  const list = all.filter(r => known.has(r.id)), sett = (ids || []).find(r => r.kind === 'settings'); if (sett && !list.some(r => r.kind === 'settings')) list.push({ id: sett.id, kind: 'settings', data: S.settings });
+  const sealAll = async raw => { const tmp = Object.create(Vault); await tmp.open(raw); const rows = await Promise.all(list.map(async r => ({ id: r.id, user_id: S.user.id, kind: r.kind, payload: await tmp.seal(r.data, r.id) }))); for (let i = 0; i < rows.length; i += 250) { const { error: e } = await sb.from('records').upsert(rows.slice(i, i + 250)); if (e) throw e; } };
+  try { await sealAll(newRaw); }
+  catch (e) { try { await sealAll(oldRaw); } catch { /* the old key still opens anything not re-sealed */ } throw new Error('Re-locking didn’t finish, so nothing changed. Check your connection and try again.'); }
+  const code = newRecoveryCode();
+  const { error: e2 } = await sb.from('vaults').update({ wrapped_dek: await wrapKey(newRaw, cur.kek), recovery_dek: await wrapKey(newRaw, await deriveFromRecovery(code)), updated_at: new Date().toISOString() }).eq('user_id', S.user.id);
+  if (e2) { await sealAll(oldRaw).catch(() => {}); throw new Error('Re-locking didn’t finish, so nothing changed. Try again.'); }
+  await Vault.open(newRaw);
+  await repRewrapAll(newRaw);
+  oldRaw.fill(0); newRaw.fill(0);
+  return code;
+}
+async function repRewrapAll(raw) {
+  const { data } = await sb.rpc('rep_list'); const outs = (data || []).filter(r => r.direction === 'out');
+  for (const r of outs) {
+    try { const { data: d } = await sb.from('delegations').select('rep').eq('id', r.id).single(); const { data: pub } = await sb.rpc('rep_pub', { p_rep: d.rep }); if (pub) await sb.rpc('rep_rewrap', { p_id: r.id, p_wrapped: await AcctKeys.wrap(pub, b64e(raw)) }); }
+    catch { /* that representative will need inviting again */ }
+  }
+}
+async function repCheckInvites() {
+  try { const { data } = await sb.rpc('rep_list'); const inv = (data || []).filter(r => r.direction === 'in' && r.status === 'invited'); if (inv.length) toast(`${inv[0].owner_name || inv[0].other_email} invited you to act for them. Open Settings, then Representatives.`, 'ok', 7000); } catch { /* not set up */ }
+}
+const REP_ACTS = {
+  'rep-invite': () => repInviteForm(),
+  'rep-role': el => { const r = REP_ROWS.find(x => x.id === el.dataset.id); if (r) repRoleForm(r); },
+  'rep-remove': el => { const r = REP_ROWS.find(x => x.id === el.dataset.id); if (r) repRemoveForm(r); },
+  'rep-accept': async el => {
+    const { error } = await sb.rpc('rep_accept', { p_id: el.dataset.id }); if (error) { toast('Couldn’t accept.', 'err'); return; }
+    Promise.resolve(sb.functions.invoke('sika-notify', { body: { type: 'rep_accept', id: el.dataset.id } })).then(() => {}, () => {});   // the member gets an email that you accepted
+    toast('Accepted. You can now open their records, and they’ve been told by email.'); loadRepPanel();
+  },
+  'rep-leave': async el => { if (!(await ask('Stop acting for them?', 'You’ll lose access to their records. They can invite you again.', { ok: 'Stop' }))) return; await sb.rpc('rep_remove', { p_id: el.dataset.id }); loadRepPanel(); },
+  'rep-open': el => enterRep(REP_ROWS.find(x => x.id === el.dataset.id)),
+  'rep-exit': () => exitRep(),
 };
 function legalPanel() {
   const meta = (S.user && S.user.user_metadata) || {};
@@ -6148,7 +6351,7 @@ VIEWS.prefs = () => {
       <label class="check"><input type="checkbox" data-setting="privacyDefault" ${st.privacyDefault ? 'checked' : ''}><span>Hide amounts when Sika opens<br><span class="small muted">Handy in public. Tap the eye icon to show them.</span></span></label>
       ${cloud ? `<label class="field"><span>Lock automatically after</span><select data-setting="autoLock">${[5, 15, 30, 60].map(n => `<option value="${n}" ${Number(st.autoLock || 15) === n ? 'selected' : ''}>${n} minutes without activity</option>`).join('')}</select></label>` : ''}
     </div></section>
-    <section class="panel s6"><h3>Sign-in and security</h3>${cloud ? `<div class="stack" style="margin-top:14px">
+    <section class="panel s6"><h3>Sign-in and security</h3>${REP.on ? `<p class="muted" style="margin-top:10px">You’re working in ${esc(REP.name)}’s records. Their password, recovery key, representatives and account stay theirs.</p>` : cloud ? `<div class="stack" style="margin-top:14px">
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Password</span><span class="row-s">It also unlocks your encrypted records.</span></span><button class="btn sm ghost" data-act="st-pass">Change</button></div>
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Recovery key</span><span class="row-s">Make a new one if you’ve lost it. The old one stops working.</span></span><button class="btn sm ghost" data-act="st-recovery">New key</button></div>
       <div class="row" style="cursor:default"><span class="row-m"><span class="row-t">Other devices</span><span class="row-s">Sign out everywhere, including this device.</span></span><button class="btn sm ghost" data-act="st-global">Sign out all</button></div>
@@ -6157,7 +6360,8 @@ VIEWS.prefs = () => {
     ${guidePanel()}
     ${legalPanel()}
     ${contactPanel()}
-    ${helpPanel()}
+    ${REP.on ? '' : helpPanel()}
+    ${repPanel()}
     <section class="panel s12"><h3>Your data</h3><p class="small muted" style="margin:4px 0 14px">It’s yours. Take a copy any time, move it elsewhere, or remove it.</p>
       <div class="hstack">
         <button class="btn ghost" data-act="st-backup">${ic('download', 18)}Download full backup</button>
@@ -6270,6 +6474,7 @@ function passwordModal() {
     },
   });
 }
+const REP_GUARD = fn => async (...a) => { if (REP.on) { toast('Switch back to your own records first.', 'warn'); return; } return fn(...a); };
 const SETTINGS_ACTS = {
   'install-app': async () => { if (!INSTALL_EVT) return; INSTALL_EVT.prompt(); try { await INSTALL_EVT.userChoice; } catch {} INSTALL_EVT = null; renderView(); },
   'install-other': () => { INSTALL_SHOW_PICK = !INSTALL_SHOW_PICK; if (!INSTALL_SHOW_PICK) INSTALL_PICK = ''; renderView(); },
@@ -6336,6 +6541,7 @@ const SETTINGS_ACTS = {
     Vault.close(); clearState(); S.user = null; showAuth('signin', 'Your account and records were deleted.');
   },
 };
+for (const k of ['st-pass', 'st-recovery', 'st-global', 'st-wipe', 'st-delete']) if (SETTINGS_ACTS[k]) SETTINGS_ACTS[k] = REP_GUARD(SETTINGS_ACTS[k]);
 
 /* ---------- Security (trust centre) ---------- */
 /* ---------- Unlock with Face ID, Touch ID or fingerprint ----------
@@ -6910,6 +7116,7 @@ function startVaultSetup(kek) { PENDING = { kek, raw: crypto.getRandomValues(new
 
 /* ---------- Entering the app ---------- */
 async function enterCloud(init) {
+  if (REP.on) { RepVault.close(); Object.assign(REP, { on: false, own: null, owner: null }); }   // unlocking again always opens your own records
   S.mode = 'cloud'; Backend = Cloud;
   if (!(await ensureTermsAccepted())) return;
   $('#root').innerHTML = loadingScreen('Unlocking your records…');
@@ -6921,7 +7128,7 @@ async function enterCloud(init) {
   try { const { data } = await sb.rpc('is_admin'); S.isAdmin = !!data; } catch { S.isAdmin = false; }
   try { const { data, error } = await sb.rpc('is_accountant'); S.isAccountant = !error && !!data; } catch { S.isAccountant = false; } // false until the accountant setup has been run
   AUDIT.on = false;
-  setTimeout(() => AcctKeys.ensure(), 1500);
+  setTimeout(() => AcctKeys.ensure(), 1500); setTimeout(() => MemberKeys.ensure(), 1800); setTimeout(() => repCheckInvites(), 3000);
   if (isStandalone()) setTimeout(() => MemberStats.feature('install'), 2000); MemberStats.keep();
   Promise.resolve(sb.rpc('touch_session', usageContext())).then(r => { if (r && r.error) sb.rpc('touch_session').then(() => {}, () => {}); }, () => {});  // falls back if the database script hasn’t been updated yet
   await enterApp();
@@ -7406,7 +7613,7 @@ const ACT = {
   'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
   'pw-toggle': el => { const inp = el.parentElement.querySelector('input'); if (!inp) return; const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.innerHTML = ic(show ? 'eyeoff' : 'eye', 19); el.setAttribute('aria-pressed', String(show)); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); el.title = show ? 'Hide password' : 'Show password'; inp.focus({ preventScroll: true }); try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch { /* not supported */ } },
   'ob-done': async () => { await save('settings', { ...S.settings, onboarded: true }); go('home'); toast('Your dashboard is ready'); },
-  ...IMPORT_ACTS, ...SETTINGS_ACTS, ...ADMIN_ACTS, ...HELP_ACTS,
+  ...IMPORT_ACTS, ...SETTINGS_ACTS, ...ADMIN_ACTS, ...HELP_ACTS, ...REP_ACTS,
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
