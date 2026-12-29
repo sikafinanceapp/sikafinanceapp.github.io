@@ -648,7 +648,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -2945,7 +2945,8 @@ const NAV = [
   ['import', 'Import', 'upload'], ['reports', 'Reports', 'chart'], ['businesses', 'Businesses', 'briefcase'], ['projects', 'Projects', 'flag'], ['budgets', 'Budgets', 'target'], ['goals', 'Goals', 'calendar'], ['recurring', 'Recurring', 'repeat'],
   ['categories', 'Categories and rules', 'tag'], ['community', 'Community', 'globe'], ['prefs', 'Settings', 'gear'], ['security', 'Security', 'shield'],
 ];
-const navItems = () => [...NAV, ...(S.isAccountant || S.isAdmin ? [['clients', 'Help requests', 'search']] : []), ...(S.isAdmin ? [['admin', 'Admin', 'users']] : [])];
+const SIMPLE_HIDE = new Set(['reports', 'businesses', 'projects', 'categories']);
+const navItems = () => [...NAV.filter(([id]) => !(S.settings && S.settings.simple && SIMPLE_HIDE.has(id))), ...(S.isAccountant || S.isAdmin ? [['clients', 'Help requests', 'search']] : []), ...(S.isAdmin ? [['admin', 'Admin', 'users']] : [])];
 const VIEWS = {};
 let _after = [];
 const after = fn => _after.push(fn);
@@ -2990,7 +2991,7 @@ function renderBanner() {
   const parts = [];
   if (AUDIT.on) parts.push(auditBanner());
   if (REP.on) parts.push(repBanner());
-  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">${S.settings.demoEmpty ? 'You’re trying an empty Sika' : 'You’re exploring with sample data'} for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button> · <button type="button" class="link" data-act="demo-switch" data-start="${S.settings.demoEmpty ? 'sample' : 'empty'}">${S.settings.demoEmpty ? 'Load sample data' : 'Start empty'}</button>. ${S.settings.demoEmpty ? 'Add an account and a few entries to see how it works.' : 'Try anything: add, import, edit.'} ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
+  if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">${S.settings.demoEmpty ? 'You’re trying an empty Sika' : S.settings.demoSimple ? `You’re exploring ${esc(S.settings.name || 'Efua')}’s everyday budget` : 'You’re exploring with sample data'} for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button> · <button type="button" class="link" data-act="demo-switch" data-start="${S.settings.demoEmpty ? 'sample' : 'empty'}">${S.settings.demoEmpty ? 'Load sample data' : 'Start empty'}</button>. ${S.settings.demoEmpty ? 'Add an account and a few entries to see how it works.' : 'Try anything: add, import, edit.'} ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
 }
@@ -6332,11 +6333,13 @@ function applyTheme(th) {
 /* ---------- Settings ---------- */
 VIEWS.prefs = () => {
   const st = S.settings, cloud = S.mode === 'cloud';
+  after(() => { const cb = $('#st-simple'); if (cb) cb.onchange = async () => { await save('settings', { ...S.settings, simple: cb.checked }); renderShell(); renderView(); toast(cb.checked ? 'Simple view on: just the essentials' : 'All features shown: reports, businesses, projects, categories and rules'); }; });
   const used = [...new Set(S.accounts.map(a => a.currency))].filter(c => c !== st.base);
   const auto = c => { const r = (st.rates && Object.keys(st.rates).length) ? st.rates : DEFAULT_RATES; const a = Number(r[c]) || DEFAULT_RATES[c], b = Number(r[st.base]) || DEFAULT_RATES[st.base]; return a > 0 && b > 0 ? b / a : null; };
   const fmtRate = v => v == null ? '' : v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4);
   return `<div class="page-h"><div><h1>Settings</h1><p class="muted">${cloud ? esc(S.user.email) : 'Demo with sample data on this device'}</p></div></div>
   <div class="dash">
+    <section class="panel s12"><h3>How much Sika shows</h3><label class="check" style="margin-top:8px"><input type="checkbox" id="st-simple" ${st.simple ? 'checked' : ''}><span><b>Simple view</b> · just the essentials: Home, Transactions, Accounts, Import, Budgets and Goals. Untick to also show Reports, Businesses, Projects, and Categories and rules. Nothing is lost either way.</span></label></section>
     <section class="panel s6"><h3>Profile and money</h3><div class="stack" style="margin-top:14px">
       <label class="field"><span>Your name</span><input id="st-name" value="${esc(st.name || '')}" autocomplete="name"></label>
       <label class="field"><span>Main currency</span><select id="st-base">${curOptions(st.base)}</select><small>Net worth, reports and budgets are shown in this currency. Each account keeps its own.</small></label>
@@ -6416,7 +6419,7 @@ async function restoreBackup(file) {
   } finally { done(); }
 }
 async function seedDefaults(init = {}) {
-  S.settings = { id: uuid(), name: init.name || '', base: init.base || guessCurrency(), dateOrder: guessOrder(), theme: init.theme || 'auto', autoLock: init.autoLock || 15, privacyDefault: false, onboarded: false, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
+  S.settings = { id: uuid(), name: init.name || '', base: init.base || guessCurrency(), dateOrder: guessOrder(), theme: init.theme || 'auto', autoLock: init.autoLock || 15, privacyDefault: false, onboarded: false, simple: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
   await save('settings', S.settings);
   if (!S.categories.length) await save('category', makeDefaultCategories());
 }
@@ -6515,7 +6518,7 @@ const SETTINGS_ACTS = {
   'demo-country': async () => {
     const cur = (S.settings && S.settings.demoCountry) || 'CA', code = await pickDemoCountry(cur);
     if (!code || code === cur) return;
-    const start = await pickDemoStart(code, S.settings.demoEmpty ? 'empty' : 'sample'); if (!start) return;
+    const start = await pickDemoStart(code, S.settings.demoEmpty ? 'empty' : S.settings.demoSimple ? 'simple' : 'sample'); if (!start) return;
     Demo.reset(); await enterDemo(code, start); toast(start === 'empty' ? `Now trying an empty Sika for ${demoCountry(code).name}` : `Now showing sample data for ${demoCountry(code).name}`);
   },
   'demo-switch': async el => {
@@ -7137,7 +7140,7 @@ async function enterDemo(code, start = 'sample') {
   S.mode = 'demo'; Backend = Demo; S.user = { id: 'demo', email: 'demo' };
   DemoStats.log('visit'); DemoStats.log('start', `${start}:${code || 'CA'}`);
   let recs = await Demo.load();
-  if (!recs || !recs.length) { recs = start === 'empty' ? emptyDemo(code || 'CA') : buildDemo(code || 'CA'); await Demo.put(recs); }
+  if (!recs || !recs.length) { recs = start === 'empty' ? emptyDemo(code || 'CA') : buildDemo(code || 'CA', start === 'simple' ? 'simple' : undefined); await Demo.put(recs); }
   applyRecords(recs);
   S.isAdmin = false;  // the demo is for trying Sika as a member: no Admin tab
   await enterApp();
@@ -7155,7 +7158,41 @@ async function enterApp() {
   refreshRates().then(ch => { if (ch && S.mode) renderView(); }).catch(() => {});
   if (!window._ratesTimer) window._ratesTimer = setInterval(() => { if (S.mode && S.settings) refreshRates().then(ch => { if (ch && S.mode && !$('.scrim')) renderView(); }).catch(() => {}); }, 3600e3);
 }
+// Simple start (Dec 29, 2026): three small steps, plain words, nothing technical. The full list of account types is one tap away.
+const SIMPLE_PLACES = () => { const gh = ['GHS', 'NGN', 'KES', 'UGX', 'TZS', 'RWF', 'XOF', 'XAF', 'ZMW'].includes(S.settings.base); return [['mobile', gh ? 'Mobile money (MoMo)' : 'Mobile wallet', gh ? 'MTN MoMo' : 'Mobile wallet', '📱'], ['bank', 'Bank account', 'Bank account', '🏦'], ['cash', 'Cash', 'Cash', '💵']]; };
+function simplePlaceForm(type) {
+  const [, label, name, icon] = SIMPLE_PLACES().find(x => x[0] === type) || ['', 'Account', 'Account', '💰'];
+  openModal(`${sheetHead(`${icon} ${label}`)}<div class="sheet-b"><label class="field"><span>Name</span><input id="sp-name" value="${esc(name)}" maxlength="60"></label>
+    <label class="field"><span>How much is in it today? (${esc(S.settings.base)})</span><input id="sp-amt" inputmode="decimal" placeholder="0.00"></label>
+    <p class="small muted">A rough figure is fine. You can change it any time.</p><p class="err" id="sp-err"></p></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save>Add</button></div>`, {
+    size: 'sm', onMount: (s, close) => { setTimeout(() => s.querySelector('#sp-amt').focus(), 50); s.querySelector('[data-save]').onclick = async () => {
+      const nm = s.querySelector('#sp-name').value.trim() || name, v = parseAmount(s.querySelector('#sp-amt').value) || 0;
+      await save('account', { id: uuid(), name: nm, type, currency: S.settings.base, opening: round2(v), openedOn: today(), institution: '', liquid: null, limit: '', note: '', archived: false, createdAt: Date.now() });
+      close(); renderView(); toast(`${nm} added`); }; } });
+}
+function welcomeSimple() {
+  const first = (S.settings.name || '').trim().replace(/\s+/g, ' '), p = position(), pay = S.recurring.find(r => r.simplePay);
+  const PRI = { bank: 0, mobile: 1, savings: 2, cash: 3 }, acctOpts = S.accounts.filter(a => !a.archived && a.type in PRI).sort((x, y) => PRI[x.type] - PRI[y.type]);   // pay usually lands in a bank or MoMo
+  after(() => { const f = $('#ss-freq'); if (f) { const sync = () => { $('#ss-when').hidden = f.value === 'varies'; }; f.onchange = sync; sync(); } });
+  return `<div class="page-h"><div><h1>Welcome${first ? ', ' + esc(first) : ''}. Let’s start simple.</h1><p class="muted" style="max-width:62ch">Three small steps. Skip anything you like. Sika works with small money too: it shows where it goes, so it lasts longer.</p></div></div>
+  <div class="dash">
+    <section class="panel s12"><h3>1. Where do you keep your money?</h3><p class="small muted" style="margin:4px 0 12px">Tap each one you use and type roughly what’s in it today.</p>
+      <div class="tiles">${SIMPLE_PLACES().map(([k, l, , i]) => `<button type="button" class="tile" data-act="ss-place" data-type="${k}"><span>${i}</span><b>${l}</b></button>`).join('')}</div>
+      ${S.accounts.length ? `<div class="rows" style="margin-top:14px">${p.rows.map(r => accRow(r.a, r)).join('')}</div><p class="small muted" style="margin-top:8px">All together: <b>${money(p.net)}</b></p>` : ''}
+      <details style="margin-top:12px"><summary class="link small">Something else, like savings, a card or a loan</summary><div class="tiles" style="margin-top:10px">${[['savings', 'Savings'], ['credit_card', 'Credit card'], ['loan', 'Loan'], ['investment', 'Investments']].map(([k, l]) => `<button type="button" class="tile" data-act="ob-add" data-type="${k}"><span>${ACCT[k].icon}</span><b>${l}</b></button>`).join('')}</div></details></section>
+    <section class="panel s12"><h3>2. What comes in?</h3>${pay ? `<p class="small" style="margin-top:8px">✅ ${money(pay.amount)} ${({ monthly: 'every month', biweekly: 'every two weeks', weekly: 'every week', semimonthly: 'twice a month' })[pay.freq] || ''} into ${esc((ACC.get(pay.accountId) || {}).name || 'your account')}. Sika will remind you when it’s due. <button type="button" class="link" data-act="ss-pay-clear">Change</button></p>` : `<p class="small muted" style="margin:4px 0 12px">Your pay or main income, so Sika can show what’s left until the next one. Skip it if it varies a lot.</p>
+      <div class="grid2"><label class="field"><span>About how much? (${esc(S.settings.base)})</span><input id="ss-amt" inputmode="decimal" placeholder="1,800"></label><label class="field"><span>How often?</span><select id="ss-freq"><option value="monthly">Every month</option><option value="biweekly">Every two weeks</option><option value="weekly">Every week</option><option value="varies">It varies</option></select></label></div>
+      <div class="grid2" id="ss-when"><label class="field"><span>Next payday</span><input type="date" id="ss-next" value="${(() => { const t = today(), d25 = t.slice(0, 8) + '25'; return d25 >= t ? d25 : addMonths(t.slice(0, 8) + '25', 1); })()}"></label><label class="field"><span>Paid into</span><select id="ss-acc">${acctOpts.length ? acctOpts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('') : '<option value="">Add a place in step 1 first</option>'}</select></label></div>
+      <button class="btn sm" data-act="ss-pay" ${acctOpts.length ? '' : 'disabled'}>Save</button>`}</section>
+    <section class="panel s12"><h3>3. Start your first week</h3><p class="small muted" style="margin:4px 0 12px">Pick one. Either way takes a minute.</p>
+      <div class="hstack" style="gap:10px;flex-wrap:wrap"><a class="btn ghost" href="#import">${ic('upload', 18)}${['GHS', 'NGN', 'KES', 'UGX', 'TZS', 'RWF', 'XOF', 'XAF', 'ZMW'].includes(S.settings.base) ? 'Bring in my MoMo or bank statement' : 'Bring in my bank or card statement'}</a><button class="btn ghost" data-act="add">${ic('plus', 18)}Type what I spent today</button></div>
+      <div class="hstack" style="margin-top:18px;justify-content:flex-end"><button class="btn" data-act="ob-done" ${S.accounts.length ? '' : 'disabled'}>Go to my Home</button></div>
+      ${S.accounts.length ? '' : '<p class="tiny faint" style="text-align:right;margin-top:6px">Add at least one place in step 1 to continue.</p>'}</section>
+  </div>`;
+}
 VIEWS.welcome = () => {
+  if (S.settings.simple) return welcomeSimple();
   const first = (S.settings.name || '').trim().replace(/\s+/g, ' ');   // the whole name as typed
   const tiles = [['bank', 'Bank account'], ['savings', 'Savings'], ['cash', 'Cash wallet'], ['mobile', 'Mobile money'], ['credit_card', 'Credit card'], ['loan', 'Loan'], ['mortgage', 'Mortgage'], ['investment', 'Investments'], ['property', 'Property or land'], ['vehicle', 'Vehicle'], ['receivable', 'Money owed to me'], ['payable', 'Money I owe'], ['trust', 'Money I hold for others'], ['other_asset', 'Something else I own']];
   const p = position();
@@ -7209,7 +7246,17 @@ const DEMO_COUNTRIES = [
     review: [[1, 'card', 64.2, 'Amzn Mktp', 'AMZN MKTP CA*2K4L19 WWW.AMAZON.CA', 'shopping', 'amzn'], [2, 'card', 23.75, 'Kofi Cafe', 'SQ *KOFI CAFE WATERLOO ON'], [3, 'chq', 120, 'E Transfer Kwame', 'INTERAC E-TRANSFER TO KWAME A', 'transfer', 'e transfer']],
     rec: [['Rent', 'chq', 1650, 'housing', 1], ['Rogers', 'card', 75.14, 'phone', 8], ['Netflix', 'card', 18.99, 'subscriptions', 12], ['Hydro bill', 'chq', 110, 'utilities', 18, { auto: false }]],
     budgets: [['groceries', 650], ['dining', 220], ['transport', 260], ['shopping', 150], ['subscriptions', 45], ['family', 650]], rule: ['remitly', 'family'],
-      carLoan: { car: ['Toyota RAV4', 'Uber car'], openValue: 26000, drop: [320, 390], loan: ['Car loan', 'RBC'], principal: 34500, payment: 690, rate: 8.49, monthsAgo: 17, payFrom: 'chq', fares: [70, 140], fuel: [35, 65], farePayees: ['Uber'], fuelPayees: ['Petro-Canada', 'Esso', 'Shell'], biz: 'Uber driving' } },
+      carLoan: { car: ['Toyota RAV4', 'Uber car'], openValue: 26000, drop: [320, 390], loan: ['Car loan', 'RBC'], principal: 34500, payment: 690, rate: 8.49, monthsAgo: 17, payFrom: 'chq', fares: [70, 140], fuel: [35, 65], farePayees: ['Uber'], fuelPayees: ['Petro-Canada', 'Esso', 'Shell'], biz: 'Uber driving' },
+      // Efua's everyday budget in Canada: a newcomer support worker on about CA$2,600 a month, renting a room
+      simple: { person: 'Efua', accounts: { chq: ['Everyday Chequing', 'bank', 380, 'TD'], cash: ['Cash', 'cash', 40, ''] },
+        salary: { amt: 1050, freq: 'biweekly', payee: 'Payroll deposit' },
+        m: [[1, 'chq', 900, 'housing', 'Rent (room)'], [3, 'chq', 128, 'transit', 'GRT monthly pass'], [8, 'chq', 45, 'phone', 'Freedom Mobile'], [15, 'chq', 150, 'family', 'Remitly – Mum'],
+          [20, 'chq', 4.95, 'fees', 'Monthly account fee'], [10, 'chq', 60, null, 'Cash withdrawal', { to: 'cash' }]],
+        d: [[6, 1, 'chq', [65, 105], 'groceries', ['No Frills', 'FreshCo', 'Walmart']], [null, 0.25, 'chq', [4, 16], 'dining', ['Tim Hortons', 'McDonald’s', 'Subway']], [0, 1, 'cash', [10, 15], 'giving', ['Church offering']],
+          [null, 0.05, 'chq', [15, 45], 'shopping', ['Dollarama', 'Walmart']]],
+        review: [[1, 'chq', 12.4, 'Tim Hortons', 'TIM HORTONS #2417 WATERLOO ON']], rec: [['Rent (room)', 'chq', 900, 'housing', 1], ['Remitly – Mum', 'chq', 150, 'family', 15]],
+        budgets: [['groceries', 400], ['dining', 60], ['family', 150]], rule: ['remitly', 'family'], carLoan: null, reval: null,
+        goals: [['Emergency fund', '🛟', 1000, 10, 0, 'weekly']] } },
 
   { code: 'US', flag: '🇺🇸', name: 'United States', cur: 'USD', person: 'Jasmine', order: 'MDY',
     accounts: { chq: ['Chase Total Checking', 'bank', 2300, 'Chase'], sav: ['High-Yield Savings', 'savings', 5400, 'Ally Bank'], cash: ['Cash wallet', 'cash', 120, ''],
@@ -7294,7 +7341,19 @@ const DEMO_COUNTRIES = [
     rec: [['Salary loan repayment', 'chq', 950, null, 2, { to: 'loan' }], ['DStv Compact', 'chq', 365, 'subscriptions', 10], ['Church tithe', 'chq', 850, 'giving', 14], ['Mum – upkeep', 'wallet', 800, 'family', 12], ['ECG prepaid', 'wallet', 320, 'utilities', 7, { auto: false }]],
     budgets: [['groceries', 2400], ['dining', 600], ['transport', 1600], ['family', 1000], ['phone', 300], ['utilities', 500]], rule: ['ecg', 'utilities'],
     // A financed car Ama drives for Bolt and Uber (How-To 16): loan started 17 months ago, paid monthly from MoMo, fares coming in most days
-    carLoan: { car: ['Toyota Corolla', 'Bolt and Uber car'], openValue: 132000, drop: [2200, 2600], loan: ['Car loan', 'Stanbic Bank'], principal: 170000, payment: 5732, rate: 26, monthsAgo: 17, payFrom: 'wallet', fares: [300, 520], fuel: [150, 260] } },
+    carLoan: { car: ['Toyota Corolla', 'Bolt and Uber car'], openValue: 132000, drop: [2200, 2600], loan: ['Car loan', 'Stanbic Bank'], principal: 170000, payment: 5732, rate: 26, monthsAgo: 17, payFrom: 'wallet', fares: [300, 520], fuel: [150, 260] },
+    // Efua's everyday budget (Dec 29, 2026): a teacher on GHS 1,800 a month with MoMo and cash, so Sika is seen as being for everyone
+    simple: { person: 'Efua', accounts: { chq: ['Salary account', 'bank', 320, 'GCB Bank'], wallet: ['MTN MoMo', 'mobile', 140, 'MTN Ghana'], cash: ['Cash', 'cash', 60, ''] },
+      salary: { amt: 1800, freq: 'monthly', day: 25, payee: 'GES salary' },
+      m: [[26, 'chq', 1030, null, 'Transfer to MoMo', { to: 'wallet' }], [26, 'chq', 760, null, 'Cash withdrawal', { to: 'cash' }], [27, 'wallet', [90, 120], 'utilities', 'ECG prepaid'],
+        [28, 'wallet', 150, 'family', 'Mum – upkeep'], [2, 'wallet', 50, 'phone', 'MTN data bundle'], [1, 'wallet', 250, 'housing', 'Rent (room)']],
+      d: [[null, 0.9, 'cash', [10, 20], 'transit', ['Trotro fare', 'Trotro fare', 'Taxi']], [null, 0.5, 'cash', [8, 20], 'groceries', ['Waakye', 'Kenkey', 'Market', 'Kiosk']],
+        [6, 1, 'wallet', [50, 80], 'groceries', ['Market', 'Melcom']], [0, 1, 'cash', [10, 20], 'giving', ['Church offering']], [null, 0.45, 'wallet', [5, 15], 'phone', ['MTN airtime']],
+        [null, 0.9, 'wallet', [1, 3], 'fees', ['MoMo fee', 'E-levy']]],
+      review: [[1, 'wallet', 35, 'Auntie Muni Waakye', 'MOMO PAY AUNTIE MUNI WAAKYE']], rec: [['Mum – upkeep', 'wallet', 150, 'family', 28], ['Rent (room)', 'wallet', 250, 'housing', 1]],
+      budgets: [['groceries', 550], ['transit', 450], ['phone', 200], ['family', 150]], rule: ['ecg', 'utilities'], carLoan: null, reval: null,
+      goals: [['School fees for Kofi', '🎓', 1500, 8, 0, 'weekly']] },
+  },
 
   { code: 'NG', flag: '🇳🇬', name: 'Nigeria', cur: 'NGN', person: 'Chidi', order: 'DMY',
     accounts: { chq: ['Current Account', 'bank', 1100000, 'GTBank'], sav: ['Savings', 'savings', 650000, 'PiggyVest'], cash: ['Cash', 'cash', 60000, ''], wallet: ['OPay wallet', 'mobile', 60000, 'OPay'],
@@ -7401,6 +7460,7 @@ function pickDemoStart(code, current) {
     const m = openModal(`${sheetHead('How would you like to try Sika?')}<div class="sheet-b">
       <div class="cty-g" style="grid-template-columns:1fr">
         <button type="button" class="cty start${current !== 'empty' ? ' on' : ''}" data-start="sample"><span class="cty-f" aria-hidden="true">📊</span><span class="cty-n">Explore with sample data</span><span class="cty-c">A filled-in Sika for ${esc(c.name)} with accounts, a few months of spending and budgets. See everything working straight away.</span></button>
+        ${c.simple ? `<button type="button" class="cty start${current === 'simple' ? ' on' : ''}" data-start="simple"><span class="cty-f" aria-hidden="true">🌱</span><span class="cty-n">Explore an everyday budget</span><span class="cty-c">${esc(c.simple.person)}’s Sika: ${c.code === 'GH' ? 'a teacher on GHS 1,800 a month with MoMo and cash' : 'a support worker renting a room, sending money home'}. See where small money goes, and plan ahead.</span></button>` : ''}
         <button type="button" class="cty start${current === 'empty' ? ' on' : ''}" data-start="empty"><span class="cty-f" aria-hidden="true">✏️</span><span class="cty-n">Start with an empty Sika</span><span class="cty-c">Uses ${esc(c.cur)} and Sika’s categories, but no accounts or entries, so you can add your own and see how it works.</span></button>
       </div>
       <p class="small faint" style="margin-top:12px">You can switch between the two at any time from the demo banner. Everything you add stays on this device.</p></div>`, {
@@ -7415,13 +7475,13 @@ function emptyDemo(code) {
 // Open the demo for a country, keeping the visitor’s own changes if they return to the same country and choice
 async function openDemoFor(code, start) {
   const d = Demo.read(), had = d && d.records && d.records.find(r => r.kind === 'settings');
-  const was = had ? (had.data.demoCountry || 'CA') : null, wasStart = had ? (had.data.demoEmpty ? 'empty' : 'sample') : null;
+  const was = had ? (had.data.demoCountry || 'CA') : null, wasStart = had ? (had.data.demoEmpty ? 'empty' : had.data.demoSimple ? 'simple' : 'sample') : null;
   if (!start) { start = await pickDemoStart(code, was === code ? wasStart : null); if (!start) return; }
   if (was && (was !== code || wasStart !== start)) Demo.reset();
   await enterDemo(code, start);
 }
-function buildDemo(code = 'CA') {
-  const P = demoCountry(code);
+function buildDemo(code = 'CA', variant) {
+  const base = demoCountry(code), P = variant === 'simple' && base.simple ? { ...base, ...base.simple, code: base.code } : base;
   let seed = 20261204 + P.code.charCodeAt(0) * 31 + P.code.charCodeAt(1);
   const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const pick = arr => arr[Math.floor(rnd() * arr.length)];
@@ -7495,10 +7555,10 @@ function buildDemo(code = 'CA') {
   for (const [name, a, amount, key, dd, o = {}] of P.rec) if (A[a] && (!o.to || A[o.to])) recurring.push(rec(name, o.to ? 'transfer' : 'expense', A[a], amount, key, 'monthly', nextDay(dd), { ...(o.to ? { toAccountId: A[o.to].id } : {}), ...(o.auto === false ? { auto: false } : {}) }));
   const budgets = P.budgets.map(([k, a]) => ({ id: uuid(), categoryId: ck(k), amount: a }));
   const rules = [{ id: uuid(), text: P.rule[0], match: 'contains', dir: 'out', categoryId: ck(P.rule[1]), transferTo: null, createdAt: Date.now() }];
-  const settings = { id: uuid(), name: P.person, base: P.cur, dateOrder: P.order, theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, demoCountry: P.code, createdAt: Date.now() };
+  const settings = { id: uuid(), name: P.person, base: P.cur, dateOrder: P.order, theme: 'auto', autoLock: 15, privacyDefault: false, onboarded: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, demoCountry: P.code, demoSimple: variant === 'simple' && !!base.simple, simple: variant === 'simple' && !!base.simple, createdAt: Date.now() };
   // Sample goals, so the Goals page has something to show (Ghana and Canada)
-  { const DG = { GH: [['Rent for next year', '🏠', 12000, 9, 3000], ['Emergency fund', '🛟', 6000, 12, 1800]], CA: [['Emergency fund', '🛟', 6000, 12, 2500], ['Trip to Ghana', '✈️', 3500, 8, 900]] }[P.code];
-    if (DG) { const m0 = monthStart(t), first = addMonths(m0, 1); settings.goals = DG.map(([name, icon, target, months, saved0]) => ({ id: uuid(), name, icon, target, currency: P.cur, due: addMonths(m0, months), saved0, accountId: '', freq: 'monthly', first, rate: 0, projectId: '', adds: [], plan: Math.ceil((target - saved0) / months), planFrom: t, planSaved: saved0 })); } }
+  { const DG = P.goals || { GH: [['Rent for next year', '🏠', 12000, 9, 3000], ['Emergency fund', '🛟', 6000, 12, 1800]], CA: [['Emergency fund', '🛟', 6000, 12, 2500], ['Trip to Ghana', '✈️', 3500, 8, 900]] }[P.code];
+    if (DG) { const m0 = monthStart(t), first = addMonths(m0, 1); settings.goals = DG.map(([name, icon, target, months, saved0, freq = 'monthly']) => { const n = freq === 'weekly' ? Math.round(months * 52 / 12) : months; return { id: uuid(), name, icon, target, currency: P.cur, due: addMonths(m0, months), saved0, accountId: '', freq, first: freq === 'weekly' ? addDays(t, 7 - (dOf(t).getDay() + 2) % 7 || 7) : first, rate: 0, projectId: '', adds: [], plan: Math.ceil((target - saved0) / n), planFrom: t, planSaved: saved0 }; }); } }
   if (P.carLoan && A.carloan) settings.businesses = [...(settings.businesses || []), { id: uuid(), name: P.carLoan.biz || 'Bolt and Uber driving', icon: '🚖', kind: 'driving', incomeCats: [ck('rideshare_in')], costCats: [{ id: ck('transport'), share: 70, cos: false, steps: [{ from: null, share: 70 }] }], costAccounts: [{ id: A.carloan.id, mode: 'interest', share: 100, steps: [{ from: null, share: 100 }] }] }];
   const R2 = (kind, list) => list.map(o => ({ id: o.id, kind, data: o }));
   return [...R2('settings', [settings]), ...R2('account', accounts), ...R2('category', cats), ...R2('txn', txns), ...R2('recurring', recurring), ...R2('budget', budgets), ...R2('rule', rules)];
@@ -7606,6 +7666,16 @@ const ACT = {
   'run-rules': async () => { const n = await reclassifyReview(); toast(n ? `${plural(n, 'transaction')} sorted by your rules` : 'Nothing waiting matched your rules'); renderView(); },
   'rep-csv': () => { const r = window._repCSV; if (r) downloadFile(r.name, '\uFEFF' + toCSV(r.rows)); },
   'ob-add': el => accountForm(null, { type: el.dataset.type }),
+  'ss-place': el => simplePlaceForm(el.dataset.type),
+  'ss-pay': async () => {
+    const v = parseAmount($('#ss-amt').value), f = $('#ss-freq').value;
+    if (f === 'varies') { toast('No problem. Record your income as it comes in.'); return; }
+    if (!(v > 0)) { toast('Type roughly how much comes in, or skip this step.', 'warn'); return; }
+    const next = $('#ss-next').value || today(), acc = $('#ss-acc').value, sal = S.categories.find(c => c.key === 'salary');
+    await save('recurring', { id: uuid(), name: 'Pay', type: 'income', accountId: acc, toAccountId: null, categoryId: sal ? sal.id : null, amount: round2(v), toAmount: null, freq: f, next, day: Number(next.slice(8)), until: '', auto: false, active: true, simplePay: true });
+    renderView(); toast('Saved. Sika will remind you on payday.');
+  },
+  'ss-pay-clear': async () => { const r = S.recurring.find(x => x.simplePay); if (r) await drop('recurring', [r.id]); renderView(); },
   'add-biz': () => bizForm(),
   'loan-details': el => loanForm(ACC.get(el.dataset.id)),
   'edit-biz': el => bizForm(businesses().find(b => b.id === el.dataset.id)),
