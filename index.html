@@ -648,7 +648,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -854,7 +854,7 @@ const money = (n, cur = base(), o = {}) => `<span class="amt${o.cls ? ' ' + o.cl
 /* Parse an amount typed by a person or found in a file: "1,234.50", "(12.00)", "12.00-", "€1.234,56", "CA$ -9" */
 function parseAmount(v) {
   if (typeof v === 'number') return isFinite(v) ? v : NaN;
-  let s = String(v ?? '').trim();
+  let s = String(v ?? '').trim().replace(/[\u2212\u2012\u2013\u2014]/g, '-');   // −2.50 (typographic minus) is −2.50
   if (!s) return NaN;
   let neg = false;
   if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
@@ -3945,7 +3945,7 @@ function accountForm(a, preset = {}) {
   openModal(`${sheetHead(isNew ? 'Add account' : 'Edit account')}<div class="sheet-b">
     <label class="field"><span>Name</span><input id="af-name" value="${esc(a.name)}" placeholder="For example: TD Chequing, MTN MoMo, Visa"></label>
     <div class="grid2"><label class="field"><span>Type</span><select id="af-type">${typeOpts}</select></label><label class="field"><span>Currency</span><select id="af-cur">${curOptions(a.currency)}</select></label></div>
-    <div class="grid2"><label class="field"><span id="af-open-l">Balance</span><input id="af-open" inputmode="decimal" value="${esc(a.opening)}" placeholder="0.00"></label><label class="field"><span>On this date</span><input type="date" id="af-date" value="${a.openedOn || ''}"></label></div>
+    <div class="grid2"><label class="field"><span id="af-open-l">Balance</span><input id="af-open" inputmode="decimal" value="${esc(a.opening !== '' && a.opening != null && Number(a.opening) < 0 && acctMeta(a.type || preset.type || 'bank').group === 'asset' ? Math.abs(a.opening) : a.opening)}" placeholder="0.00"><label class="check small" id="af-neg-w" style="margin-top:6px"><input type="checkbox" id="af-neg" ${Number(a.opening) < 0 && acctMeta(a.type || preset.type || 'bank').group === 'asset' ? 'checked' : ''}><span>Below zero (overdrawn)</span></label></label><label class="field"><span>On this date</span><input type="date" id="af-date" value="${a.openedOn || ''}"></label></div>
     <small class="faint" id="af-hint"></small>
     <div class="grid2"><label class="field"><span>Bank or provider (optional)</span><input id="af-inst" value="${esc(a.institution || '')}"></label><label class="field" id="af-limit-w"><span>Credit limit (optional)</span><input id="af-limit" inputmode="decimal" value="${esc(a.limit || '')}"></label></div>
     <label class="check" id="af-liq-w"><input type="checkbox" id="af-liq"> <span>Count this in my available cash</span></label>
@@ -3964,11 +3964,14 @@ function accountForm(a, preset = {}) {
       q('af-liq').checked = isLiquid(a);
       q('af-type').addEventListener('change', () => { q('af-liq').checked = !!acctMeta(q('af-type').value).liquid; refresh(); });
       refresh();
+      // phone number pads have no minus key: a clear "Below zero (overdrawn)" box for bank-type accounts (Dec 30, 2026)
+      const negSync = () => { const t = q('af-type').value; q('af-neg-w').hidden = acctMeta(t).group !== 'asset' || ['investment', 'property', 'vehicle', 'other_asset'].includes(t); }; q('af-type').addEventListener('change', negSync); negSync();
+      q('af-open').addEventListener('input', () => { if (/^\s*[-\u2212(]/.test(q('af-open').value)) q('af-neg').checked = true; });
       const doSave = async again => {
         const name = q('af-name').value.trim(); if (!name) { q('af-err').textContent = 'Give the account a name.'; return; }
         const op = q('af-open').value.trim() === '' ? 0 : parseAmount(q('af-open').value); if (isNaN(op)) { q('af-err').textContent = 'Enter the balance as a number.'; return; }
         const tp = q('af-type').value;
-        const out = { ...a, name, type: tp, currency: q('af-cur').value, opening: round2(Math.abs(op) * (acctMeta(tp).group === 'asset' && op < 0 ? -1 : 1)), openedOn: q('af-date').value || null, institution: q('af-inst').value.trim(), limit: tp === 'credit_card' ? (parseAmount(q('af-limit').value) || '') : '', liquid: acctMeta(tp).group === 'asset' ? q('af-liq').checked : false, note: q('af-note').value.trim() };
+        const out = { ...a, name, type: tp, currency: q('af-cur').value, opening: round2(Math.abs(op) * (acctMeta(tp).group === 'asset' && (op < 0 || (q('af-neg').checked && !q('af-neg-w').hidden)) ? -1 : 1)), openedOn: q('af-date').value || null, institution: q('af-inst').value.trim(), limit: tp === 'credit_card' ? (parseAmount(q('af-limit').value) || '') : '', liquid: acctMeta(tp).group === 'asset' ? q('af-liq').checked : false, note: q('af-note').value.trim() };
         if (!again) close(); await save('account', out); toast(isNew ? `“${out.name}” added` : 'Changes saved');
         if (again) { a = { ...a, id: uuid(), createdAt: Date.now() }; renderView(); const cur = q('af-cur').value; ['af-name', 'af-open', 'af-inst', 'af-limit', 'af-note'].forEach(id => { if (q(id)) q(id).value = ''; }); q('af-date').value = today(); q('af-date').dispatchEvent(new Event('change', { bubbles: true })); q('af-cur').value = cur; q('af-err').textContent = ''; if (!S.settings.onboarded) await save('settings', { ...S.settings, onboarded: true }); q('af-name').focus(); return; }
         if (isNew && !S.settings.onboarded) { await save('settings', { ...S.settings, onboarded: true }); }
@@ -3989,7 +3992,7 @@ function updateBalance(a) {
   const shown = owedOrHave(a, balanceOf(a));
   openModal(`${sheetHead(isVal ? 'Update value' : 'Update balance')}<div class="sheet-b">
     <p class="muted">Sika shows ${money(shown, a.currency)} for ${esc(a.name)}. ${isLiab(a) ? 'How much do you owe on it now?' : isVal ? 'What is it worth now?' : 'What does your bank or wallet show now?'}</p>
-    <label class="amount-in"><b>${a.currency}</b><input id="ub-amt" inputmode="decimal" placeholder="0.00" autofocus></label>
+    <label class="amount-in"><b>${a.currency}</b><input id="ub-amt" inputmode="decimal" placeholder="0.00" autofocus></label>${!isLiab(a) && !isVal ? '<label class="check small" style="margin:-4px 0 8px"><input type="checkbox" id="ub-neg"><span>Below zero (overdrawn)</span></label>' : ''}
     <label class="field"><span>As of</span><input type="date" id="ub-date" value="${today()}"></label>
     <p class="small faint">Sika records the difference as a ${isVal ? 'revaluation' : 'balance update'}. It changes your net worth but not your income or spending.</p>
     <p class="err" id="ub-err"></p></div><div class="sheet-f"><button class="btn" data-save>Save ${isVal ? 'value' : 'balance'}</button></div>`, {
@@ -3997,7 +4000,7 @@ function updateBalance(a) {
       s.querySelector('[data-save]').onclick = async () => {
         const v = parseAmount(s.querySelector('#ub-amt').value); if (isNaN(v)) { s.querySelector('#ub-err').textContent = 'Enter an amount.'; return; }
         const date = s.querySelector('#ub-date').value || today();
-        const target = isLiab(a) ? -Math.abs(v) : v;
+        const ng = s.querySelector('#ub-neg'), target = isLiab(a) ? -Math.abs(v) : (ng && ng.checked ? -Math.abs(v) : v);
         const diff = round2(target - (valuesAt(date).get(a.id) || 0));
         close();
         if (Math.abs(diff) < 0.005) { toast('Already up to date'); return; }
@@ -7163,11 +7166,11 @@ const SIMPLE_PLACES = () => { const gh = ['GHS', 'NGN', 'KES', 'UGX', 'TZS', 'RW
 function simplePlaceForm(type) {
   const [, label, name, icon] = SIMPLE_PLACES().find(x => x[0] === type) || ['', 'Account', 'Account', '💰'];
   openModal(`${sheetHead(`${icon} ${label}`)}<div class="sheet-b"><label class="field"><span>Name</span><input id="sp-name" value="${esc(name)}" maxlength="60"></label>
-    <label class="field"><span>How much is in it today? (${esc(S.settings.base)})</span><input id="sp-amt" inputmode="decimal" placeholder="0.00"></label>
+    <label class="field"><span>How much is in it today? (${esc(S.settings.base)})</span><input id="sp-amt" inputmode="decimal" placeholder="0.00">${type !== 'cash' ? '<label class="check small" style="margin-top:6px"><input type="checkbox" id="sp-neg"><span>Below zero (overdrawn)</span></label>' : ''}</label>
     <p class="small muted">A rough figure is fine. You can change it any time.</p><p class="err" id="sp-err"></p></div>
     <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save>Add</button></div>`, {
     size: 'sm', onMount: (s, close) => { setTimeout(() => s.querySelector('#sp-amt').focus(), 50); s.querySelector('[data-save]').onclick = async () => {
-      const nm = s.querySelector('#sp-name').value.trim() || name, v = parseAmount(s.querySelector('#sp-amt').value) || 0;
+      const nm = s.querySelector('#sp-name').value.trim() || name, raw = parseAmount(s.querySelector('#sp-amt').value) || 0, neg = s.querySelector('#sp-neg'), v = neg && neg.checked ? -Math.abs(raw) : raw;
       await save('account', { id: uuid(), name: nm, type, currency: S.settings.base, opening: round2(v), openedOn: today(), institution: '', liquid: null, limit: '', note: '', archived: false, createdAt: Date.now() });
       close(); renderView(); toast(`${nm} added`); }; } });
 }
