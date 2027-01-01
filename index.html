@@ -633,6 +633,8 @@ body.printing a{text-decoration:none!important;color:inherit!important}
   .ledger.fp th:nth-child(3),.ledger.fp th:nth-child(4),.ledger.fp td:nth-child(3),.ledger.fp td:nth-child(4){display:none}
   .ledger.fp tr.acc td[data-sub]::after,.ledger.fp tr.tot td[data-sub]::after{content:attr(data-sub);display:block;font-size:11.5px;font-weight:500;color:var(--ink3);margin-top:2px;white-space:normal;max-width:170px;margin-left:auto}
 }
+.th-sort{all:unset;cursor:pointer;font-weight:650;white-space:nowrap}.th-sort:focus-visible{outline:2px solid var(--gold);border-radius:4px}.cat-glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px;margin-top:10px}.cat-side{min-width:0}.cat-side h4{margin:4px 0 6px}table.cat-tab{min-width:0;width:100%}.cat-tab td:first-child{white-space:normal;overflow-wrap:anywhere}.cat-tab td:first-child .cat-open{white-space:normal}@media (max-width:480px){.share{display:none}.cat-tab td,.cat-tab th{padding:7px 4px}}.cat-tab td,.cat-tab th{padding:7px 6px}.cat-tab .num{text-align:right;white-space:nowrap}.cat-open{all:unset;cursor:pointer}.cat-open:hover{text-decoration:underline}.share{display:inline-block;width:54px;height:6px;border-radius:4px;background:var(--line,#e6e8ef);margin-right:8px;vertical-align:middle;overflow:hidden}.share i{display:block;height:100%}.icon-btn{all:unset;cursor:pointer;padding:4px;border-radius:6px;color:var(--muted)}.icon-btn:hover{background:var(--hover,rgba(0,0,0,.05))}
+.imp-cat{display:flex;flex-direction:column;gap:8px}.catrow{border:1px solid var(--line,#e6e8ef);border-radius:12px;padding:10px 12px}.cr-name{font-weight:600;margin-bottom:8px}.cr-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imp-cat .pick{display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px;line-height:1.35;border:1px solid var(--line,#e6e8ef);border-radius:10px;padding:8px 10px}.imp-cat .pick.on{border-color:var(--gold,#D6AB52);background:rgba(214,171,82,.08)}.imp-cat .pick.off{opacity:.6;cursor:default}.imp-cat .pick input[type=checkbox]{width:18px;height:18px;min-width:18px;padding:0;margin:2px 0 0;flex:none;accent-color:var(--gold,#D6AB52)}.imp-cat .pick span{min-width:0;overflow-wrap:break-word}.cr-picks>*{min-width:0}
 </style>
 </head>
 <body>
@@ -648,7 +650,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -1153,6 +1155,7 @@ async function save(kind, objs) {
     for (const o of list) { if (pos.has(o.id)) arr[pos.get(o.id)] = o; else { pos.set(o.id, arr.length); arr.push(o); } }
   }
   reindex();
+  if (kind === 'txn') { const back = [...new Set(list.flatMap(t => [t.categoryId, ...(Array.isArray(t.splits) ? t.splits.map(x => x.categoryId) : [])]).filter(Boolean))].map(id => CAT.get(id)).filter(c => c && c.archived); if (back.length) setTimeout(() => save('category', back.map(c => ({ ...c, archived: false }))), 0); }   // using a hidden line puts it back on your list
   setSaving(1);
   try { await Backend.put(list.map(o => ({ id: o.id, kind, data: o }))); return true; }
   catch (e) { console.error(e); toast('Couldn’t save to the cloud. Check your connection, then try again.', 'err', 6000); return false; }
@@ -1235,6 +1238,8 @@ const DEFAULT_CATS = [
   ['home', 'Home and maintenance', 'expense', '🔧', '#8D6E63'],
   ['other_out', 'Other expenses', 'expense', '📦', '#ADB5BD'],
 ];
+// A new member's everyday list (Jan 1, 2027): everything else stays on Sika's list, hidden, until they choose it
+const STARTER_CATS = new Set(['salary', 'side', 'gifts_in', 'refunds', 'other_in', 'housing', 'utilities', 'groceries', 'dining', 'transport', 'transit', 'phone', 'health', 'clothing', 'kids', 'education', 'family', 'giving', 'fees', 'other_out']);
 const makeDefaultCategories = () => DEFAULT_CATS.map(([key, name, kind, icon, color]) => ({ id: uuid(), key, name, kind, icon, color, archived: false }));
 /* ---------- Sika's list of lines ----------
    New members start with the common lines above. Everything below is offered wherever a line is chosen
@@ -1266,8 +1271,12 @@ const CAT_LIBRARY = [
 ];
 const PERSONAL_KEYS = new Set(['business', ...DEFAULT_CATS.map(d => d[0]), ...CAT_LIBRARY.map(d => d[0])]);
 function libMissing(kind) {
-  const names = new Set(S.categories.map(c => normText(c.name))), keys = new Set(S.categories.map(c => c.key).filter(Boolean));
-  return CAT_LIBRARY.filter(d => d[2] === kind && !keys.has(d[0]) && !names.has(normText(d[1])));
+  // a hidden line counts as missing: choosing it from Sika's list brings it back (Jan 1, 2027)
+  const live = S.categories.filter(c => !c.archived), names = new Set(live.map(c => normText(c.name))), keys = new Set(live.map(c => c.key).filter(Boolean));
+  const lib = CAT_LIBRARY.filter(d => d[2] === kind && !keys.has(d[0]) && !names.has(normText(d[1]))), libKeys = new Set(CAT_LIBRARY.map(d => d[0]));
+  // hidden lines that aren't on Sika's list (your own, or ones Sika keeps elsewhere) can come back too
+  const back = S.categories.filter(c => c.archived && c.kind === kind && !(c.key && libKeys.has(c.key)) && !names.has(normText(c.name))).map(c => ['id:' + c.id, c.name, c.kind, c.icon, 'Hidden in your Sika']);
+  return [...lib, ...back];
 }
 // Extra choices for any category menu: Sika's lines the member doesn't have yet, and a way to make a new one
 function libOptions(kind) {
@@ -1275,7 +1284,8 @@ function libOptions(kind) {
   return groups.map(g => `<optgroup label="Add from Sika’s list: ${esc(g)}">${miss.filter(d => d[4] === g).map(d => `<option value="lib:${d[0]}">${d[3]} ${esc(d[1])}</option>`).join('')}</optgroup>`).join('') + `<optgroup label="Not in the list?"><option value="new:${kind}">＋ Add a new ${word} line…</option></optgroup>`;
 }
 async function addLibCat(key) {
-  const d = CAT_LIBRARY.find(x => x[0] === key); if (!d) return null;
+  const d = CAT_LIBRARY.find(x => x[0] === key); if (!d && !key.startsWith('id:')) return null;
+  const hid = key.startsWith('id:') ? CAT.get(key.slice(3)) : S.categories.find(x => x.key === key && x.archived); if (hid) { const back = { ...hid, archived: false }; await save('category', back); return back; }
   const c = { id: uuid(), key: d[0], name: d[1], kind: d[2], icon: d[3], color: PALETTE[S.categories.length % PALETTE.length], archived: false };
   await save('category', c); return c;
 }
@@ -1791,7 +1801,7 @@ function classify(desc, signed) {
       if (keys ? !keys.includes(key) : PRIORITY.includes(key)) continue;
       if (kd !== dir) continue;
       const w = words.find(x => kwMatch(text, x));
-      if (w) { const c = CATKEY.get(key); if (c && !c.archived) return { kind: 'cat', categoryId: c.id, payee, conf: 0.85, why: `Recognized “${w.replace('*', '')}”` }; }
+      if (w) { const c = CATKEY.get(key); if (c && !c.archived) return { kind: 'cat', categoryId: c.id, payee, conf: 0.85, why: `Recognized “${w.replace('*', '')}”` }; if (c && c.archived) return { kind: 'cat', categoryId: c.id, payee, conf: 0.55, why: `Sika suggests “${c.name}” from Sika’s list` }; }
     }
     return null;
   };
@@ -2361,6 +2371,15 @@ const CAT_SYNONYMS = [
   [/benefit|child benefit|gst|government/, 'benefits'], [/interest earned|dividend|interest income/, 'interest_in'], [/rental income|rent received/, 'rental_in'],
   [/gift received|gifts received/, 'gifts_in'], [/refund|cashback|cash back|reimburse/, 'refunds'],
 ];
+// Sika's suggested line for a category from another app: one of the member's lines, else a hidden line from Sika's list (Jan 1, 2027)
+function catSuggestion(name, dir) {
+  const m = matchCategory(name, dir); if (m) return CAT.get(m);
+  const k = normText(cleanCatName(name)).trim(), kind = dir === 'in' ? 'income' : 'expense';
+  const hid = S.categories.filter(c => c.archived && c.kind === kind);
+  const same = hid.find(c => normText(cleanCatName(c.name)).trim() === k); if (same) return same;
+  for (const [rx, key] of CAT_SYNONYMS) if (rx.test(k)) { const c = hid.find(x => x.key === key); if (c) return c; }
+  return null;
+}
 function matchCategory(name, dir) {
   const clean = cleanCatName(name), k = normText(clean);
   if (!k.trim()) return null;
@@ -2420,7 +2439,9 @@ function planImport(items, ctx) {
   const resolveCat = (name, dir) => {
     const clean = cleanCatName(name) || name, k = clean.toLowerCase() + '|' + dir, o = (over.cat || {})[name.toLowerCase()];
     if (o && o !== 'new' && CAT.has(o)) return o;
-    if (!o) { const m = matchCategory(name, dir); if (m) return m; }
+    // the member ticks, row by row: keep the file's own category, or use Sika's suggestion (the default when Sika has one)
+    if (o === 'keep') { const same = S.categories.find(c => !c.archived && c.kind === (dir === 'in' ? 'income' : 'expense') && normText(cleanCatName(c.name)) === normText(clean)); if (same) return same.id; }   // reuse only a line with the very same name
+    else if (!o) { const sg = catSuggestion(name, dir); if (sg) return sg.id; }
     if (!newCats.has(k)) newCats.set(k, { id: uuid(), key: null, name: clean, kind: dir === 'in' ? 'income' : 'expense', icon: firstEmoji(name) || (dir === 'in' ? '➕' : '🏷️'), color: PALETTE[newCats.size % PALETTE.length], archived: false });
     return newCats.get(k).id;
   };
@@ -2991,6 +3012,11 @@ function renderBanner() {
   const parts = [];
   if (AUDIT.on) parts.push(auditBanner());
   if (REP.on) parts.push(repBanner());
+  // One-time offer for members who joined before their list could be tidied (Jan 1, 2027): new members already start with a short list
+  if (S.mode === 'cloud' && !REP.on && !AUDIT.on && S.settings && !S.settings.tidyOffered && !S.categories.some(c => c.archived)) {
+    const u = catUsage(), spare = S.categories.filter(c => !u.get(c.id) && (() => { const r = catRefs(c.id); return !r.budgets.length && !r.rules.length && !r.recurring.length && !r.other; })()).length;
+    if (spare >= 5) parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('tag', 18)}<span class="small"><b>Shorten your category list?</b> You have ${plural(spare, 'category', 'categories')} you’ve never used. Sika can hide them so your menus show only what you use. Nothing is deleted, and you can add any back from Sika’s list.</span><span class="hstack" style="gap:6px;margin-left:auto"><button class="btn sm ghost" data-act="tidy-later">Not now</button><button class="btn sm" data-act="tidy-now">Tidy my categories</button></span></div>`);
+  }
   if (S.mode === 'demo') parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('bolt', 18)}<span class="small">${S.settings.demoEmpty ? 'You’re trying an empty Sika' : S.settings.demoSimple ? `You’re exploring ${esc(S.settings.name || 'Efua')}’s everyday budget` : 'You’re exploring with sample data'} for <b>${(c => c.flag + ' ' + esc(c.name))(demoCountry(S.settings.demoCountry || 'CA'))}</b> <button type="button" class="link" data-act="demo-country">Change country</button> · <button type="button" class="link" data-act="demo-switch" data-start="${S.settings.demoEmpty ? 'sample' : 'empty'}">${S.settings.demoEmpty ? 'Load sample data' : 'Start empty'}</button>. ${S.settings.demoEmpty ? 'Add an account and a few entries to see how it works.' : 'Try anything: add, import, edit.'} ${CONFIG.TEASER ? esc(CONFIG.TEASER) + ' Ask the person who shared this link for an invite.' : CLOUD ? 'Create an account to start your own private records.' : ''}</span></div>`);
   if (S.pub.announcement) parts.push(`<div class="notice" style="margin-bottom:10px">${ic('flag', 18)}<span class="small">${esc(S.pub.announcement)}</span></div>`);
   el.innerHTML = parts.join('');
@@ -3254,7 +3280,7 @@ function budgetRow(b, spent) {
 function upRow(r, d) {
   const A = ACC.get(r.accountId); const c = r.type === 'transfer' ? { icon: '⇄', color: '#868E96' } : catOf(r.categoryId);
   const amt = r.type === 'income' ? money(r.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-r.amount, A && A.currency);
-  return `<button class="row" data-act="edit-rec" data-id="${r.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(r.name)}</span><span class="row-s">${fmtDay(d)}${r.auto ? '' : ', reminder only'}</span></span><span class="row-a">${amt}</span></button>`;
+  return `<button class="row" data-act="edit-rec" data-id="${r.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(r.name)}</span><span class="row-s">${fmtDay(d)}${r.auto ? '' : ', not recorded automatically'}</span></span><span class="row-a">${amt}</span></button>`;
 }
 function spotRow(x) {
   const A = ACC.get(x.accountId), c = x.type === 'transfer' ? { icon: '⇄', color: '#868E96' } : catOf(x.categoryId), cur = A && A.currency;
@@ -3268,7 +3294,7 @@ function spotSheet(key) {
   openModal(`${sheetHead(x.name)}<div class="sheet-b">
     <p>This looks regular: ${esc(x.label.toLowerCase())}, ${x.exact ? '' : 'about '}${money(x.amount, cur)}${where}. Sika has seen it ${plural(x.count, 'time')}.</p>
     <div class="rows" style="margin:10px 0">${x.history.map(h => `<div class="row" style="cursor:default"><span class="row-m"><span class="row-t">${fmtDay(h.date)}</span></span><span class="row-a">${money(h.amount, cur)}</span></div>`).join('')}</div>
-    <p class="small muted">${x.next <= t ? 'The next one looks due now. If it has already happened, it may just not be recorded yet.' : `The next one looks due around <b>${fmtDay(x.next)}</b>.`} Set it up as recurring to get a reminder before it’s due. Reminders show only in Sika. Nothing is emailed.</p></div>
+    <p class="small muted">${x.next <= t ? 'The next one looks due now. If it has already happened, it may just not be recorded yet.' : `The next one looks due around <b>${fmtDay(x.next)}</b>.`} Set it up as recurring to see it under Coming up before it’s due. Reminders show only in Sika. Nothing is emailed.</p></div>
     <div class="sheet-f"><button class="btn quiet left" data-off>Not a regular payment</button><button class="btn" data-rec>Set up as recurring</button></div>`, {
     onMount: (s, close) => {
       s.querySelector('[data-off]').onclick = async () => { close(); await save('settings', { ...S.settings, spotOff: [...new Set([...(S.settings.spotOff || []), x.key])] }); toast('Sika won’t suggest this one again'); renderView(); };
@@ -3326,8 +3352,8 @@ function accRow(a, r) {
 const F = { q: '', dmode: '', d1: '', d2: '', acc: '', cat: '', type: '', limit: 150 };
 // Dates on the Transactions page: quick choices, one day, a range (as far back as your records go) or a single month
 const DATE_PRESETS = [['', 'All time'], ['this-month', 'This month'], ['last-month', 'Last month'], ['last30', 'Last 30 days'], ['this-year', 'This year'], ['last-year', 'Last year'], ['last12', 'Last 12 months'], ['day', 'A single day…'], ['range', 'A date range…']];
-function txDateRange() {
-  const t = today(), y = Number(t.slice(0, 4)), m0 = monthStart(t), m = F.dmode;
+function txDateRange(st = F) {
+  const t = today(), y = Number(t.slice(0, 4)), m0 = monthStart(t), m = st.dmode;
   if (!m) return null;
   if (m === 'this-month') return [m0, t];
   if (m === 'last-month') { const s = addMonths(m0, -1); return [s, addDays(m0, -1)]; }
@@ -3335,12 +3361,12 @@ function txDateRange() {
   if (m === 'this-year') return [`${y}-01-01`, t];
   if (m === 'last-year') return [`${y - 1}-01-01`, `${y - 1}-12-31`];
   if (m === 'last12') return [addMonths(m0, -11), t];
-  if (m === 'day') return F.d1 ? [F.d1, F.d1] : null;
-  if (m === 'range') { if (!F.d1 && !F.d2) return null; const a = F.d1 || '0000-01-01', b = F.d2 || '9999-12-31'; return a <= b ? [a, b] : [b, a]; }
+  if (m === 'day') return st.d1 ? [st.d1, st.d1] : null;
+  if (m === 'range') { if (!st.d1 && !st.d2) return null; const a = st.d1 || '0000-01-01', b = st.d2 || '9999-12-31'; return a <= b ? [a, b] : [b, a]; }
   if (m.startsWith('m:')) { const k = m.slice(2) + '-01'; return [k, addDays(addMonths(k, 1), -1)]; }
   return null;
 }
-const txDateLabel = () => { const r = txDateRange(); if (!r) return ''; const [a, b] = r; if (F.dmode.startsWith('m:')) return fmtMonthLong(F.dmode.slice(2)); if (a === b) return fmtDate(a); return `${a.startsWith('0000') ? 'up to' : fmtDate(a) + ' –'} ${b.startsWith('9999') ? 'today' : fmtDate(b)}`.replace('up to today', 'all dates'); };
+const txDateLabel = (st = F) => { const r = txDateRange(st); if (!r) return ''; const [a, b] = r; if (st.dmode.startsWith('m:')) return fmtMonthLong(st.dmode.slice(2)); if (a === b) return fmtDate(a); return `${a.startsWith('0000') ? 'up to' : fmtDate(a) + ' –'} ${b.startsWith('9999') ? 'today' : fmtDate(b)}`.replace('up to today', 'all dates'); };
 function filteredTxns(noSearch) {
   if (F.acc && !ACC.has(F.acc)) F.acc = '';  // the filtered account was deleted: show all accounts again
   if (F.cat && !CAT.has(F.cat)) F.cat = '';
@@ -4235,15 +4261,17 @@ function appMatchPanel(p) {
   const newCatIds = new Set(p.newCats.map(c => c.id));
   const catRows = p.cats.slice().sort((a, b) => b.n - a.n).map(c => {
     const kind = c.dir === 'income' ? 'income' : 'expense', isNew = newCatIds.has(c.id), nc = p.newCats.find(x => x.id === c.id);
-    const opts = S.categories.filter(x => !x.archived && x.kind === kind).map(x => `<option value="${x.id}" ${!isNew && x.id === c.id ? 'selected' : ''}>${x.icon || ''} ${esc(x.name)}</option>`).join('');
-    return `<tr><td>${esc(c.name)}<div class="tiny faint">${plural(c.n, 'row')} · ${kind === 'income' ? 'money in' : 'spending'}</div></td><td><select data-ovcat="${esc(c.name.toLowerCase())}"><option value="new" ${isNew ? 'selected' : ''}>New line: ${esc(nc ? (nc.icon + ' ' + nc.name) : cleanCatName(c.name))}</option>${opts}</select></td></tr>`;
+    if (TRANSFER_CAT.test((cleanCatName(c.name) || c.name).trim())) return `<div class="catrow"><div class="cr-name">${esc(c.name)} <span class="tiny faint">${plural(c.n, 'row')}</span></div><div class="small muted">Money moved between your accounts: filed as a transfer, not a category</div></div>`;
+    const sug = catSuggestion(c.name, c.dir === 'income' ? 'in' : 'out'), k = c.name.toLowerCase(), o = ov.cat[k];
+    const useSika = !!sug && o !== 'keep' && (!o || o === sug.id), keepName = cleanCatName(c.name) || c.name;
+    return `<div class="catrow" data-row="${esc(k)}"><div class="cr-name">${esc(c.name)} <span class="tiny faint">${plural(c.n, 'row')} · ${kind === 'income' ? 'money in' : 'spending'}</span></div><div class="cr-picks"><label class="pick${useSika ? '' : ' on'}"><input type="checkbox" data-catpick="keep" data-k="${esc(k)}" ${useSika ? '' : 'checked'}><span>Keep mine<br><b>${esc(keepName)}</b></span></label><label class="pick${useSika ? ' on' : ''}${sug ? '' : ' off'}"><input type="checkbox" data-catpick="sika" data-k="${esc(k)}" data-sug="${sug ? sug.id : ''}" ${useSika ? 'checked' : ''} ${sug ? '' : 'disabled'}><span>${sug ? `Use Sika’s<br><b>${sug.icon || ''} ${esc(sug.name)}</b>` : '<span class="faint">No close match in Sika’s list</span>'}</span></label></div></div>`;
   }).join('');
   return `<section class="panel imp-match">
     <div class="imp-tot"><span>Money in <b class="pos">${money(t.inc)}</b> <span class="faint">${t.nInc}</span></span><span>Spending <b>${money(t.exp)}</b> <span class="faint">${t.nExp}</span></span><span>Transfers <b>${money(t.xfer)}</b> <span class="faint">${t.nXfer}</span></span>${p.openings ? `<span>Starting balances <b>${p.openings}</b></span>` : ''}</div>
     ${inShare > 0.6 && nIE >= 20 ? `<div class="notice warn small">${ic('flag', 18)}<span><b>Most rows read as money in.</b> That’s unusual for personal records. If your spending is showing as income, flip it.</span><button class="btn sm" data-act="im-flip" style="margin-left:auto">Flip money in and out</button></div>` : `<p class="tiny faint" style="margin:6px 0 0">Do these totals look like your records? If spending shows as money in, <a href="#" data-act="im-flip">flip money in and out</a>.</p>`}
     <h4 style="margin:16px 0 4px">Accounts in this file</h4><p class="small muted" style="margin:0 0 8px">Match each one to an account you already have, or create it with the right type. For new accounts, add today’s balance and Sika works out where each one started.</p>
     <div class="tablewrap"><table class="mini imp-acc"><thead><tr><th>In your file</th><th>In Sika</th><th>Type</th><th>Balance today</th></tr></thead><tbody>${accRows}</tbody></table></div>
-    ${p.cats.length ? `<details ${p.cats.length <= 12 ? 'open' : ''} style="margin-top:14px"><summary><b>Categories in this file</b> <span class="faint small">${p.cats.length}, of which ${p.newCats.length} new</span></summary><p class="small muted" style="margin:8px 0">Sika matched these to your lines where it could. Change any match, or keep it as a new line.</p><div class="tablewrap"><table class="mini imp-cat"><thead><tr><th>In your file</th><th>In Sika</th></tr></thead><tbody>${catRows}</tbody></table></div></details>` : ''}
+    ${p.cats.length ? `<details ${p.cats.length <= 12 ? 'open' : ''} style="margin-top:14px"><summary><b>Categories in this file</b> <span class="faint small">${p.cats.length}, of which ${p.newCats.length} new</span></summary><p class="small muted" style="margin:8px 0 6px">For each category, tick <b>Keep mine</b> to keep your old app’s category as it is, or <b>Use Sika’s</b> to file it under Sika’s suggestion. When you import, your ticks become your categories across your Sika. You can still add, hide or delete categories afterwards.</p><p class="tiny" style="margin:0 0 8px"><a href="#" data-catall="keep">Keep all mine</a> · <a href="#" data-catall="sika">Use all of Sika’s suggestions</a></p><div class="imp-cat">${catRows}</div><p class="small" style="margin:8px 0 0">${(() => { const real = p.cats.filter(c => !TRANSFER_CAT.test((cleanCatName(c.name) || c.name).trim())), keep = real.filter(c => { const sg = catSuggestion(c.name, c.dir === 'income' ? 'in' : 'out'), o = ov.cat[c.name.toLowerCase()]; return !(sg && o !== 'keep' && (!o || o === sg.id)); }).length; return `Your choice: <b>${plural(keep, 'category', 'categories')}</b> kept as in your old app, <b>${real.length - keep}</b> filed under Sika’s.`; })()}</p></details>` : ''}
   </section>`;
 }
 function impStep() {
@@ -4327,12 +4355,19 @@ function replanImport() {
   IMP.plan = planImport(items, { accountId: IMP.accountId, source: IMP.source, currency: IMP.ctxCurrency, over: IMP.over });
   renderView();
 }
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-catall]'); if (!a || !a.closest('.imp-match')) return; e.preventDefault(); const ov = IMP.over = IMP.over || { acc: {}, cat: {} };
+  for (const c of (IMP.plan && IMP.plan.cats) || []) { const sg = catSuggestion(c.name, c.dir === 'income' ? 'in' : 'out'); ov.cat[c.name.toLowerCase()] = a.dataset.catall === 'keep' || !sg ? 'keep' : sg.id; } replanImport(); });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.closest || !el.closest('.imp-match')) return;
   const ov = IMP.over = IMP.over || { acc: {}, cat: {} };
   if (el.dataset.ovacc) { const k = el.dataset.ovacc; ov.acc[k] = { ...(ov.acc[k] || {}), to: el.value }; replanImport(); }
   else if (el.dataset.ovtype) { const k = el.dataset.ovtype; ov.acc[k] = { ...(ov.acc[k] || {}), to: 'new', type: el.value }; replanImport(); }
   else if (el.dataset.ovcat) { ov.cat[el.dataset.ovcat] = el.value; replanImport(); }
+  else if (el.dataset.catpick) {   // exactly one box per row: ticking one unticks the other
+    const k = el.dataset.k, sikaBox = el.closest('.catrow').querySelector('[data-catpick="sika"]'), sug = sikaBox && sikaBox.dataset.sug;
+    const wantSika = el.dataset.catpick === 'sika' ? el.checked : !el.checked;
+    ov.cat[k] = wantSika && sug ? sug : 'keep'; replanImport();
+  }
   else if (el.dataset.ovbal) { const k = el.dataset.ovbal; ov.acc[k] = { ...(ov.acc[k] || {}), bal: el.value }; }
 });
 function bindImport() {
@@ -5230,8 +5265,9 @@ const LEGAL = {
 <h4>9. Children</h4><p>Sika is not for anyone under 16. If we learn that a child's information has been collected, we will delete it.</p>
 <h4>10. Community</h4><p>If you join the Community, Sika stores your display name and the topics, replies, votes and reports you make. Other members see your display name and posts, never your email address. Admins can see reports and remove posts. Community posts are not encrypted like your records, so don't share financial details in them. You can delete your posts, and deleting your Sika account deletes them too.</p>
 <h4>11. Representatives</h4><p>If you invite a representative, Sika stores who they are, the role you chose and a copy of your records key locked so that only their device can open it. Sika cannot open that copy, your key or your records. Your representative can read your records and change them as far as their role allows, and changes they make show their name. If you act for someone, they see your email address and your name on changes you make. Either of you can end it at any time.</p>
-<h4>12. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
-<h4>13. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
+<h4>12. Reminder emails</h4><p>Reminder emails are off unless you switch them on in Settings. If you do, Sika keeps your choice and when the last email went, and emails you a monthly check-in, a reminder every two weeks, or both. They never include figures from your records. Every email has a link that stops them without signing in, and you can switch them off in Settings at any time.</p>
+<h4>13. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
+<h4>14. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
   help: { title: 'Accountant Help Terms', body: `
 <p>These terms apply each time you share records with an accountant through Sika. You accept them before sending a request, in addition to the Terms of Use.</p>
 <h4>What is shared</h4><ul><li>An encrypted copy of the records you choose: all of them, or part (the accounts and dates you pick).</li><li>Balances, transactions, categories and amounts are shown so the accountant can help.</li><li>Account, business and project names are partly hidden, like a card number. Your name and email are not shown; the accountant sees you as an anonymous member number.</li></ul>
@@ -5460,6 +5496,21 @@ function exitRep(quiet) {
 }
 const repBanner = () => `<div class="notice audit-bar" style="margin-bottom:10px">${ic('shield', 18)}<span class="small">You’re working in <b>${esc(REP.name)}</b>’s records as their representative · <b>${esc(REP_ROLES[REP.role][0])}</b>. Transactions you add or change show your name.</span><button class="btn sm" data-act="rep-exit" style="margin-left:auto">Back to my records</button></div>`;
 // Settings panel: people who act for you, and records you manage
+// Reminder emails (Jan 1, 2027): off unless the member switches them on; never any figures (reminders.sql, sika-notify cron)
+function remindersPanel() {
+  if (S.mode !== 'cloud' || REP.on || AUDIT.on) return '';
+  after(async () => {
+    const box = $('#rem-body'); if (!box) return;
+    let p = null; try { const { data, error } = await sb.from('email_prefs').select('monthly,biweekly').eq('user_id', S.user.id).maybeSingle(); if (error) throw error; p = data || { monthly: false, biweekly: false }; }
+    catch { box.innerHTML = '<p class="small muted">Reminder emails aren’t set up yet. (Admin: run reminders.sql in Supabase.)</p>'; return; }
+    const m = $('#rem-monthly'), w = $('#rem-biweekly'); m.checked = !!p.monthly; w.checked = !!p.biweekly; m.disabled = w.disabled = false;
+    const saveIt = async () => { m.disabled = w.disabled = true; const { error } = await sb.rpc('set_email_prefs', { p_monthly: m.checked, p_biweekly: w.checked }); m.disabled = w.disabled = false; if (error) { toast('Couldn’t save. Check your connection and try again.', 'err'); return; } toast(m.checked || w.checked ? `Saved. Sika will email ${S.user.email} ${m.checked && w.checked ? 'a monthly check-in and a reminder every two weeks' : m.checked ? 'a monthly check-in' : 'a reminder every two weeks'}.` : 'Reminder emails are off.'); };
+    m.onchange = saveIt; w.onchange = saveIt;
+  });
+  return `<section class="panel s6"><h3>Reminders by email</h3><p class="small muted" style="margin:4px 0 10px">Optional, and off unless you switch them on. They never include figures from your records, and every email has a link to stop them.</p>
+    <div id="rem-body"><label class="check"><input type="checkbox" id="rem-monthly" disabled><span><b>Monthly check-in</b> · early each month: your last month is ready to review, and a nudge to plan the new one.</span></label>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="rem-biweekly" disabled><span><b>Every two weeks</b> · a short reminder for your 10 minutes with Sika: bring in a statement, clear Review, check your goals.</span></label></div></section>`;
+}
 function repPanel() {
   if (S.mode !== 'cloud' || REP.on || AUDIT.on) return '';
   after(loadRepPanel);
@@ -6102,11 +6153,11 @@ VIEWS.recurring = () => {
   const row = r => {
     const A = ACC.get(r.accountId), c = r.type === 'transfer' ? { icon: '⇄', color: '#868E96' } : catOf(r.categoryId);
     const due = r.active && !r.auto && r.next <= t;
-    return `<div class="row" style="cursor:default"><span class="bub" style="--c:${c.color}">${c.icon}</span><button class="row-m link" style="text-align:left;color:inherit" data-act="edit-rec" data-id="${r.id}"><span class="row-t">${esc(r.name)}</span><span class="row-s">${(FREQ[r.freq] || FREQ.monthly).label}, ${r.active ? 'next ' + fmtDay(r.next) : 'paused'}${r.auto ? ', records itself' : ', reminder only'}</span></button>${due ? `<button class="btn sm brass" data-act="rec-now" data-id="${r.id}">Record now</button>` : ''}<span class="row-a">${r.type === 'income' ? money(r.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-r.amount, A && A.currency)}</span></div>`;
+    return `<div class="row" style="cursor:default"><span class="bub" style="--c:${c.color}">${c.icon}</span><button class="row-m link" style="text-align:left;color:inherit" data-act="edit-rec" data-id="${r.id}"><span class="row-t">${esc(r.name)}</span><span class="row-s">${(FREQ[r.freq] || FREQ.monthly).label}, ${r.active ? 'next ' + fmtDay(r.next) : 'paused'}${r.auto ? ', records itself' : ', not recorded automatically'}</span></button>${due ? `<button class="btn sm brass" data-act="rec-now" data-id="${r.id}">Record now</button>` : ''}<span class="row-a">${r.type === 'income' ? money(r.amount, A && A.currency, { sign: true, cls: 'pos' }) : money(-r.amount, A && A.currency)}</span></div>`;
   };
   return `<div class="page-h"><div><h1>Recurring</h1><p class="muted" style="max-width:60ch">Pay days, rent, loan payments and subscriptions. Sika records them on the day, so your balances stay right without typing them every time.</p></div><button class="btn" data-act="add-rec">${ic('plus', 18)}Add recurring</button></div>
   <div class="panel">${act.length ? `<div class="rows">${act.map(row).join('')}</div>` : emptyBox('Nothing recurring yet', 'Add your salary, rent and subscriptions to see what’s coming and keep “safe to spend” accurate.')}</div>
-  ${(sp => sp.length ? `<h3 style="margin:22px 0 4px">Spotted in your records</h3><p class="small muted" style="margin:0 0 10px;max-width:68ch">These look regular. Set one up to get a reminder before it’s due, or hide it if it isn’t a regular payment. Reminders show only in Sika.</p><div class="panel"><div class="rows">${sp.map(spotRow).join('')}</div></div>` : '')(spotted())}
+  ${(sp => sp.length ? `<h3 style="margin:22px 0 4px">Spotted in your records</h3><p class="small muted" style="margin:0 0 10px;max-width:68ch">These look regular. Set one up to see it under Coming up before it’s due, or hide it if it isn’t a regular payment. Reminders show only in Sika.</p><div class="panel"><div class="rows">${sp.map(spotRow).join('')}</div></div>` : '')(spotted())}
   ${paused.length ? `<h3 style="margin:22px 0 10px">Paused</h3><div class="panel"><div class="rows">${paused.map(row).join('')}</div></div>` : ''}`;
 };
 function recForm(r, pre) {
@@ -6121,7 +6172,7 @@ function recForm(r, pre) {
     <div class="grid2"><label class="field"><span id="rf-acc-l">Account</span><select id="rf-acc">${accOpts(r.accountId)}</select></label><label class="field" id="rf-to-w"><span>To account</span><select id="rf-to"><option value="">Choose an account</option>${accOpts(r.toAccountId)}</select></label><label class="field" id="rf-cat-w"><span>Category</span><select id="rf-cat"></select></label></div>
     <label class="field" id="rf-toamt-w" hidden><span>Amount received</span><input id="rf-toamt" inputmode="decimal" value="${esc(r.toAmount ?? '')}"></label>
     <div class="grid2"><label class="field"><span>Next date</span><input type="date" id="rf-next" value="${r.next || today()}"></label><label class="field"><span>Ends (optional)</span><input type="date" id="rf-until" value="${r.until || ''}"></label></div>
-    <label class="check"><input type="checkbox" id="rf-auto" ${r.auto ? 'checked' : ''}><span>Record it automatically on the day<br><span class="small muted">Untick to get a reminder instead, for amounts that change.</span></span></label>
+    <label class="check"><input type="checkbox" id="rf-auto" ${r.auto ? 'checked' : ''}><span>Record it automatically on the day<br><span class="small muted">Untick to just see it under Coming up instead, for amounts that change.</span></span></label>
     ${!isNew ? `<label class="check"><input type="checkbox" id="rf-active" ${r.active ? 'checked' : ''}><span>Active</span></label>` : ''}
     <p class="err" id="rf-err"></p></div>
     <div class="sheet-f">${!isNew ? `<button class="btn quiet left" data-del>${ic('trash', 18)}Delete</button>` : ''}<button class="btn" data-save>${isNew ? 'Add recurring' : 'Save changes'}</button></div>`, {
@@ -6159,6 +6210,60 @@ function recForm(r, pre) {
 /* ---------- Categories and rules ---------- */
 let CT = 'expense';
 const EMOJIS = ['🏠', '💡', '🛒', '🍽️', '⛽', '🚌', '📶', '🛡️', '🩺', '💈', '👕', '🛍️', '🧸', '🎓', '📺', '🎬', '✈️', '🤲', '⛪', '🏦', '🧾', '🔧', '🐾', '🏋️', '☕', '🍷', '🎁', '💼', '💻', '📈', '🏘️', '💵', '🚗', '📚', '💍', '🌍', '🏷️', '➕'];
+const CF = { dmode: 'this-month', d1: '', d2: '', sort: 'amount', dir: 'desc' };
+// every transaction line that uses each category, at any date (split lines count too)
+function catUsage() { const u = new Map(); for (const t of S.txns) for (const p of isSplit(t) ? splitLines(t) : [t]) if (p.categoryId) u.set(p.categoryId, (u.get(p.categoryId) || 0) + 1); return u; }
+function catRefs(id) {
+  const st = S.settings || {}, inSettings = ['businesses', 'projects'].reduce((n, k) => n + (st[k] || []).filter(o => Object.values(o || {}).some(v => v === id || (Array.isArray(v) && v.some(x => x === id || (x && x.categoryId === id))))).length, 0);
+  return { budgets: S.budgets.filter(x => x.categoryId === id), rules: S.rules.filter(x => x.categoryId === id), recurring: S.recurring.filter(x => x.categoryId === id), other: inSettings };
+}
+function catGlance() {
+  after(() => {
+    const ds = $('#cf-dates'), d1 = $('#cf-d1'), d2 = $('#cf-d2'), dr = $('#cf-dr'); if (!ds) return;
+    const show = () => { dr.hidden = CF.dmode !== 'day' && CF.dmode !== 'range'; d2.hidden = $('#cf-to').hidden = CF.dmode !== 'range'; $('#cf-from').textContent = CF.dmode === 'day' ? 'Day' : 'From'; d1.value = CF.d1; d2.value = CF.d2; };
+    ds.value = CF.dmode; show();
+    ds.addEventListener('change', () => { CF.dmode = ds.value; if (CF.dmode === 'day' && !CF.d1) CF.d1 = today(); if (CF.dmode === 'range' && !CF.d1 && !CF.d2) { CF.d1 = today().slice(0, 4) + '-01-01'; CF.d2 = today(); } renderView(); });
+    [d1, d2].forEach(el => el.addEventListener('change', () => { CF.d1 = d1.value; CF.d2 = d2.value; renderView(); }));
+  });
+  const r = txDateRange(CF) || ['0000-01-01', today()], f = flows(r[0], r[1]), usage = catUsage();
+  const months = [...new Set(S.txns.map(t => t.date.slice(0, 7)))].sort().reverse();
+  const arrow = k => CF.sort === k ? (CF.dir === 'asc' ? ' ▲' : ' ▼') : '';
+  const th = (k, l, cls = '') => `<th class="${cls}"><button type="button" class="th-sort" data-act="cat-sort" data-k="${k}" aria-label="Sort by ${l}">${l}${arrow(k)}</button></th>`;
+  const table = kind => {
+    const rows = S.categories.filter(c => c.kind === kind && !c.archived).map(c => ({ c, amt: f.byCat.get(c.id) || 0 }));
+    const unc = f.byCat.get(kind === 'income' ? '_uin' : '_uex') || 0, total = rows.reduce((t, x) => t + x.amt, 0) + unc;
+    rows.forEach(x => { x.share = total ? x.amt / total : 0; });
+    const m = CF.dir === 'asc' ? 1 : -1;
+    rows.sort((x, y) => CF.sort === 'name' ? m * x.c.name.localeCompare(y.c.name) : (m * (x.amt - y.amt)) || x.c.name.localeCompare(y.c.name));
+    const pct = v => `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`;
+    const line = x => `<tr><td><button type="button" class="cat-open" data-act="cat-open" data-id="${x.c.id}"><span aria-hidden="true">${x.c.icon}</span> ${esc(x.c.name)}</button></td><td class="num">${money(x.amt)}</td><td class="num"><span class="share"><i style="width:${Math.max(0, Math.min(100, x.share * 100)).toFixed(1)}%;background:${x.c.color || 'var(--gold)'}"></i></span>${pct(x.share)}</td><td class="num"><button type="button" class="icon-btn" data-act="edit-cat" data-id="${x.c.id}" aria-label="Edit ${esc(x.c.name)}">${ic('edit', 16)}</button>${usage.get(x.c.id) ? '' : `<button type="button" class="icon-btn" data-act="cat-del" data-id="${x.c.id}" aria-label="Delete ${esc(x.c.name)}">${ic('trash', 16)}</button>`}</td></tr>`;
+    return `<div class="cat-side"><h4>${kind === 'income' ? 'Money in' : 'Spending'}</h4><div class="tablewrap"><table class="mini cat-tab"><thead><tr>${th('name', 'Name')}${th('amount', 'Amount', 'num')}${th('share', 'Share', 'num')}<th class="num" aria-label="Actions"></th></tr></thead><tbody>${rows.map(line).join('')}${unc ? `<tr><td><a href="#review" class="small">Not yet categorised</a></td><td class="num">${money(unc)}</td><td class="num">${pct(total ? unc / total : 0)}</td><td></td></tr>` : ''}</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${money(total)}</b></td><td class="num"><b>${total ? '100%' : '0%'}</b></td><td></td></tr></tfoot></table></div></div>`;
+  };
+  const hidden = S.categories.filter(c => c.archived).length;
+  return `<section class="panel s12"><div class="panel-h"><h3>Categories</h3><span class="hstack" style="gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-act="cat-tidy">${ic('check', 16)}Tidy my categories</button><button class="btn sm ghost" data-act="cat-lib">${ic('tag', 16)}Sika’s list</button><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></span></div>
+    <p class="small muted" style="margin:2px 0 10px">Each category’s total and its share of all your money in or spending, for the dates you choose. Tap a column to sort, and tap again to reverse.</p>
+    <div class="hstack" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="min-width:200px;margin:0"><span>Dates</span><select id="cf-dates" aria-label="Dates">${DATE_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}${months.length ? `<optgroup label="Months">${months.map(k => `<option value="m:${k}">${fmtMonthLong(k)}</option>`).join('')}</optgroup>` : ''}</select></div><span class="small muted" style="padding-bottom:10px">${esc(txDateLabel(CF) || 'All dates')}</span></div>
+    <div class="hstack" id="cf-dr" style="gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;max-width:520px" hidden><span class="small muted" id="cf-from">From</span><input type="date" id="cf-d1" style="width:auto;flex:0 1 220px;min-width:150px"><span class="small muted" id="cf-to">to</span><input type="date" id="cf-d2" style="width:auto;flex:0 1 220px;min-width:150px"></div>
+    <div class="cat-glance">${table('income')}${table('expense')}</div>
+    <p class="tiny faint" style="margin-top:8px">${hidden ? `${plural(hidden, 'category', 'categories')} from Sika’s list ${hidden === 1 ? 'is' : 'are'} hidden. Add any back with Sika’s list. ` : ''}Only categories with no transactions can be deleted. Deleting changes your own Sika only.</p></section>`;
+}
+async function deleteCategory(c) {
+  if (!c) return; const used = catUsage().get(c.id) || 0;
+  if (used) { toast(`“${c.name}” has ${plural(used, 'transaction')}, so it can’t be deleted. Move them to another category first, or hide it.`, 'warn', 6000); return; }
+  const r = catRefs(c.id), parts = [r.budgets.length && plural(r.budgets.length, 'budget'), r.rules.length && plural(r.rules.length, 'rule'), r.recurring.length && `${plural(r.recurring.length, 'recurring item')} (kept, but with no category)`, r.other && `its place in ${plural(r.other, 'business or project', 'businesses or projects')}`].filter(Boolean);
+  if (!(await ask(`Delete “${esc(c.name)}”?`, `It has no transactions. ${parts.length ? `This also removes ${parts.join(', ')}. ` : ''}It only changes your own Sika: no other member is affected. ${c.key ? 'You can add it back from Sika’s list any time.' : ''}`, { ok: 'Delete', danger: true }))) return;
+  if (r.budgets.length) await drop('budget', r.budgets.map(x => x.id));
+  if (r.rules.length) await drop('rule', r.rules.map(x => x.id));
+  if (r.recurring.length) await save('recurring', r.recurring.map(x => ({ ...x, categoryId: null })));
+  if (r.other) { const st = structuredClone(S.settings); for (const k of ['businesses', 'projects']) for (const o of st[k] || []) for (const [f, v] of Object.entries(o)) { if (v === c.id) o[f] = ''; else if (Array.isArray(v)) o[f] = v.filter(x => x !== c.id && !(x && x.categoryId === c.id)); } await save('settings', st); }
+  await drop('category', [c.id]); renderView(); toast(`“${c.name}” deleted from your Sika`);
+}
+async function tidyCategories(ask1 = true) {
+  const usage = catUsage(), spare = S.categories.filter(c => !c.archived && !usage.get(c.id) && (() => { const r = catRefs(c.id); return !r.budgets.length && !r.rules.length && !r.recurring.length && !r.other; })());
+  if (!spare.length) { toast('Your list is already tidy: every category is in use.'); return; }
+  if (ask1 && !(await ask(`Hide ${plural(spare.length, 'unused category', 'unused categories')}?`, `These have never been used: ${spare.slice(0, 12).map(c => esc(c.name)).join(', ')}${spare.length > 12 ? ' and more' : ''}. They disappear from your menus and lists. Nothing is deleted, and you can add any back with Sika’s list.`, { ok: 'Hide them' }))) return;
+  await save('category', spare.map(c => ({ ...c, archived: true }))); renderView(); toast(`${plural(spare.length, 'category', 'categories')} hidden. Your list now shows only what you use.`);
+}
 VIEWS.categories = () => {
   after(() => {
     const q = $('#rl-q'); if (!q) return;
@@ -6173,10 +6278,8 @@ VIEWS.categories = () => {
   const ruleTxt = r => { const tgt = r.equity ? (EQUITY[r.equity] || {}).label : r.transferTo ? `transfer ${r.dir === 'in' ? 'from' : 'to'} ${esc((ACC.get(r.transferTo) || {}).name || 'a deleted account')}` : esc((CAT.get(r.categoryId) || {}).name || 'a deleted category'); return `When the description ${r.match === 'starts' ? 'starts with' : r.match === 'equals' ? 'is' : 'contains'} “${esc(r.text)}”${r.amtMode && r.amtMode !== 'any' ? ` and ${ruleAmtTxt(r)}` : ''}${r.dir === 'in' ? ' (money in)' : r.dir === 'out' ? ' (money out)' : ''}, file it as ${tgt}`; };
   after(() => $('#ct-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { CT = b.dataset.v; renderView(); } }));
   return `<div class="page-h"><div><h1>Categories and rules</h1><p class="muted">Categories organize your reports. Rules tell Sika how to sort imported transactions.</p></div></div>
-  <div class="dash"><section class="panel s6"><div class="panel-h"><h3>Categories</h3><span class="hstack" style="gap:6px"><button class="btn sm ghost" data-act="cat-lib">${ic('tag', 16)}Sika’s list</button><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></span></div>
-    <div class="seg" id="ct-seg" style="margin-bottom:10px"><button type="button" data-v="expense" class="${CT === 'expense' ? 'on' : ''}">Spending</button><button type="button" data-v="income" class="${CT === 'income' ? 'on' : ''}">Money in</button></div>
-    <div class="rows">${list.map(c => `<button class="row" data-act="edit-cat" data-id="${c.id}"><span class="bub" style="--c:${c.color}">${c.icon}</span><span class="row-m"><span class="row-t">${esc(c.name)}</span><span class="row-s">${plural(usage.get(c.id) || 0, 'transaction')}${c.archived ? ', hidden' : ''}</span></span></button>`).join('')}</div></section>
-  <section class="panel s6"><div class="panel-h"><h3>Rules</h3><div class="hstack">${S.rules.length ? `<button class="btn sm ghost" data-act="del-all-rules">${ic('trash', 16)}Delete all</button>` : ''}<button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
+  <div class="dash">${catGlance()}
+  <section class="panel s12"><div class="panel-h"><h3>Rules</h3><div class="hstack">${S.rules.length ? `<button class="btn sm ghost" data-act="del-all-rules">${ic('trash', 16)}Delete all</button>` : ''}<button class="btn sm ghost" data-act="run-rules">Apply to review list</button><button class="btn sm" data-act="add-rule">${ic('plus', 16)}Add</button></div></div>
     ${S.rules.length ? `<label class="field" style="margin:2px 0 8px"><span class="sr">Search rules</span><input id="rl-q" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Search rules, for example canadian, fuel or an account"></label><p class="small faint" id="rl-n" hidden></p><div class="rows" id="rl-list">${S.rules.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(r => `<button class="row" data-act="edit-rule" data-id="${r.id}"><span class="bub" style="--c:#B88A2E">${ic('bolt', 18)}</span><span class="row-m"><span class="row-t" style="white-space:normal">${ruleTxt(r)}</span></span></button>`).join('')}</div>` : emptyBox('No rules yet', 'Rules appear when you tick “Remember” while reviewing. You can also add your own.')}</section></div>`;
 };
 function catForm(c) {
@@ -6367,6 +6470,7 @@ VIEWS.prefs = () => {
     ${legalPanel()}
     ${contactPanel()}
     ${REP.on ? '' : helpPanel()}
+    ${remindersPanel()}
     ${repPanel()}
     <section class="panel s12"><h3>Your data</h3><p class="small muted" style="margin:4px 0 14px">It’s yours. Take a copy any time, move it elsewhere, or remove it.</p>
       <div class="hstack">
@@ -6424,7 +6528,7 @@ async function restoreBackup(file) {
 async function seedDefaults(init = {}) {
   S.settings = { id: uuid(), name: init.name || '', base: init.base || guessCurrency(), dateOrder: guessOrder(), theme: init.theme || 'auto', autoLock: init.autoLock || 15, privacyDefault: false, onboarded: false, simple: true, rates: null, ratesAt: 0, ratesSrc: '', manualRates: {}, importProfiles: {}, createdAt: Date.now() };
   await save('settings', S.settings);
-  if (!S.categories.length) await save('category', makeDefaultCategories());
+  if (!S.categories.length) await save('category', makeDefaultCategories().map(c => STARTER_CATS.has(c.key) ? c : { ...c, archived: true }));
 }
 function guessCurrency() {
   const map = { CA: 'CAD', US: 'USD', GH: 'GHS', NG: 'NGN', GB: 'GBP', KE: 'KES', ZA: 'ZAR', IN: 'INR', AU: 'AUD', NZ: 'NZD', UG: 'UGX', TZ: 'TZS', RW: 'RWF', ET: 'ETB', EG: 'EGP', MA: 'MAD', ZM: 'ZMW', CI: 'XOF', SN: 'XOF', BJ: 'XOF', TG: 'XOF', BF: 'XOF', ML: 'XOF', CM: 'XAF', PH: 'PHP', PK: 'PKR', BD: 'BDT', CN: 'CNY', JP: 'JPY', KR: 'KRW', SG: 'SGD', HK: 'HKD', AE: 'AED', SA: 'SAR', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', TR: 'TRY', BR: 'BRL', MX: 'MXN', JM: 'JMD', TT: 'TTD' };
@@ -7184,7 +7288,7 @@ function welcomeSimple() {
       <div class="tiles">${SIMPLE_PLACES().map(([k, l, , i]) => `<button type="button" class="tile" data-act="ss-place" data-type="${k}"><span>${i}</span><b>${l}</b></button>`).join('')}</div>
       ${S.accounts.length ? `<div class="rows" style="margin-top:14px">${p.rows.map(r => accRow(r.a, r)).join('')}</div><p class="small muted" style="margin-top:8px">All together: <b>${money(p.net)}</b></p>` : ''}
       <details style="margin-top:12px"><summary class="link small">Something else, like savings, a card or a loan</summary><div class="tiles" style="margin-top:10px">${[['savings', 'Savings'], ['credit_card', 'Credit card'], ['loan', 'Loan'], ['investment', 'Investments']].map(([k, l]) => `<button type="button" class="tile" data-act="ob-add" data-type="${k}"><span>${ACCT[k].icon}</span><b>${l}</b></button>`).join('')}</div></details></section>
-    <section class="panel s12"><h3>2. What comes in?</h3>${pay ? `<p class="small" style="margin-top:8px">✅ ${money(pay.amount)} ${({ monthly: 'every month', biweekly: 'every two weeks', weekly: 'every week', semimonthly: 'twice a month' })[pay.freq] || ''} into ${esc((ACC.get(pay.accountId) || {}).name || 'your account')}. Sika will remind you when it’s due. <button type="button" class="link" data-act="ss-pay-clear">Change</button></p>` : `<p class="small muted" style="margin:4px 0 12px">Your pay or main income, so Sika can show what’s left until the next one. Skip it if it varies a lot.</p>
+    <section class="panel s12"><h3>2. What comes in?</h3>${pay ? `<p class="small" style="margin-top:8px">✅ ${money(pay.amount)} ${({ monthly: 'every month', biweekly: 'every two weeks', weekly: 'every week', semimonthly: 'twice a month' })[pay.freq] || ''} into ${esc((ACC.get(pay.accountId) || {}).name || 'your account')}. Sika shows it on Home when it’s due. <button type="button" class="link" data-act="ss-pay-clear">Change</button></p>` : `<p class="small muted" style="margin:4px 0 12px">Your pay or main income, so Sika can show what’s left until the next one. Skip it if it varies a lot.</p>
       <div class="grid2"><label class="field"><span>About how much? (${esc(S.settings.base)})</span><input id="ss-amt" inputmode="decimal" placeholder="1,800"></label><label class="field"><span>How often?</span><select id="ss-freq"><option value="monthly">Every month</option><option value="biweekly">Every two weeks</option><option value="weekly">Every week</option><option value="varies">It varies</option></select></label></div>
       <div class="grid2" id="ss-when"><label class="field"><span>Next payday</span><input type="date" id="ss-next" value="${(() => { const t = today(), d25 = t.slice(0, 8) + '25'; return d25 >= t ? d25 : addMonths(t.slice(0, 8) + '25', 1); })()}"></label><label class="field"><span>Paid into</span><select id="ss-acc">${acctOpts.length ? acctOpts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('') : '<option value="">Add a place in step 1 first</option>'}</select></label></div>
       <button class="btn sm" data-act="ss-pay" ${acctOpts.length ? '' : 'disabled'}>Save</button>`}</section>
@@ -7650,13 +7754,19 @@ const ACT = {
         s.addEventListener('change', e => { const l = e.target.closest('.biz-pick'); if (l) l.classList.toggle('on', e.target.checked); });
         s.querySelector('[data-add]').onclick = async () => {
           const keys = [...s.querySelectorAll('[data-lib]:checked')].map(x => x.dataset.lib); if (!keys.length) { toast('Tick at least one line.'); return; }
-          const made = keys.map((k, i) => { const d = CAT_LIBRARY.find(x => x[0] === k); return { id: uuid(), key: d[0], name: d[1], kind: d[2], icon: d[3], color: PALETTE[(S.categories.length + i) % PALETTE.length], archived: false }; });
+          const made = keys.map((k, i) => { const hid = k.startsWith('id:') ? CAT.get(k.slice(3)) : S.categories.find(x => x.key === k && x.archived); if (hid) return { ...hid, archived: false }; const d = CAT_LIBRARY.find(x => x[0] === k); return { id: uuid(), key: d[0], name: d[1], kind: d[2], icon: d[3], color: PALETTE[(S.categories.length + i) % PALETTE.length], archived: false }; });
           await save('category', made); close(); toast(`${plural(made.length, 'line')} added`); renderView();
         };
       },
     });
   },
   'edit-cat': el => catForm(CAT.get(el.dataset.id)),
+  'cat-sort': el => { const k = el.dataset.k; if (CF.sort === k) CF.dir = CF.dir === 'asc' ? 'desc' : 'asc'; else { CF.sort = k; CF.dir = k === 'name' ? 'asc' : 'desc'; } renderView(); },
+  'cat-open': el => { Object.assign(F, { cat: el.dataset.id, type: '', q: '', acc: '', dmode: CF.dmode, d1: CF.d1, d2: CF.d2, limit: 150 }); go('activity'); },
+  'cat-del': el => deleteCategory(CAT.get(el.dataset.id)),
+  'cat-tidy': () => tidyCategories(),
+  'tidy-now': async () => { await tidyCategories(); if (S.categories.some(c => c.archived)) { await save('settings', { ...S.settings, tidyOffered: true }); renderBanner(); } },
+  'tidy-later': async () => { await save('settings', { ...S.settings, tidyOffered: true }); renderBanner(); toast('No problem. You can tidy any time under Categories and rules.'); },
   'add-rule': () => ruleForm(),
   'del-all-rules': async () => {
     const n = S.rules.length; if (!n) return;
@@ -7676,7 +7786,7 @@ const ACT = {
     if (!(v > 0)) { toast('Type roughly how much comes in, or skip this step.', 'warn'); return; }
     const next = $('#ss-next').value || today(), acc = $('#ss-acc').value, sal = S.categories.find(c => c.key === 'salary');
     await save('recurring', { id: uuid(), name: 'Pay', type: 'income', accountId: acc, toAccountId: null, categoryId: sal ? sal.id : null, amount: round2(v), toAmount: null, freq: f, next, day: Number(next.slice(8)), until: '', auto: false, active: true, simplePay: true });
-    renderView(); toast('Saved. Sika will remind you on payday.');
+    renderView(); toast('Saved. Sika shows your next payday on Home.');
   },
   'ss-pay-clear': async () => { const r = S.recurring.find(x => x.simplePay); if (r) await drop('recurring', [r.id]); renderView(); },
   'add-biz': () => bizForm(),
@@ -7724,6 +7834,8 @@ async function boot() {
   loadLib('chart', 'Chart').catch(() => {});
   if (!window.isSecureContext || !crypto.subtle) { $('#root').innerHTML = `<div class="center-screen"><div style="max-width:420px"><h2>Open ${esc(CONFIG.APP_NAME)} over https</h2><p class="muted" style="margin-top:8px">Encryption only works on a secure address (https). If you opened the file directly, put it on GitHub Pages as the README explains.</p></div></div>`; return; }
   const inv = new URLSearchParams(BOOT.search).get('invite'); if (inv) AUTH.invite = inv.toUpperCase();
+  const stopTok = new URLSearchParams(BOOT.search).get('stop');
+  if (stopTok && CLOUD && /^[0-9a-f-]{36}$/i.test(stopTok)) { try { const { data } = await sb.rpc('stop_reminders', { p_token: stopTok }); setTimeout(() => toast(data ? 'Done: Sika won’t send you reminder emails any more. You can switch them back on in Settings.' : 'That stop link has already been used, or has expired.', data ? 'ok' : 'warn', 8000), 600); } catch { /* shown as usual */ } history.replaceState(null, '', location.pathname + location.hash); }
   if (!CLOUD) { showAuth('demo-only'); DemoStats.log('visit'); return; }
   $('#root').innerHTML = loadingScreen('Starting…');
   try { await loadLib('supabase', 'supabase'); }
