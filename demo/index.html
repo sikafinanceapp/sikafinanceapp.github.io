@@ -633,8 +633,10 @@ body.printing a{text-decoration:none!important;color:inherit!important}
   .ledger.fp th:nth-child(3),.ledger.fp th:nth-child(4),.ledger.fp td:nth-child(3),.ledger.fp td:nth-child(4){display:none}
   .ledger.fp tr.acc td[data-sub]::after,.ledger.fp tr.tot td[data-sub]::after{content:attr(data-sub);display:block;font-size:11.5px;font-weight:500;color:var(--ink3);margin-top:2px;white-space:normal;max-width:170px;margin-left:auto}
 }
-.th-sort{all:unset;cursor:pointer;font-weight:650;white-space:nowrap}.th-sort:focus-visible{outline:2px solid var(--gold);border-radius:4px}.cat-glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px;margin-top:10px}.cat-side{min-width:0}.cat-side h4{margin:4px 0 6px}table.cat-tab{min-width:0;width:100%}.cat-tab td:first-child{white-space:normal;overflow-wrap:anywhere}.cat-tab td:first-child .cat-open{white-space:normal}@media (max-width:480px){.share{display:none}.cat-tab td,.cat-tab th{padding:7px 4px}}.cat-tab td,.cat-tab th{padding:7px 6px}.cat-tab .num{text-align:right;white-space:nowrap}.cat-open{all:unset;cursor:pointer}.cat-open:hover{text-decoration:underline}.share{display:inline-block;width:54px;height:6px;border-radius:4px;background:var(--line,#e6e8ef);margin-right:8px;vertical-align:middle;overflow:hidden}.share i{display:block;height:100%}.icon-btn{all:unset;cursor:pointer;padding:4px;border-radius:6px;color:var(--muted)}.icon-btn:hover{background:var(--hover,rgba(0,0,0,.05))}
+.th-sort{all:unset;cursor:pointer;font-weight:650;white-space:nowrap}.th-sort:focus-visible{outline:2px solid var(--gold);border-radius:4px}.cat-glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px;margin-top:10px}.cat-side{min-width:0}.cat-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.cat-head h4{margin:0}.cat-sum{font-size:14px;color:var(--muted)}.cat-sum b{color:var(--ink,inherit)}.cat-side h4{margin:4px 0 6px}table.cat-tab{min-width:0;width:100%}.cat-tab td:first-child{white-space:normal;overflow-wrap:anywhere}.cat-tab td:first-child .cat-open{white-space:normal}@media (max-width:480px){.share{display:none}.cat-tab td,.cat-tab th{padding:7px 4px}}.cat-tab td,.cat-tab th{padding:7px 6px}.cat-tab .num{text-align:right;white-space:nowrap}.cat-open{all:unset;cursor:pointer}.cat-open:hover{text-decoration:underline}.share{display:inline-block;width:54px;height:6px;border-radius:4px;background:var(--line,#e6e8ef);margin-right:8px;vertical-align:middle;overflow:hidden}.share i{display:block;height:100%}.icon-btn{all:unset;cursor:pointer;padding:4px;border-radius:6px;color:var(--muted)}.icon-btn:hover{background:var(--hover,rgba(0,0,0,.05))}
 .imp-cat{display:flex;flex-direction:column;gap:8px}.catrow{border:1px solid var(--line,#e6e8ef);border-radius:12px;padding:10px 12px}.cr-name{font-weight:600;margin-bottom:8px}.cr-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imp-cat .pick{display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px;line-height:1.35;border:1px solid var(--line,#e6e8ef);border-radius:10px;padding:8px 10px}.imp-cat .pick.on{border-color:var(--gold,#D6AB52);background:rgba(214,171,82,.08)}.imp-cat .pick.off{opacity:.6;cursor:default}.imp-cat .pick input[type=checkbox]{width:18px;height:18px;min-width:18px;padding:0;margin:2px 0 0;flex:none;accent-color:var(--gold,#D6AB52)}.imp-cat .pick span{min-width:0;overflow-wrap:break-word}.cr-picks>*{min-width:0}
+.share-chip{all:unset;cursor:pointer;font-size:12px;color:var(--muted);border-bottom:1px dashed currentColor;margin-left:4px}.share-chip:hover{color:var(--ink,inherit)}.bys-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line,#e6e8ef)}.bys-row>span:first-child{flex:1;min-width:140px}.bys-in{display:inline-flex;align-items:center;gap:4px}.bys-in input{width:74px;text-align:right}
+.cf-check{position:fixed;inset:auto 0 24px 0;display:flex;justify-content:center;z-index:9999;pointer-events:none}.cf-check[hidden]{display:none}.cf-card{pointer-events:auto;background:var(--card,#fff);border:1px solid var(--line,#e6e8ef);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
 </style>
 </head>
 <body>
@@ -650,12 +652,13 @@ body.printing a{text-decoration:none!important;color:inherit!important}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: '',   // e.g. 'https://abcdefghijklmnop.supabase.co'
+  TURNSTILE_SITE_KEY: '',   // optional: your Cloudflare Turnstile site key (public, like the key below). Leave empty to skip the robot check.
   SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: 'Sika is now live, and free for everyone.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: 'https://sikafinanceapp.com/?src=demo',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -780,6 +783,7 @@ const LIBS = {
   xlsx: ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],
   pdfjs: ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'],
   pdfworker: ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
+  turnstile: ['https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'],
   supabase: ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js'],
 };
 const _libs = {};
@@ -2631,7 +2635,35 @@ const PROJECT_KINDS = {
 
 // A business share can change over time, for example 65% from January and 85% from October.
 // Each cost line keeps steps [{ from: null or 'YYYY-MM-DD', share }]; every entry counts at the share in force on its date.
-const shareSteps = c => (Array.isArray(c.steps) && c.steps.length ? c.steps : [{ from: null, share: c.share ?? 100 }]);
+// Each expense's business share is set per tax year (1 January – 31 December). c.years = { '2026': 78, … }.
+// A year in c.pending had a change partway through under the old setup: it keeps that exact split until the member picks one share.
+const legacySteps = c => (Array.isArray(c.steps) && c.steps.length ? c.steps : [{ from: null, share: c.share ?? 100 }]);
+const legacyShareAt = (c, d) => { const st = legacySteps(c); let v = st[0].share; for (const x of st) if (!x.from || x.from <= d) v = x.share; return v; };
+const thisYear = () => Number(today().slice(0, 4));
+function yearShare(c, y) {   // that year's share; a year not set yet uses the nearest earlier year (so a new year starts with last year's shares)
+  const ys = Object.keys(c.years || {}).map(Number).sort((a, b) => a - b); if (!ys.length) return c.share ?? 100;
+  let v = null; for (const k of ys) if (k <= y) v = c.years[k]; return v == null ? c.years[ys[0]] : v;
+}
+const shareSteps = c => {
+  if (!c.years) return legacySteps(c);
+  const keys = [...Object.keys(c.years), ...Object.keys(c.pending || {})].map(Number); if (!keys.length) return [{ from: null, share: c.share ?? 100 }];
+  const out = []; for (let y = Math.min(...keys); y <= Math.max(...keys, thisYear()); y++) {
+    if (c.pending && c.pending[y]) { out.push({ from: `${y}-01-01`, share: legacyShareAt(c, `${y}-01-01`) }); for (const x of legacySteps(c)) if (x.from && x.from > `${y}-01-01` && x.from <= `${y}-12-31`) out.push({ from: x.from, share: x.share }); }
+    else out.push({ from: `${y}-01-01`, share: yearShare(c, y) });
+  }
+  out[0] = { ...out[0], from: null };
+  return out.filter((x, i) => i === 0 || x.share !== out[i - 1].share);
+};
+// Moving a line from the old start-date setup to years: every year gets the share it had; a year changed partway through waits for the member
+function toYears(c, firstYear) {
+  const st = legacySteps(c), y1 = thisYear(), years = {}, pending = {};
+  const y0 = Math.min(firstYear, y1, ...st.filter(x => x.from).map(x => Number(x.from.slice(0, 4))));
+  for (let y = y0; y <= y1; y++) {
+    const inside = st.filter(x => x.from && x.from > `${y}-01-01` && x.from <= `${y}-12-31`), opts = [...new Set([legacyShareAt(c, `${y}-01-01`), ...inside.map(x => x.share)])];
+    if (inside.length && opts.length > 1) pending[y] = opts; else years[y] = legacyShareAt(c, `${y}-12-31`);
+  }
+  return { years, pending };
+}
 const shareAt = (c, d) => { let v = shareSteps(c)[0].share; for (const st of shareSteps(c)) if (!st.from || st.from <= d) v = st.share; return v; };
 const dayBefore = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
 // Splits a period wherever the share changed, so each part uses the share that applied then
@@ -3012,6 +3044,8 @@ function renderBanner() {
   const parts = [];
   if (AUDIT.on) parts.push(auditBanner());
   if (REP.on) parts.push(repBanner());
+  if (S.settings && !REP.on && !AUDIT.on && (S.settings.businesses || []).some(b => bizUnconfirmed(b)) && !(S.settings.bizYearSnooze && S.settings.bizYearSnooze > today()))
+    parts.push(`<div class="notice info" style="margin-bottom:10px">${ic('calendar', 18)}<span class="small"><b>Set your ${thisYear()} business shares.</b> A new tax year has started. Check each expense’s business share for ${thisYear()}; last year’s are filled in and used until you confirm.</span><span class="hstack" style="gap:6px;margin-left:auto"><button class="btn sm ghost" data-act="biz-newyear-later">Later</button><button class="btn sm" data-act="biz-newyear">Set them now</button></span></div>`);
   // One-time offer for members who joined before their list could be tidied (Jan 1, 2027): new members already start with a short list
   if (S.mode === 'cloud' && !REP.on && !AUDIT.on && S.settings && !S.settings.tidyOffered && !S.categories.some(c => c.archived)) {
     const u = catUsage(), spare = S.categories.filter(c => !u.get(c.id) && (() => { const r = catRefs(c.id); return !r.budgets.length && !r.rules.length && !r.recurring.length && !r.other; })()).length;
@@ -3351,8 +3385,9 @@ function accRow(a, r) {
 /* ---------- Transactions ---------- */
 const F = { q: '', dmode: '', d1: '', d2: '', acc: '', cat: '', type: '', limit: 150 };
 // Dates on the Transactions page: quick choices, one day, a range (as far back as your records go) or a single month
-const DATE_PRESETS = [['', 'All time'], ['this-month', 'This month'], ['last-month', 'Last month'], ['last30', 'Last 30 days'], ['this-year', 'This year'], ['last-year', 'Last year'], ['last12', 'Last 12 months'], ['day', 'A single day…'], ['range', 'A date range…']];
+const DATE_PRESETS = [['', 'All time'], ['this-month', 'This month'], ['last-month', 'Last month'], ['this-year', 'This year'], ['last-year', 'Last year'], ['range', 'A date range…']];   // the same six choices everywhere in Sika; one day or one month is a date range
 function txDateRange(st = F) {
+  if (st.dmode && !DATE_PRESETS.some(([v]) => v === st.dmode)) st.dmode = '';
   const t = today(), y = Number(t.slice(0, 4)), m0 = monthStart(t), m = st.dmode;
   if (!m) return null;
   if (m === 'this-month') return [m0, t];
@@ -3501,7 +3536,7 @@ VIEWS.activity = () => {
   <div class="hstack"><button class="btn ghost" data-act="tx-select" aria-pressed="${TXSEL ? 'true' : 'false'}">${ic('check', 18)}${TXSEL ? 'Done selecting' : 'Select'}</button><button class="btn ghost" data-act="export-txns">${ic('download', 18)}Export CSV</button><button class="btn dsk-only" data-act="add">${ic('plus', 18)}Add transaction</button></div></div>
   <div class="panel"><div class="ctl-row">
     <label class="field" style="flex:2;min-width:200px"><span>Search</span><input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" id="f-q" placeholder="Payee, note or amount"></label>
-    <div class="field"><span>Dates</span><select id="f-dates" aria-label="Dates">${DATE_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}${months.length ? `<optgroup label="Months">${months.map(k => `<option value="m:${k}">${fmtMonthLong(k)}</option>`).join('')}</optgroup>` : ''}</select></div>
+    <div class="field"><span>Dates</span><select id="f-dates" aria-label="Dates">${DATE_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
     <label class="field"><span>Account</span><select id="f-acc"><option value="">All accounts</option>${S.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Category</span><select id="f-cat"><option value="">All categories</option>${catOptions()}</select></label>
     <label class="field"><span>Show</span><select id="f-type"><option value="">Everything</option><option value="expense">Spending</option><option value="income">Money in</option><option value="transfer">Transfers</option><option value="adjust">Balance updates, capital and drawings</option><option value="review">Needs review</option></select></label>
@@ -4502,13 +4537,14 @@ const IMPORT_ACTS = {
 
 /* ---------- Reports ---------- */
 const RP = { asAt: null, cmp: null, period: 'this', from: '', to: '', nwMonths: 12 };
-const PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months'], ['custom', 'Custom dates']];
+const PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['lastyear', 'Last year'], ['custom', 'A date range']];
 function periodRange(p = RP.period) {
   const t = today();
   const r = (() => { switch (p) {
     case 'last': { const e = addDays(monthStart(t), -1); return [monthStart(e), e]; }
+    case 'year': case 'ytd': return [t.slice(0, 4) + '-01-01', t];
+    case 'lastyear': { const y = Number(t.slice(0, 4)) - 1; return [`${y}-01-01`, `${y}-12-31`]; }
     case '3m': return [monthStart(addMonths(t, -2)), t];
-    case 'ytd': return [t.slice(0, 4) + '-01-01', t];
     case '12m': return [monthStart(addMonths(t, -11)), t];
     case 'all': { const first = S.txns.reduce((m, x) => (x.date < m ? x.date : m), t); return [first, t]; }
     case 'custom': return [RP.from || monthStart(t), RP.to || t];
@@ -4519,7 +4555,7 @@ function periodRange(p = RP.period) {
 }
 const periodCtl = () => {
   const [f, t] = periodRange(), fullMonth = f === monthStart(f) && (t === monthEnd(f) || (t === today() && monthKey(t) === monthKey(f)));
-  const steps = ['this', 'last', 'custom'].includes(RP.period) ? `<div class="rp-step" role="group" aria-label="Step through months"><button type="button" class="dp-nav" data-act="rp-step" data-n="-1" aria-label="Previous month">‹</button><span class="rp-mon">${fullMonth ? fmtMonthLong(monthKey(f)) : `${fmtDate(f)} to ${fmtDate(t)}`}</span><button type="button" class="dp-nav" data-act="rp-step" data-n="1" aria-label="Next month" ${monthKey(f) >= monthKey(today()) ? 'disabled' : ''}>›</button></div>` : '';
+  const steps = false ? `<div class="rp-step" role="group" aria-label="Step through months"><button type="button" class="dp-nav" data-act="rp-step" data-n="-1" aria-label="Previous month">‹</button><span class="rp-mon">${fullMonth ? fmtMonthLong(monthKey(f)) : `${fmtDate(f)} to ${fmtDate(t)}`}</span><button type="button" class="dp-nav" data-act="rp-step" data-n="1" aria-label="Next month" ${monthKey(f) >= monthKey(today()) ? 'disabled' : ''}>›</button></div>` : '';
   return periodCtlBase() + steps;
 };
 const periodCtlBase = () => `<label class="field"><span>Period</span><select data-rp="period">${PERIODS.map(([v, l]) => `<option value="${v}" ${RP.period === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${RP.period === 'custom' ? `<label class="field"><span>From</span><input type="date" data-rp="from" value="${RP.from || monthStart(today())}"></label><label class="field"><span>To</span><input type="date" data-rp="to" value="${RP.to || today()}"></label>` : ''}`;
@@ -4711,12 +4747,15 @@ function budgetForm(b) {
 
 /* ---------- Businesses ---------- */
 let BIZ_PERIOD = 'this', BIZ_MONTH = '', BIZ_OPENPICK = false;
-const BIZ_PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['month', 'Pick a month'], ['3m', 'Last 3 months'], ['ytd', 'Year to date'], ['12m', 'Last 12 months']];
+let BIZ_FROM = '', BIZ_TO = '';
+const BIZ_PERIODS = [['all', 'All time'], ['this', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['lastyear', 'Last year'], ['range', 'A date range']];
 // One month's result. The current month runs to today, like "This month" elsewhere in Sika.
 const bizMonth = (b, k) => { const e = monthEnd(k + '-01'), t = today(); return businessResult(b, k + '-01', e < t ? e : t); };
 function bizRange() {
   const now = monthKey(today()), prev = monthKey(addMonths(monthStart(today()), -1));
   const k = BIZ_PERIOD === 'this' ? now : BIZ_PERIOD === 'last' ? prev : BIZ_PERIOD === 'month' ? (BIZ_MONTH && BIZ_MONTH <= now ? BIZ_MONTH : prev) : null;
+  if (!k && BIZ_PERIOD === 'range') { const t = today(), from = BIZ_FROM || t.slice(0, 4) + '-01-01', to = BIZ_TO && BIZ_TO >= from ? BIZ_TO : t; return { from, to, k: null, label: `A date range, ${fmtDate(from)} to ${fmtDate(to)}` }; }
+  if (!k && !BIZ_PERIODS.some(([v]) => v === BIZ_PERIOD)) BIZ_PERIOD = 'this';
   if (!k) { const [from, to] = periodRange(BIZ_PERIOD); return { from, to, k: null, label: `${(BIZ_PERIODS.find(x => x[0] === BIZ_PERIOD) || BIZ_PERIODS[1])[1]}, ${fmtDate(from)} to ${fmtDate(to)}` }; }
   const from = k + '-01', e = monthEnd(from), to = e < today() ? e : today();
   return { from, to, k, label: `${fmtMonthLong(k)}${k === now ? ' so far' : ''}, ${fmtDate(from)} to ${fmtDate(to)}` };
@@ -4744,7 +4783,8 @@ VIEWS.businesses = () => {
   const hist = new Map(list.map(b => { const ks = lastMonths(13, endK + '-01'); return [b.id, ks.map(k => ({ k, r: bizMonth(b, k) }))]; }));
   after(() => {
     const bs = $('#biz-sel'); if (bs) bs.addEventListener('change', () => { setBizSel(bs.value); renderView(); });
-    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'month') { if (!BIZ_MONTH) BIZ_MONTH = monthKey(addMonths(monthStart(today()), -1)); BIZ_OPENPICK = true; } renderView(); });
+    const sel = $('#biz-p'); if (sel) sel.addEventListener('change', () => { BIZ_PERIOD = sel.value; if (sel.value === 'range' && !BIZ_FROM) { BIZ_FROM = today().slice(0, 4) + '-01-01'; BIZ_TO = today(); } renderView(); });
+    const bd1 = $('#biz-d1'), bd2 = $('#biz-d2'); [bd1, bd2].forEach(el => el && el.addEventListener('change', () => { BIZ_FROM = bd1.value; BIZ_TO = bd2.value; renderView(); }));
     const mb = $('#biz-m'), ml = bizMonthList();
     if (mb) {
       const openIt = () => openMonthPicker(mb, selK || endK, pickMonth, ml[ml.length - 1], nowK);
@@ -4774,9 +4814,9 @@ VIEWS.businesses = () => {
     });
     }
   });
-  const mlist = bizMonthList(), curK = selK || null;
+  const mlist = bizMonthList(), curK = BIZ_PERIOD === 'month' ? selK : null;   // stepping months only after tapping a month in the chart or table
   const stepper = curK ? `<div class="bm-step" role="group" aria-label="Choose a month"><button type="button" class="dp-nav" data-bstep="-1" aria-label="Previous month" ${curK <= mlist[mlist.length - 1] ? 'disabled' : ''}>${ic('chevl', 16)}</button><button type="button" class="dp-btn bm-btn" id="biz-m" aria-haspopup="dialog" aria-expanded="false" aria-label="Month: ${fmtMonthLong(curK)}. Choose a month">${ic('calendar', 17)}<span>${fmtMonthLong(curK)}</span></button><button type="button" class="dp-nav fwd" data-bstep="1" aria-label="Next month" ${curK >= nowK ? 'disabled' : ''}>${ic('chevl', 16)}</button></div>` : '';
-  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the expenses that go with it.</p></div><div class="hstack">${all.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>`;
+  const head = `<div class="page-h"><div><h1>Businesses</h1><p class="muted" style="max-width:68ch">See whether a side gig, rideshare driving or self-employment is making money. Match each business’s income with the expenses that go with it.</p></div><div class="hstack">${all.length ? `${stepper}<select id="biz-p" aria-label="Period" style="width:auto;min-width:170px">${BIZ_PERIODS.map(([v, l]) => `<option value="${v}" ${v === BIZ_PERIOD ? 'selected' : ''}>${l}</option>`).join('')}${BIZ_PERIOD === 'month' && selK ? `<option value="month" selected>${fmtMonthLong(selK)}</option>` : ''}</select>` : ''}<button class="btn" data-act="add-biz">${ic('plus', 18)}Add a business</button></div></div>${all.length && BIZ_PERIOD === 'range' ? `<div class="hstack" style="gap:8px;margin:-6px 0 14px;flex-wrap:wrap;align-items:center;justify-content:flex-end"><span class="small muted">From</span><input type="date" id="biz-d1" value="${esc(BIZ_FROM)}" style="width:auto;min-width:150px"><span class="small muted">to</span><input type="date" id="biz-d2" value="${esc(BIZ_TO)}" style="width:auto;min-width:150px"></div>` : ''}`;
   if (!all.length) return head + `<div class="panel">${emptyBox('No businesses yet', 'For example, a “Rideshare” business could match Uber and Lyft earnings against fuel, car insurance, maintenance, parking tickets and car payments. Sika then shows whether the work is profitable.', `<button class="btn" data-act="add-biz">${ic('plus', 18)}Add your first business</button>`)}</div>`;
   const picker = all.length > 1 ? `<div class="biz-pickbar"><label class="field"><span>Business</span><select id="biz-sel"><option value="all" ${selId === 'all' ? 'selected' : ''}>All businesses: a summary</option>${all.map(b => `<option value="${b.id}" ${b.id === selId ? 'selected' : ''}>${b.icon || '💼'} ${esc(b.name)}</option>`).join('')}</select></label><span class="small faint">${plural(all.length, 'business', 'businesses')}. Choose one to see its records.</span></div>` : '';
   const summary = () => {
@@ -4785,11 +4825,14 @@ VIEWS.businesses = () => {
       ${rs.map(({ b, r }) => `<tr data-bsel="${b.id}" tabindex="0" style="cursor:pointer"><td>${b.icon || '💼'} <b>${esc(b.name)}</b>${BIZ_KINDS[b.kind] && b.kind !== 'other' ? `<div class="tiny faint">${esc(BIZ_KINDS[b.kind].label)}</div>` : ''}</td><td>${money(r.tInc)}</td><td>${money(r.tCost)}</td><td class="${r.profit >= 0 ? 'pos' : 'neg'}"><b>${money(r.profit, base(), { sign: true })}</b></td><td class="bm-x">${r.margin == null ? '<span class="faint">No income</span>' : Math.round(r.margin * 100) + '%'}</td></tr>`).join('')}
       <tr class="tot"><td>All businesses</td><td>${money(tI)}</td><td>${money(tE)}</td><td class="${tP >= 0 ? 'pos' : 'neg'}">${money(tP, base(), { sign: true })}</td><td class="bm-x">${tI > 0.005 ? Math.round(tP / tI * 100) + '%' : ''}</td></tr></tbody></table></div></section>`;
   };
-  if (all.length > 1 && selId === 'all') return head + picker + summary();
-  return head + picker + list.map(b => {
+  migrateBizYears();
+  const notice = bizNotice();
+  if (all.length > 1 && selId === 'all') return head + notice + picker + summary();
+  return head + notice + picker + list.map(b => {
     const r = businessResult(b, from, to);
-    const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.steps ? ` <span class="tiny faint">(${shareNote(x.steps)}, of ${money(x.full)})</span>` : x.share != null && x.share !== 100 ? ` <span class="tiny faint">(${x.share}% of ${money(x.full)})</span>` : ''}</td><td>${money(x.amt)}</td></tr>`;
-    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${BIZ_KINDS[b.kind] && b.kind !== 'other' ? esc(BIZ_KINDS[b.kind].label) + '. ' : ''}${esc(label)}</p></div><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></div>
+    const line = (x, cls = '') => `<tr class="${cls}"><td>${x.icon} ${esc(x.name)}${x.full == null ? '' : ` <button type="button" class="share-chip" data-act="biz-share" data-b="${b.id}" data-id="${x.id}" title="Change the business share">${x.steps ? `${shareNote(x.steps)}, of ${money(x.full)}` : `${x.share ?? 100}% of ${money(x.full)}`} ${ic('edit', 12)}</button>`}</td><td>${money(x.amt)}</td></tr>`;
+    return `<section class="panel" style="margin-bottom:18px"><div class="panel-h"><div><h3>${b.icon || '💼'} ${esc(b.name)}</h3><p class="small faint">${BIZ_KINDS[b.kind] && b.kind !== 'other' ? esc(BIZ_KINDS[b.kind].label) + '. ' : ''}${esc(label)}</p></div><span class="hstack" style="gap:6px"><button class="btn sm ghost" data-act="biz-years" data-id="${b.id}">${ic('calendar', 16)}Shares by year</button><button class="btn sm ghost" data-act="edit-biz" data-id="${b.id}">${ic('edit', 16)}Edit</button></span></div>
+      ${bizUnconfirmed(b) && to.slice(0, 4) >= String(thisYear()) ? `<p class="small muted" style="margin:0 0 10px">Your ${thisYear()} shares aren’t set yet, so last year’s are used for now. <button type="button" class="link" data-act="biz-years" data-id="${b.id}" data-y="${thisYear()}">Set ${thisYear()} shares</button></p>` : ''}
       <div class="ratio-strip" style="margin:4px 0 16px"><div class="ratio"><span class="small muted">Income</span><b class="pos">${money(r.tInc)}</b></div>${bizHasCos(b) ? `<div class="ratio"><span class="small muted">Gross profit</span><b class="${r.gross >= 0 ? 'pos' : 'neg'}">${money(r.gross, base(), { sign: true })}</b><span class="tiny faint">${r.grossMargin == null ? '' : `${Math.round(r.grossMargin * 100)}% of sales after cost of sales`}</span></div>` : ''}<div class="ratio"><span class="small muted">Expenses</span><b>${money(r.tCost)}</b></div><div class="ratio"><span class="small muted">${r.profit >= 0 ? 'Profit' : 'Loss'}</span><b class="${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, base(), { sign: true })}</b></div><div class="ratio"><span class="small muted">Margin</span><b>${r.margin == null ? 'No income yet' : Math.round(r.margin * 100) + '%'}</b><span class="tiny faint">${r.margin == null ? '' : r.profit >= 0 ? `You keep ${Math.round(r.margin * 100)}% of what it earns` : 'Expenses are higher than income'}</span></div></div>
       <p class="small muted" style="margin-bottom:6px">12 months to ${fmtMonthLong(endK)}. Point at a month for its income, expenses and profit, or tap it to see its details.</p><div class="chartbox biz-chart"><canvas id="c-biz-${b.id}" role="img" aria-label="Income, expenses and profit for each of the last 12 months"></canvas></div>
       <div class="tablewrap" style="margin-top:14px"><table class="ledger biz-t"><tbody>
@@ -4821,17 +4864,90 @@ function bizMonthTable(h, selK) {
 }
 const BIZ_ICONS = ['🚗', '🛵', '💼', '🧑‍💻', '🛍️', '🧰', '📦', '✂️', '📸', '🍲', '🏠', '🎨', '🧾', '💇', '🌾', '🔨', '🚐', '🎓'];
 // Asks from when a changed business share applies. A change of estimate counts from then on; earlier records keep their share.
-function shareWhen(changed) {
+const bizLines = b => [...(b.costCats || []), ...(b.costAccounts || [])];
+const bizLineName = (c) => (CAT.get(c.id) || ACC.get(c.id) || {}).name || 'Line';
+// one-time move of every line to yearly shares (numbers don't change: each year keeps the share it had)
+function migrateBizYears() {
+  const list = businesses(); if (!list.some(b => bizLines(b).some(c => !c.years))) return;
+  const first = Number((S.txns.reduce((m, x) => (x.date && x.date < m ? x.date : m), today())).slice(0, 4));
+  let hadOld = false; const next = list.map(b => ({ ...b, costCats: (b.costCats || []).map(c => { if (c.years) return c; hadOld = true; const t = toYears(c, first); return { ...c, years: t.years, pending: t.pending }; }), costAccounts: (b.costAccounts || []).map(c => { if (c.years) return c; hadOld = true; const t = toYears(c, first); return { ...c, years: t.years, pending: t.pending }; }) }));
+  S.settings = { ...S.settings, businesses: next, ...(hadOld && !S.settings.bizSharesNotice ? { bizSharesNotice: 'due' } : {}) };
+  setTimeout(() => save('settings', S.settings), 0);
+}
+const bizYearsOf = () => { const ys = new Set([thisYear()]); for (const b of businesses()) for (const c of bizLines(b)) for (const k of [...Object.keys(c.years || {}), ...Object.keys(c.pending || {})]) ys.add(Number(k)); return [...ys].sort((a, b) => b - a); };
+const bizPendingYears = () => new Set(businesses().flatMap(b => bizLines(b).flatMap(c => Object.keys(c.pending || {}).map(Number))));
+const bizUnconfirmed = b => bizLines(b).some(c => c.years && !(thisYear() in c.years) && Object.keys(c.years).some(k => Number(k) < thisYear()));
+// the one-time notice for members who had business shares before yearly shares arrived
+function bizNotice() {
+  if (S.settings.bizSharesNotice !== 'due' || !businesses().some(b => bizLines(b).length)) return '';
+  const pend = bizPendingYears();
+  after(() => { const sel = $('#bys-y'); if (sel) sel.onchange = async () => { const y = Number(sel.value); if (!y) return; await save('settings', { ...S.settings, bizSharesNotice: 'done' }); bizYearForm(y); }; });
+  return `<div class="notice info" style="margin-bottom:14px;flex-wrap:wrap">${ic('calendar', 18)}<span class="small" style="flex:1;min-width:220px"><b>Set your business shares by year.</b> Sika now keeps each expense’s business share per tax year (1 January – 31 December). Pick a year to check or adjust its shares.${pend.size ? ` ${plural(pend.size, 'year needs', 'years need')} a choice because a share changed partway through.` : ''}</span><span class="hstack" style="gap:6px"><select id="bys-y" aria-label="Pick a year" style="width:auto"><option value="">Pick a year</option>${bizYearsOf().map(y => `<option value="${y}">${y}${pend.has(y) ? ' · needs a choice' : ''}</option>`).join('')}</select><button class="btn sm ghost" data-act="biz-notice-later">Later</button></span></div>`;
+}
+// One year's shares in a pop-up: every expense of every business (or one business), with the year picker at the top
+function bizYearForm(year, onlyId) {
+  const y = Number(year) || thisYear(), list = businesses().filter(b => (!onlyId || b.id === onlyId) && bizLines(b).length);
+  if (!list.length) { toast('Add expenses to a business first.'); return; }
+  const rows = list.map(b => `<h4 style="margin:12px 0 6px">${b.icon || '💼'} ${esc(b.name)}</h4>${bizLines(b).map(c => { const p = c.pending && c.pending[y]; const v = p ? '' : yearShare(c, y);
+    return `<div class="bys-row" data-b="${b.id}" data-id="${c.id}"><span>${esc(bizLineName(c))}</span>${p ? `<span class="small"><b>Pick one share for ${y}:</b> ${p.map(o => `<label class="check" style="display:inline-flex;margin:0 10px 0 6px"><input type="radio" name="bp-${b.id}-${c.id}" value="${o}"> <span>${o}%</span></label>`).join('')}</span>` : ''}<label class="bys-in"><input inputmode="decimal" value="${v}" data-share aria-label="Business share for ${esc(bizLineName(c))}"><span>%</span></label></div>`; }).join('')}`).join('');
+  const years = bizYearsOf();
+  openModal(`${sheetHead(`Business shares for ${y}`)}<div class="sheet-b"><label class="field"><span>Tax year</span><select id="byf-y">${years.map(k => `<option value="${k}" ${k === y ? 'selected' : ''}>${k}${bizPendingYears().has(k) ? ' · needs a choice' : ''}</option>`).join('')}</select></label>
+    <p class="small muted" style="margin:0 0 6px">The share of each expense that counts as business for the whole of ${y}. Other years keep their own shares.</p>${rows}<p class="err" id="byf-err"></p></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Close</button><button class="btn" data-save>Save ${y} shares</button></div>`, {
+    onMount: (s, close) => {
+      s.querySelector('#byf-y').onchange = e => { close(); bizYearForm(Number(e.target.value), onlyId); };
+      s.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => { r.closest('.bys-row').querySelector('[data-share]').value = r.value; });
+      s.querySelector('[data-save]').onclick = async () => {
+        const err = s.querySelector('#byf-err'), changes = [];
+        for (const row of s.querySelectorAll('.bys-row')) { const b = list.find(x => x.id === row.dataset.b), c = bizLines(b).find(x => x.id === row.dataset.id), raw = row.querySelector('[data-share]').value.trim(), v = Number(raw);
+          if (!raw && c.pending && c.pending[y]) { err.textContent = `Pick one share for ${bizLineName(c)} in ${y}.`; return; }
+          if (!(v >= 0 && v <= 100)) { err.textContent = `Enter a share from 0 to 100 for ${bizLineName(c)}.`; return; }
+          const was = c.pending && c.pending[y] ? null : yearShare(c, y); if (was !== v || !(c.years && y in c.years)) changes.push({ b, c, v, was }); }
+        if (!changes.length) { close(); return; }
+        if (!(await ask(`Save business shares for ${y}?`, `<ul class="small" style="margin:0 0 10px 18px">${changes.filter(x => x.was !== x.v).map(x => `<li><b>${esc(bizLineName(x.c))}</b>: ${x.was == null ? 'two shares' : x.was + '%'} → ${x.v}%</li>`).join('') || '<li>Confirm the shares shown for this year</li>'}</ul>These apply to the <b>whole of ${y} (1 January – 31 December ${y})</b>. Other years stay as they are, and your transactions don’t change, only the business share worked out for your reports.`, { ok: 'Confirm' }))) return;
+        await setYearShares(y, changes); close(); toast(`Business shares saved for ${y}`); renderView();
+      };
+    },
+  });
+}
+async function setYearShares(y, changes) {
+  const next = businesses().map(b => ({ ...b, costCats: (b.costCats || []).map(c => upd(b, c)), costAccounts: (b.costAccounts || []).map(c => upd(b, c)) }));
+  function upd(b, c) { const ch = changes.find(x => x.b.id === b.id && x.c.id === c.id); if (!ch) return c; const years = { ...(c.years || {}), [y]: ch.v }, pending = { ...(c.pending || {}) }; delete pending[y]; const n = { ...c, years, pending }; n.share = yearShare(n, thisYear()); return n; }
+  await save('settings', { ...S.settings, businesses: next }); renderBanner();
+}
+// Changing one expense's share right from the Businesses page: always for one whole tax year, confirmed first
+function bizShareEdit(bid, id) {
+  const b = businesses().find(x => x.id === bid), c = b && bizLines(b).find(x => x.id === id); if (!c) return;
+  const r = bizRange(), one = r.from.slice(0, 4) === r.to.slice(0, 4) ? Number(r.from.slice(0, 4)) : null, years = bizYearsOf();
+  const pick = one || thisYear(), cur = c.pending && c.pending[pick] ? '' : yearShare(c, pick);
+  openModal(`${sheetHead(`Business share: ${esc(bizLineName(c))}`)}<div class="sheet-b">
+    <label class="field"><span>Tax year</span><select id="bse-y">${years.map(k => `<option value="${k}" ${k === pick ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label class="field"><span>Share that counts as business</span><label class="bys-in" style="max-width:160px"><input id="bse-v" inputmode="decimal" value="${cur}"><span>%</span></label></label>
+    <p class="small muted" id="bse-note"></p><p class="err" id="bse-err"></p></div>
+    <div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save>Save</button></div>`, {
+    size: 'sm', onMount: (s, close) => {
+      const yEl = s.querySelector('#bse-y'), note = () => { const y = Number(yEl.value), p = c.pending && c.pending[y]; s.querySelector('#bse-note').textContent = p ? `In ${y} this share changed partway through (${p.join('% and ')}%). Pick one share for the whole year.` : `Now ${yearShare(c, y)}% for ${y}.`; };
+      yEl.onchange = () => { const y = Number(yEl.value); s.querySelector('#bse-v').value = c.pending && c.pending[y] ? '' : yearShare(c, y); note(); }; note();
+      s.querySelector('[data-save]').onclick = async () => {
+        const y = Number(yEl.value), v = Number(s.querySelector('#bse-v').value), was = c.pending && c.pending[y] ? null : yearShare(c, y);
+        if (!(v >= 0 && v <= 100) || s.querySelector('#bse-v').value.trim() === '') { s.querySelector('#bse-err').textContent = 'Enter a share from 0 to 100.'; return; }
+        if (!(await ask(`Change ${esc(bizLineName(c))}’s business share to ${v}% for ${y}?`, `This applies to the <b>whole of ${y} (1 January – 31 December ${y})</b>: every ${esc(bizLineName(c))} expense in ${y} counts as ${v}% business${was == null ? '' : ` instead of ${was}%`}. Other years stay as they are, and your transactions don’t change, only the business share worked out for your reports.`, { ok: 'Confirm' }))) return;
+        await setYearShares(y, [{ b, c, v, was }]); close(); toast(`Share saved for ${y}`); renderView();
+      };
+    },
+  });
+}
+function shareWhen(changed, year) {   // which tax year the new shares apply to (the whole year, never part of it)
   return new Promise(res => {
-    const m0 = today().slice(0, 7);
-    openModal(`${sheetHead('When does the new share start?')}<div class="sheet-b">
+    const y0 = year || thisYear(), years = []; for (let y = thisYear(); y >= Math.min(y0, thisYear() - 6); y--) years.push(y);
+    openModal(`${sheetHead('Which tax year do these shares apply to?')}<div class="sheet-b">
       <ul class="small" style="margin:0 0 12px 18px">${changed.map(x => `<li><b>${esc(x.name || 'Line')}</b>: ${x.was}% → ${x.c.share}%</li>`).join('')}</ul>
-      <label class="check" style="margin-bottom:8px"><input type="radio" name="sw" value="from" checked> <span>From this month on. Earlier records keep their old share.</span></label>
-      <label class="field" style="margin:0 0 12px 26px"><span>First month at the new share</span><input type="month" id="sw-m" value="${m0}"></label>
-      <label class="check"><input type="radio" name="sw" value="all"> <span>For all my records, including past years. Use this only if the old share was a mistake.</span></label>
-      </div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Save business</button></div>`, {
+      <label class="field"><span>Tax year</span><select id="sw-y">${years.map(y => `<option value="${y}" ${y === y0 ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+      <p class="small muted" id="sw-note"></p></div><div class="sheet-f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-ok>Confirm</button></div>`, {
       size: 'sm', onMount: (s, close) => { let done = false; const wrap = s.parentNode; wrap._onclose = () => { if (!done) res(null); };
-        s.querySelector('[data-ok]').onclick = () => { const all = s.querySelector('input[name=sw]:checked').value === 'all', mv = s.querySelector('#sw-m').value || m0; done = true; close(); res({ all, from: mv + '-01' }); }; },
+        const note = () => { const y = s.querySelector('#sw-y').value; s.querySelector('#sw-note').textContent = `These shares apply to the whole of ${y} (1 January – 31 December ${y}). Other years stay as they are, and your transactions don’t change, only the business share worked out for your reports.`; };
+        s.querySelector('#sw-y').onchange = note; note();
+        s.querySelector('[data-ok]').onclick = () => { done = true; const y = Number(s.querySelector('#sw-y').value); close(); res({ year: y }); }; },
     });
   });
 }
@@ -4910,13 +5026,13 @@ function bizForm(b, opts = {}) {
         const orig = businesses().find(x => x.id === b.id), changed = [];
         for (const [kind, key] of [['costCats', 'id'], ['costAccounts', 'id']]) for (const c of b[kind] || []) {
           const o = orig && (orig[kind] || []).find(x => x[key] === c.id);
-          if (!o) { c.steps = [{ from: null, share: c.share }]; continue; }
-          c.steps = shareSteps(o).map(x => ({ ...x }));
+          if (!o) { c.years = { [thisYear()]: c.share }; delete c.steps; continue; }
+          c.steps = o.steps ? o.steps.map(x => ({ ...x })) : undefined; c.years = o.years ? { ...o.years } : toYears(o, thisYear()).years; c.pending = o.years ? { ...(o.pending || {}) } : toYears(o, thisYear()).pending;
           const was = shareAt(o, today()); if (was !== c.share) changed.push({ c, was, name: kind === 'costCats' ? (CAT.get(c.id) || {}).name : (ACC.get(c.id) || {}).name });
         }
         if (changed.length) {
           const when = await shareWhen(changed); if (!when) return;
-          for (const { c } of changed) c.steps = when.all ? [{ from: null, share: c.share }] : [...c.steps.filter(x => !x.from || x.from < when.from), { from: when.from, share: c.share }];
+          for (const { c } of changed) { c.years = { ...(c.years || {}), [when.year]: c.share }; if (c.pending) delete c.pending[when.year]; c.share = yearShare(c, thisYear()); }
         }
         MemberStats.feature('business'); const list = businesses().filter(x => x.id !== b.id); list.push(b);
         close(); await save('settings', { ...S.settings, businesses: list }); toast(isNew ? 'Business added' : 'Changes saved'); renderView();
@@ -5266,8 +5382,9 @@ const LEGAL = {
 <h4>10. Community</h4><p>If you join the Community, Sika stores your display name and the topics, replies, votes and reports you make. Other members see your display name and posts, never your email address. Admins can see reports and remove posts. Community posts are not encrypted like your records, so don't share financial details in them. You can delete your posts, and deleting your Sika account deletes them too.</p>
 <h4>11. Representatives</h4><p>If you invite a representative, Sika stores who they are, the role you chose and a copy of your records key locked so that only their device can open it. Sika cannot open that copy, your key or your records. Your representative can read your records and change them as far as their role allows, and changes they make show their name. If you act for someone, they see your email address and your name on changes you make. Either of you can end it at any time.</p>
 <h4>12. Reminder emails</h4><p>Reminder emails are off unless you switch them on in Settings. If you do, Sika keeps your choice and when the last email went, and emails you a monthly check-in, a reminder every two weeks, or both. They never include figures from your records. Every email has a link that stops them without signing in, and you can switch them off in Settings at any time.</p>
-<h4>13. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
-<h4>14. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
+<h4>13. Robot check</h4><p>To keep out automated sign-ups and attacks on passwords, Sika may use Cloudflare Turnstile when you sign up, sign in or reset your password. Cloudflare looks at signals from your browser to tell people from bots, and most people never see a puzzle. It never sees your records, which stay encrypted on your device.</p>
+<h4>14. Changes to this notice</h4><p>If this notice changes in an important way, you will be asked to review it before continuing.</p>
+<h4>15. Contact and complaints</h4><p>Privacy questions: sika.finance.app@gmail.com. If you are not satisfied with our answer, you can contact the privacy regulator where you live, for example the Office of the Privacy Commissioner of Canada, Ghana's Data Protection Commission, the Nigeria Data Protection Commission, Kenya's Office of the Data Protection Commissioner, the UK Information Commissioner's Office, or your country's data protection authority in the European Union.</p>` },
   help: { title: 'Accountant Help Terms', body: `
 <p>These terms apply each time you share records with an accountant through Sika. You accept them before sending a request, in addition to the Terms of Use.</p>
 <h4>What is shared</h4><ul><li>An encrypted copy of the records you choose: all of them, or part (the accounts and dates you pick).</li><li>Balances, transactions, categories and amounts are shown so the accountant can help.</li><li>Account, business and project names are partly hidden, like a card number. Your name and email are not shown; the accountant sees you as an anonymous member number.</li></ul>
@@ -6237,12 +6354,12 @@ function catGlance() {
     rows.sort((x, y) => CF.sort === 'name' ? m * x.c.name.localeCompare(y.c.name) : (m * (x.amt - y.amt)) || x.c.name.localeCompare(y.c.name));
     const pct = v => `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`;
     const line = x => `<tr><td><button type="button" class="cat-open" data-act="cat-open" data-id="${x.c.id}"><span aria-hidden="true">${x.c.icon}</span> ${esc(x.c.name)}</button></td><td class="num">${money(x.amt)}</td><td class="num"><span class="share"><i style="width:${Math.max(0, Math.min(100, x.share * 100)).toFixed(1)}%;background:${x.c.color || 'var(--gold)'}"></i></span>${pct(x.share)}</td><td class="num"><button type="button" class="icon-btn" data-act="edit-cat" data-id="${x.c.id}" aria-label="Edit ${esc(x.c.name)}">${ic('edit', 16)}</button>${usage.get(x.c.id) ? '' : `<button type="button" class="icon-btn" data-act="cat-del" data-id="${x.c.id}" aria-label="Delete ${esc(x.c.name)}">${ic('trash', 16)}</button>`}</td></tr>`;
-    return `<div class="cat-side"><h4>${kind === 'income' ? 'Money in' : 'Spending'}</h4><div class="tablewrap"><table class="mini cat-tab"><thead><tr>${th('name', 'Name')}${th('amount', 'Amount', 'num')}${th('share', 'Share', 'num')}<th class="num" aria-label="Actions"></th></tr></thead><tbody>${rows.map(line).join('')}${unc ? `<tr><td><a href="#review" class="small">Not yet categorised</a></td><td class="num">${money(unc)}</td><td class="num">${pct(total ? unc / total : 0)}</td><td></td></tr>` : ''}</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${money(total)}</b></td><td class="num"><b>${total ? '100%' : '0%'}</b></td><td></td></tr></tfoot></table></div></div>`;
+    return `<div class="cat-side"><div class="cat-head"><h4>${kind === 'income' ? 'Money in' : 'Spending'}</h4><span class="cat-sum">Total <b>${money(total)}</b> · 100%</span></div><div class="tablewrap"><table class="mini cat-tab"><thead><tr>${th('name', 'Name')}${th('amount', 'Amount', 'num')}${th('share', 'Share', 'num')}<th class="num" aria-label="Actions"></th></tr></thead><tbody>${rows.map(line).join('')}${unc ? `<tr><td><a href="#review" class="small">Not yet categorised</a></td><td class="num">${money(unc)}</td><td class="num">${pct(total ? unc / total : 0)}</td><td></td></tr>` : ''}</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${money(total)}</b></td><td class="num"><b>${total ? '100%' : '0%'}</b></td><td></td></tr></tfoot></table></div></div>`;
   };
   const hidden = S.categories.filter(c => c.archived).length;
   return `<section class="panel s12"><div class="panel-h"><h3>Categories</h3><span class="hstack" style="gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-act="cat-tidy">${ic('check', 16)}Tidy my categories</button><button class="btn sm ghost" data-act="cat-lib">${ic('tag', 16)}Sika’s list</button><button class="btn sm" data-act="add-cat">${ic('plus', 16)}Add</button></span></div>
     <p class="small muted" style="margin:2px 0 10px">Each category’s total and its share of all your money in or spending, for the dates you choose. Tap a column to sort, and tap again to reverse.</p>
-    <div class="hstack" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="min-width:200px;margin:0"><span>Dates</span><select id="cf-dates" aria-label="Dates">${DATE_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}${months.length ? `<optgroup label="Months">${months.map(k => `<option value="m:${k}">${fmtMonthLong(k)}</option>`).join('')}</optgroup>` : ''}</select></div><span class="small muted" style="padding-bottom:10px">${esc(txDateLabel(CF) || 'All dates')}</span></div>
+    <div class="hstack" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="min-width:200px;margin:0"><span>Dates</span><select id="cf-dates" aria-label="Dates">${DATE_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div><span class="small muted" style="padding-bottom:10px">${esc(txDateLabel(CF) || 'All dates')}</span></div>
     <div class="hstack" id="cf-dr" style="gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;max-width:520px" hidden><span class="small muted" id="cf-from">From</span><input type="date" id="cf-d1" style="width:auto;flex:0 1 220px;min-width:150px"><span class="small muted" id="cf-to">to</span><input type="date" id="cf-d2" style="width:auto;flex:0 1 220px;min-width:150px"></div>
     <div class="cat-glance">${table('income')}${table('expense')}</div>
     <p class="tiny faint" style="margin-top:8px">${hidden ? `${plural(hidden, 'category', 'categories')} from Sika’s list ${hidden === 1 ? 'is' : 'are'} hidden. Add any back with Sika’s list. ` : ''}Only categories with no transactions can be deleted. Deleting changes your own Sika only.</p></section>`;
@@ -7121,13 +7238,34 @@ function checkNewPassword() {
   if (pw !== pw2) { const a2 = $('#a-pw2'); if (a2) { pwMatchCheck(a2, true); a2.focus(); } throw new Error('The two passwords don’t match.'); }
   return pw;
 }
+// Robot check (Cloudflare Turnstile, Jan 1, 2027): a fresh one-time token for every sign-up, sign-in and password reset.
+// Off until a site key is set. Most people never see it; a small check appears only when something looks automated.
+const Captcha = {
+  on: () => !!(CONFIG.TURNSTILE_SITE_KEY || '').trim(),
+  async token() {
+    if (!this.on()) return undefined;
+    let ts; try { ts = await loadLib('turnstile', 'turnstile'); } catch { throw new Error('The robot check couldn’t load. Check your connection and try again.'); }
+    let box = document.getElementById('cf-check'); if (!box) { box = document.createElement('div'); box.id = 'cf-check'; box.className = 'cf-check'; box.innerHTML = '<div class="cf-card"><p class="small muted" style="margin:0 0 8px">A quick check that you’re not a robot…</p><div id="cf-widget"></div></div>'; document.body.appendChild(box); }
+    box.hidden = false;
+    return new Promise((res, rej) => {
+      let id = null; const done = (fn, v) => { box.hidden = true; try { if (id != null) ts.remove(id); } catch { /* already gone */ } fn(v); };
+      const t = setTimeout(() => done(rej, new Error('The robot check took too long. Try again.')), 60000);
+      id = ts.render('#cf-widget', { sitekey: CONFIG.TURNSTILE_SITE_KEY.trim(), appearance: 'interaction-only', action: 'auth',
+        callback: tok => { clearTimeout(t); done(res, tok); },
+        'error-callback': () => { clearTimeout(t); done(rej, new Error('The robot check didn’t work. Try again.')); },
+        'expired-callback': () => { clearTimeout(t); done(rej, new Error('The robot check expired. Try again.')); } });
+    });
+  },
+};
+const captchaMsg = e => /captcha/i.test((e && e.message) || '') ? 'The robot check didn’t go through. Try again.' : null;
 const AUTH_SUBMIT = {
   async signin() {
     const email = val('a-email').trim().toLowerCase(), pw = val('a-pw');
     if (!email || !pw) throw new Error('Enter your email and password.');
     const k = await deriveFromPassword(pw, email);
-    const { data, error } = await sb.auth.signInWithPassword({ email, password: k.authPassword });
-    if (error) throw new Error(/confirm/i.test(error.message) ? 'Confirm your email first. The link is in your inbox.' : 'That email and password don’t match an account.');
+    const captchaToken = await Captcha.token();
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: k.authPassword, options: { captchaToken } });
+    if (error) throw new Error(captchaMsg(error) || (/confirm/i.test(error.message) ? 'Confirm your email first. The link is in your inbox.' : 'That email and password don’t match an account.'));
     S.user = data.user;
     storeCred(email, pw);
     await openVaultOrSetup(k.kek);
@@ -7142,7 +7280,8 @@ const AUTH_SUBMIT = {
     if (!$('#a-terms').checked) throw new Error('Please read and accept the Terms of Use and Privacy Notice.');
     try { localStorage.setItem('sika-terms-pending', LEGAL_VERSION); } catch { /* private mode */ }
     const k = await deriveFromPassword(pw, email);
-    const { data, error } = await sb.auth.signUp({ email, password: k.authPassword, options: { data: { invite_code: code, terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString(), src: firstSource(), demo_visitor: demoVisitorId() }, emailRedirectTo: location.origin + location.pathname } });
+    const captchaToken = await Captcha.token();
+    const { data, error } = await sb.auth.signUp({ email, password: k.authPassword, options: { captchaToken, data: { invite_code: code, terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString(), src: firstSource(), demo_visitor: demoVisitorId() }, emailRedirectTo: location.origin + location.pathname } });
     if (error) {
       if (/database error|invite/i.test(error.message)) throw new Error('That invite code isn’t valid, has been used up, or has expired. Ask the person who invited you for a new one.');
       if (/registered|exists/i.test(error.message)) throw new Error('This email already has an account. Sign in instead.');
@@ -7154,8 +7293,9 @@ const AUTH_SUBMIT = {
   },
   async forgot() {
     const email = val('a-email').trim().toLowerCase(); if (!email) throw new Error('Enter your email.');
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    if (error) throw new Error(/rate|seconds/i.test(error.message) ? 'Too many requests. Wait a minute, then try again.' : error.message);
+    const captchaToken = await Captcha.token();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken });
+    if (error) throw new Error(captchaMsg(error) || (/rate|seconds/i.test(error.message) ? 'Too many requests. Wait a minute, then try again.' : error.message));
     showAuth('signin', 'If that email has an account, a reset link is on its way. Open it on this device.');
   },
   async reset() {
@@ -7189,7 +7329,7 @@ const AUTH_SUBMIT = {
     const pw = val('a-pw'); if (!pw) throw new Error('Enter your password.');
     const k = await deriveFromPassword(pw, S.user.email);
     const readVault = () => sb.from('vaults').select('wrapped_dek').eq('user_id', S.user.id).maybeSingle();
-    const signInAgain = async () => { const { error: se } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword }); return !se; };
+    const signInAgain = async () => { const { error: se } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword, options: { captchaToken: await Captcha.token() } }); return !se; };
     // The sign-in can lapse while Sika is locked; the password just typed is enough to renew it
     const { data: { session } } = await sb.auth.getSession();
     if (!session && !(await signInAgain())) throw new Error('That password doesn’t match this account.');
@@ -7199,7 +7339,7 @@ const AUTH_SUBMIT = {
       else { await sb.auth.signOut(); showAuth('signin', 'Your sign-in ended. Sign in again.'); return; }
     }
     if (error) throw new Error(/permission denied/i.test(error.message) ? 'Sika couldn’t open your vault because the database refused access. Please tell Sika’s administrator. (' + error.message + ')' : error.message);
-    if (!v) { const { error: e2 } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword }); if (e2) throw new Error('That password doesn’t match this account.'); startVaultSetup(k.kek); return; }
+    if (!v) { const { error: e2 } = await sb.auth.signInWithPassword({ email: S.user.email, password: k.authPassword, options: { captchaToken: await Captcha.token() } }); if (e2) throw new Error('That password doesn’t match this account.'); startVaultSetup(k.kek); return; }
     let raw; try { raw = await unwrapKey(v.wrapped_dek, k.kek); } catch { throw new Error('That password doesn’t match this account.'); }
     storeCred(S.user.email, pw); await Vault.open(raw); await enterCloud();
   },
@@ -7791,6 +7931,11 @@ const ACT = {
   'ss-pay-clear': async () => { const r = S.recurring.find(x => x.simplePay); if (r) await drop('recurring', [r.id]); renderView(); },
   'add-biz': () => bizForm(),
   'loan-details': el => loanForm(ACC.get(el.dataset.id)),
+  'biz-share': el => bizShareEdit(el.dataset.b, el.dataset.id),
+  'biz-years': el => bizYearForm(Number(el.dataset.y) || (() => { const r = bizRange(); return r.from.slice(0, 4) === r.to.slice(0, 4) ? Number(r.from.slice(0, 4)) : thisYear(); })(), el.dataset.id),
+  'biz-notice-later': async () => { await save('settings', { ...S.settings, bizSharesNotice: 'done' }); renderView(); toast('You can set shares by year any time: Shares by year, in each business.'); },
+  'biz-newyear': () => bizYearForm(thisYear()),
+  'biz-newyear-later': async () => { await save('settings', { ...S.settings, bizYearSnooze: addDays(today(), 7) }); renderBanner(); },
   'edit-biz': el => bizForm(businesses().find(b => b.id === el.dataset.id)),
   'acct-more': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit += 200; renderView(); window.scrollTo(0, y); },
   'acct-all': el => { const v = ACCT_VIEW[el.dataset.id]; if (!v) return; const y = window.scrollY; v.limit = 1e9; renderView(); window.scrollTo(0, y); },
