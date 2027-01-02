@@ -637,6 +637,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
 .imp-cat{display:flex;flex-direction:column;gap:8px}.catrow{border:1px solid var(--line,#e6e8ef);border-radius:12px;padding:10px 12px}.cr-name{font-weight:600;margin-bottom:8px}.cr-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imp-cat .pick{display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px;line-height:1.35;border:1px solid var(--line,#e6e8ef);border-radius:10px;padding:8px 10px}.imp-cat .pick.on{border-color:var(--gold,#D6AB52);background:rgba(214,171,82,.08)}.imp-cat .pick.off{opacity:.6;cursor:default}.imp-cat .pick input[type=checkbox]{width:18px;height:18px;min-width:18px;padding:0;margin:2px 0 0;flex:none;accent-color:var(--gold,#D6AB52)}.imp-cat .pick span{min-width:0;overflow-wrap:break-word}.cr-picks>*{min-width:0}
 .share-chip{all:unset;cursor:pointer;font-size:12px;color:var(--muted);border-bottom:1px dashed currentColor;margin-left:4px}.share-chip:hover{color:var(--ink,inherit)}.bys-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line,#e6e8ef)}.bys-row>span:first-child{flex:1;min-width:140px}.bys-in{display:inline-flex;align-items:center;gap:4px}.bys-in input{width:74px;text-align:right}
 .cf-check{position:fixed;inset:auto 0 24px 0;display:flex;justify-content:center;z-index:9999;pointer-events:none}.cf-check[hidden]{display:none}.cf-card{pointer-events:auto;background:var(--card,#fff);border:1px solid var(--line,#e6e8ef);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.combo{position:relative}.combo-x{all:unset;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;cursor:pointer;color:var(--muted);font-size:18px}.combo-x:hover{background:var(--hover,rgba(0,0,0,.06));color:var(--ink,inherit)}.combo-x[hidden]{display:none}.combo-list .combo-all{font-weight:600;border-bottom:1px solid var(--line,#e6e8ef)}
 </style>
 </head>
 <body>
@@ -653,7 +654,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
 const CONFIG = {
   SUPABASE_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',
   TURNSTILE_SITE_KEY: '',   // optional: your Cloudflare Turnstile site key (public, like the key below). Leave empty to skip the robot check.
-  SUPABASE_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',   // your Publishable key (or the "anon public" key). This key is safe to be public.
+  SUPABASE_KEY: '',   // your Publishable key (or the "anon public" key). This key is safe to be public.
   APP_NAME: 'Sika',
   TEASER: '',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: '',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
@@ -734,13 +735,19 @@ function addSelectSearch(sel) {
   const box = document.createElement('div'); box.className = 'combo';
   const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'combo-in'; inp.autocomplete = 'off'; inp.setAttribute('autocorrect', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-label', 'Search ' + what);
   const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
-  sel.parentNode.insertBefore(box, sel); box.append(inp, list); sel.classList.add('combo-hidden');
-  const label = () => { const o = sel.options[sel.selectedIndex]; inp.value = o && o.value ? o.textContent : ''; inp.placeholder = o && !o.value ? o.textContent : 'Type to search ' + what; };
+  const hasBlank = [...sel.options].some(o => !o.value && o.textContent.trim());
+  const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'combo-x'; clr.setAttribute('aria-label', 'Clear'); clr.textContent = '×'; clr.hidden = true;
+  sel.parentNode.insertBefore(box, sel); box.append(inp, list, clr); sel.classList.add('combo-hidden');
+  const label = () => { const o = sel.options[sel.selectedIndex]; inp.value = o && o.value ? o.textContent : ''; inp.placeholder = o && !o.value ? o.textContent : 'Type to search ' + what; clr.hidden = !(hasBlank && sel.value); };
+  clr.addEventListener('mousedown', e => e.preventDefault());
+  clr.addEventListener('click', () => { sel.value = ''; sel.dispatchEvent(new Event('change', { bubbles: true })); label(); list.hidden = true; });
   const render = q => {
     const words = normText(q).trim().split(' ').filter(Boolean);
     const nm = o => normText(o.textContent), hit = o => o.value && words.every(w => nm(o).includes(w)), rank = o => (words.length && !(' ' + nm(o)).includes(' ' + words[0]) ? 1 : 0), btn = o => `<button type="button" role="option" data-v="${esc(o.value)}" class="${o.value === sel.value ? 'on' : ''}">${esc(o.textContent)}</button>`;
     // Keep the menu's groups (Spending, Income, Sika's list…) as headings, showing only those with a match
     let html = '', n = 0;
+    const blank = [...sel.options].find(o => !o.value && o.textContent.trim());
+    if (blank && (!words.length || words.every(w => nm(blank).includes(w)))) { html += `<button type="button" role="option" data-v="" class="combo-all${sel.value ? '' : ' on'}">${esc(blank.textContent)}</button>`; n++; }
     for (const el of sel.children) {
       if (el.tagName === 'OPTGROUP') { const os = [...el.children].filter(hit).sort((x, y) => rank(x) - rank(y)); if (os.length) { html += `<p class="combo-grp">${esc(el.label)}</p>` + os.map(btn).join(''); n += os.length; } }
       else if (hit(el)) { html += btn(el); n++; }
@@ -755,7 +762,7 @@ function addSelectSearch(sel) {
   const pick = v => { downV = null; sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); label(); list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.blur(); };
   list.addEventListener('pointerdown', e => { const b = e.target.closest('button[data-v]'); downV = b ? b.dataset.v : null; downT = Date.now(); });
   list.addEventListener('mousedown', e => e.preventDefault());
-  list.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); const v = b ? b.dataset.v : holding() ? downV : null; if (v) pick(v); });
+  list.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) pick(b.dataset.v); else if (holding()) pick(downV); });
   inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); label(); }, 160));
   inp.addEventListener('keydown', e => { if (e.key === 'Escape') inp.blur(); if (e.key === 'Enter') { const f = list.querySelector('button[data-v]'); if (f) { e.preventDefault(); f.click(); } } });
   sel.addEventListener('change', label);
