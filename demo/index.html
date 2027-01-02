@@ -638,6 +638,7 @@ body.printing a{text-decoration:none!important;color:inherit!important}
 .share-chip{all:unset;cursor:pointer;font-size:12px;color:var(--muted);border-bottom:1px dashed currentColor;margin-left:4px}.share-chip:hover{color:var(--ink,inherit)}.bys-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line,#e6e8ef)}.bys-row>span:first-child{flex:1;min-width:140px}.bys-in{display:inline-flex;align-items:center;gap:4px}.bys-in input{width:74px;text-align:right}
 .cf-check{position:fixed;inset:auto 0 24px 0;display:flex;justify-content:center;z-index:9999;pointer-events:none}.cf-check[hidden]{display:none}.cf-card{pointer-events:auto;background:var(--card,#fff);border:1px solid var(--line,#e6e8ef);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
 .combo{position:relative}.combo-x{all:unset;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;cursor:pointer;color:var(--muted);font-size:18px}.combo-x:hover{background:var(--hover,rgba(0,0,0,.06));color:var(--ink,inherit)}.combo-x[hidden]{display:none}.combo-list .combo-all{font-weight:600;border-bottom:1px solid var(--line,#e6e8ef)}
+.stop-done{position:fixed;inset:0;z-index:10000;background:rgba(17,20,38,.55);display:flex;align-items:center;justify-content:center;padding:20px}.stop-card{background:var(--card,#fff);border-radius:18px;padding:26px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
@@ -659,7 +660,7 @@ const CONFIG = {
   TEASER: 'Sika is now live, and free for everyone.',         // optional: a message for a public demo page, e.g. 'Sika opens on December 28.'
   SIGNUP_URL: 'https://sikafinanceapp.com/?src=demo',     // teaser only, from launch: where 'Create your free account' goes, e.g. 'https://sikafinanceapp.com/?src=demo'
   METRICS_URL: 'https://cvgaptjbmsyzgkqkvyhe.supabase.co',    // teaser only: the Supabase URL, for anonymous demo visit counts
-  METRICS_KEY: 'sb_publishable_u2alM1t348fsTsYukf17Lw_QaiqgfOK',    // teaser only: the same Publishable key, for anonymous demo visit counts
+  METRICS_KEY: '',    // teaser only: the same Publishable key, for anonymous demo visit counts
 };
 /* ===================================================================== */
 
@@ -7981,18 +7982,31 @@ setInterval(() => { if (S.mode === 'cloud' && Vault.key && S.settings && Date.no
 window.addEventListener('unhandledrejection', e => { console.error(e.reason); });
 
 /* ---------- Start-up ---------- */
+// "Stop these emails" link: works without signing in, and says clearly what happened before anything else (Jan 1, 2027)
+async function handleStopLink(tok) {
+  let ok = null; try { const { data, error } = await sb.rpc('stop_reminders', { p_token: tok }); if (error) throw error; ok = !!data; } catch { ok = null; }
+  const box = document.createElement('div'); box.className = 'stop-done'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  box.innerHTML = `<div class="stop-card"><div style="font-size:34px">${ok ? '✅' : ok === false ? 'ℹ️' : '⚠️'}</div>
+    <h2 style="margin:8px 0 6px">${ok ? 'Reminder emails stopped' : ok === false ? 'Already stopped' : 'Couldn’t stop the emails'}</h2>
+    <p class="muted" style="margin:0 0 16px">${ok ? 'Sika won’t send you reminder emails any more. You can switch them back on any time in Settings, under Reminders by email.' : ok === false ? 'This stop link has already been used, so the emails are off. You can switch them back on any time in Settings.' : 'Check your connection and tap the link in the email again, or switch them off in Settings, under Reminders by email.'}</p>
+    <button class="btn" type="button">Open Sika</button></div>`;
+  box.querySelector('button').onclick = () => box.remove();
+  document.body.appendChild(box);
+  return ok;
+}
 async function boot() {
   applyTheme('auto');
   loadLib('chart', 'Chart').catch(() => {});
   if (!window.isSecureContext || !crypto.subtle) { $('#root').innerHTML = `<div class="center-screen"><div style="max-width:420px"><h2>Open ${esc(CONFIG.APP_NAME)} over https</h2><p class="muted" style="margin-top:8px">Encryption only works on a secure address (https). If you opened the file directly, put it on GitHub Pages as the README explains.</p></div></div>`; return; }
   const inv = new URLSearchParams(BOOT.search).get('invite'); if (inv) AUTH.invite = inv.toUpperCase();
-  const stopTok = new URLSearchParams(BOOT.search).get('stop');
-  if (stopTok && CLOUD && /^[0-9a-f-]{36}$/i.test(stopTok)) { try { const { data } = await sb.rpc('stop_reminders', { p_token: stopTok }); setTimeout(() => toast(data ? 'Done: Sika won’t send you reminder emails any more. You can switch them back on in Settings.' : 'That stop link has already been used, or has expired.', data ? 'ok' : 'warn', 8000), 600); } catch { /* shown as usual */ } history.replaceState(null, '', location.pathname + location.hash); }
   if (!CLOUD) { showAuth('demo-only'); DemoStats.log('visit'); return; }
   $('#root').innerHTML = loadingScreen('Starting…');
   try { await loadLib('supabase', 'supabase'); }
   catch { showAuth('signin', `${CONFIG.APP_NAME} couldn’t reach its sign-in service. Check your connection, then refresh the page.`); return; }
   sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  // the stop link runs once Sika is connected (it used to run too early and stop nothing)
+  const stopTok = new URLSearchParams(BOOT.search).get('stop');
+  if (stopTok && /^[0-9a-f-]{36}$/i.test(stopTok)) { history.replaceState(null, '', location.pathname + location.hash); await handleStopLink(stopTok); }
   let recovery = /type=recovery/.test(BOOT.hash), booted = false;
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') { recovery = true; if (session) S.user = session.user; if (booted) showAuth('reset'); }
